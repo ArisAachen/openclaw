@@ -25,6 +25,24 @@ describe("buildMattermostCollaborationFields", () => {
           },
         ],
       },
+      bindings: [
+        {
+          agentId: "product_manager",
+          match: {
+            channel: "mattermost",
+            accountId: "home",
+            teamId: "team-1",
+          },
+        },
+        {
+          agentId: "architect",
+          match: {
+            channel: "mattermost",
+            accountId: "home",
+            teamId: "team-1",
+          },
+        },
+      ],
     };
 
     const result = buildMattermostCollaborationFields({
@@ -94,5 +112,80 @@ describe("buildMattermostCollaborationFields", () => {
     expect(result.SurfaceInboundEvent.interactionKind).toBe("interaction_callback");
     expect(result.CollaborationContext.explicitMentions).toEqual(["product_manager"]);
     expect(result.CollaborationContext.semanticReferences).toEqual([]);
+  });
+
+  it("limits available agents to the current route-visible set", () => {
+    const cfg: OpenClawConfig = {
+      agents: {
+        list: [
+          {
+            id: "product_manager",
+            identity: {
+              displayName: "产品经理",
+              publicMention: "@产品经理",
+            },
+          },
+          {
+            id: "architect",
+            identity: {
+              displayName: "架构师",
+              publicMention: "@架构师",
+              semanticAliases: ["architect"],
+            },
+          },
+          {
+            id: "qa_engineer",
+            identity: {
+              displayName: "测试",
+              publicMention: "@测试",
+              semanticAliases: ["qa"],
+            },
+          },
+        ],
+      },
+      bindings: [
+        {
+          agentId: "product_manager",
+          match: {
+            channel: "mattermost",
+            accountId: "home",
+            teamId: "team-1",
+          },
+        },
+        {
+          agentId: "architect",
+          match: {
+            channel: "mattermost",
+            accountId: "home",
+            teamId: "team-1",
+          },
+        },
+        {
+          agentId: "qa_engineer",
+          match: {
+            channel: "mattermost",
+            accountId: "home",
+            teamId: "team-2",
+          },
+        },
+      ],
+    };
+
+    const result = buildMattermostCollaborationFields({
+      cfg,
+      currentAgent: "product_manager",
+      accountId: "home",
+      kind: "channel",
+      senderId: "u_123",
+      senderDisplayName: "Aris",
+      text: "@产品经理 architect qa",
+      channelId: "chan-1",
+      postId: "post-1",
+      teamId: "team-1",
+    });
+
+    expect(result.CollaborationContext.availableAgents).toEqual(["product_manager", "architect"]);
+    expect(result.CollaborationContext.explicitMentions).toEqual(["product_manager"]);
+    expect(result.CollaborationContext.semanticReferences).toEqual(["architect"]);
   });
 });

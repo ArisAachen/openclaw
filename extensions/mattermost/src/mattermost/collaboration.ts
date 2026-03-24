@@ -1,5 +1,4 @@
 import type { OpenClawConfig } from "openclaw/plugin-sdk/mattermost";
-import { listAgentIds } from "../../../../src/agents/agent-scope.js";
 import { buildCollaborationContext } from "../../../../src/collaboration/context-builder.js";
 import {
   buildMattermostSurfaceInboundEvent,
@@ -10,6 +9,7 @@ import type {
   CommandRef,
   SurfaceInboundEvent,
 } from "../../../../src/collaboration/protocol.js";
+import { listVisibleAgentIdsForRoute } from "../../../../src/routing/resolve-route.js";
 
 export type MattermostCollaborationFields = {
   SurfaceInboundEvent: SurfaceInboundEvent;
@@ -65,7 +65,18 @@ export function buildMattermostCollaborationFields(
     command: input.command,
   });
 
-  const availableAgentIds = uniqueAgentIds([...listAgentIds(input.cfg), input.currentAgent]);
+  const visibleAgentIds = listVisibleAgentIdsForRoute({
+    cfg: input.cfg,
+    channel: "mattermost",
+    accountId: input.accountId,
+    entrypoint: input.entrypoint ?? "message",
+    teamId: input.teamId,
+    peer: {
+      kind: input.kind,
+      id: input.kind === "direct" ? input.senderId : input.channelId,
+    },
+  });
+  const availableAgentIds = uniqueAgentIds([...visibleAgentIds, input.currentAgent]);
   const nativeMentionAgentIds = uniqueAgentIds(input.nativeMentionAgentIds ?? []);
   const context = buildCollaborationContext({
     cfg: input.cfg,

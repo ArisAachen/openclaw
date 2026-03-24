@@ -62,6 +62,26 @@ export type ResolvedAgentRoute = {
     | "built_in_zero_agent";
 };
 
+type NormalizedResolveRouteInput = {
+  channel: string;
+  accountId: string;
+  entrypoint: string;
+  peer: RoutePeer | null;
+  parentPeer: RoutePeer | null;
+  guildId: string;
+  teamId: string;
+  memberRoleIds: string[];
+  memberRoleIdSet: Set<string>;
+  dmScope: NonNullable<OpenClawConfig["session"]>["dmScope"];
+  identityLinks: NonNullable<OpenClawConfig["session"]>["identityLinks"];
+  shouldLogDebug: boolean;
+};
+
+type BindingTierMatch = {
+  matchedBy: Exclude<ResolvedAgentRoute["matchedBy"], "default">;
+  matches: EvaluatedBinding[];
+};
+
 export { DEFAULT_ACCOUNT_ID, DEFAULT_AGENT_ID } from "./session-key.js";
 
 export function deriveLastRoutePolicy(params: {
@@ -90,6 +110,37 @@ function normalizeId(value: unknown): string {
     return String(value).trim();
   }
   return "";
+}
+
+function normalizeResolveRouteInput(input: ResolveAgentRouteInput): NormalizedResolveRouteInput {
+  const peer = input.peer
+    ? {
+        kind: normalizeChatType(input.peer.kind) ?? input.peer.kind,
+        id: normalizeId(input.peer.id),
+      }
+    : null;
+  const parentPeer = input.parentPeer
+    ? {
+        kind: normalizeChatType(input.parentPeer.kind) ?? input.parentPeer.kind,
+        id: normalizeId(input.parentPeer.id),
+      }
+    : null;
+  const memberRoleIds = input.memberRoleIds ?? [];
+
+  return {
+    channel: normalizeToken(input.channel),
+    accountId: normalizeAccountId(input.accountId),
+    entrypoint: normalizeToken(input.entrypoint),
+    peer,
+    parentPeer,
+    guildId: normalizeId(input.guildId),
+    teamId: normalizeId(input.teamId),
+    memberRoleIds,
+    memberRoleIdSet: new Set(memberRoleIds),
+    dmScope: input.cfg.session?.dmScope ?? "main",
+    identityLinks: input.cfg.session?.identityLinks,
+    shouldLogDebug: shouldLogVerbose(),
+  };
 }
 
 export function buildAgentSessionKey(params: {
@@ -630,29 +681,126 @@ function matchesBindingScope(match: NormalizedBindingMatch, scope: BindingScope)
   return true;
 }
 
+function resolveBindingTierMatches(params: {
+  cfg: OpenClawConfig;
+  channel: string;
+  accountId: string;
+  peer: RoutePeer | null;
+  parentPeer: RoutePeer | null;
+  guildId: string;
+  teamId: string;
+  memberRoleIds: string[];
+  memberRoleIdSet: Set<string>;
+}): BindingTierMatch | null {
+  const bindingsIndex = getEvaluatedBindingIndexForChannelAccount(
+    params.cfg,
+    params.channel,
+    params.accountId,
+  );
+  const baseScope = {
+    guildId: params.guildId,
+    teamId: params.teamId,
+    memberRoleIds: params.memberRoleIdSet,
+  };
+  const tiers: Array<{
+    matchedBy: Exclude<ResolvedAgentRoute["matchedBy"], "default">;
+    enabled: boolean;
+    scopePeer: RoutePeer | null;
+    candidates: EvaluatedBinding[];
+    predicate: (candidate: EvaluatedBinding) => boolean;
+  }> = [
+    {
+      matchedBy: "binding.peer",
+      enabled: Boolean(params.peer),
+      scopePeer: params.peer,
+      candidates: collectPeerIndexedBindings(bindingsIndex, params.peer),
+      predicate: (candidate) => candidate.match.peer.state === "valid",
+    },
+    {
+      matchedBy: "binding.peer.parent",
+      enabled: Boolean(params.parentPeer && params.parentPeer.id),
+      scopePeer: params.parentPeer && params.parentPeer.id ? params.parentPeer : null,
+      candidates: collectPeerIndexedBindings(bindingsIndex, params.parentPeer),
+      predicate: (candidate) => candidate.match.peer.state === "valid",
+    },
+    {
+      matchedBy: "binding.guild+roles",
+      enabled: Boolean(params.guildId && params.memberRoleIds.length > 0),
+      scopePeer: params.peer,
+      candidates: params.guildId ? (bindingsIndex.byGuildWithRoles.get(params.guildId) ?? []) : [],
+      predicate: (candidate) =>
+        hasGuildConstraint(candidate.match) && hasRolesConstraint(candidate.match),
+    },
+    {
+      matchedBy: "binding.guild",
+      enabled: Boolean(params.guildId),
+      scopePeer: params.peer,
+      candidates: params.guildId ? (bindingsIndex.byGuild.get(params.guildId) ?? []) : [],
+      predicate: (candidate) =>
+        hasGuildConstraint(candidate.match) && !hasRolesConstraint(candidate.match),
+    },
+    {
+      matchedBy: "binding.team",
+      enabled: Boolean(params.teamId),
+      scopePeer: params.peer,
+      candidates: params.teamId ? (bindingsIndex.byTeam.get(params.teamId) ?? []) : [],
+      predicate: (candidate) => hasTeamConstraint(candidate.match),
+    },
+    {
+      matchedBy: "binding.account",
+      enabled: true,
+      scopePeer: params.peer,
+      candidates: bindingsIndex.byAccount,
+      predicate: (candidate) => candidate.match.accountPattern !== "*",
+    },
+    {
+      matchedBy: "binding.channel",
+      enabled: true,
+      scopePeer: params.peer,
+      candidates: bindingsIndex.byChannel,
+      predicate: (candidate) => candidate.match.accountPattern === "*",
+    },
+  ];
+
+  for (const tier of tiers) {
+    if (!tier.enabled) {
+      continue;
+    }
+    const matches = tier.candidates.filter(
+      (candidate) =>
+        tier.predicate(candidate) &&
+        matchesBindingScope(candidate.match, {
+          ...baseScope,
+          peer: tier.scopePeer,
+        }),
+    );
+    if (matches.length > 0) {
+      return {
+        matchedBy: tier.matchedBy,
+        matches,
+      };
+    }
+  }
+
+  return null;
+}
+
 export function resolveAgentRoute(input: ResolveAgentRouteInput): ResolvedAgentRoute {
-  const channel = normalizeToken(input.channel);
-  const accountId = normalizeAccountId(input.accountId);
-  const entrypoint = normalizeToken(input.entrypoint);
-  const peer = input.peer
-    ? {
-        kind: normalizeChatType(input.peer.kind) ?? input.peer.kind,
-        id: normalizeId(input.peer.id),
-      }
-    : null;
-  const guildId = normalizeId(input.guildId);
-  const teamId = normalizeId(input.teamId);
-  const memberRoleIds = input.memberRoleIds ?? [];
-  const memberRoleIdSet = new Set(memberRoleIds);
-  const dmScope = input.cfg.session?.dmScope ?? "main";
-  const identityLinks = input.cfg.session?.identityLinks;
-  const shouldLogDebug = shouldLogVerbose();
-  const parentPeer = input.parentPeer
-    ? {
-        kind: normalizeChatType(input.parentPeer.kind) ?? input.parentPeer.kind,
-        id: normalizeId(input.parentPeer.id),
-      }
-    : null;
+  const normalized = normalizeResolveRouteInput(input);
+  const {
+    channel,
+    accountId,
+    entrypoint,
+    peer,
+    guildId,
+    teamId,
+    memberRoleIds,
+    memberRoleIdSet,
+    dmScope,
+    identityLinks,
+    shouldLogDebug,
+    parentPeer,
+  } = normalized;
 
   const routeCache =
     !shouldLogDebug && !identityLinks ? resolveRouteCacheForConfig(input.cfg) : null;
@@ -677,8 +825,6 @@ export function resolveAgentRoute(input: ResolveAgentRouteInput): ResolvedAgentR
   }
 
   const bindings = getEvaluatedBindingsForChannelAccount(input.cfg, channel, accountId);
-  const bindingsIndex = getEvaluatedBindingIndexForChannelAccount(input.cfg, channel, accountId);
-
   const choose = (agentId: string, matchedBy: ResolvedAgentRoute["matchedBy"]) => {
     const resolvedAgentId = resolveExistingAgentIdOrThrow(input.cfg, agentId);
     const sessionKey = buildAgentSessionKey({
@@ -734,91 +880,25 @@ export function resolveAgentRoute(input: ResolveAgentRouteInput): ResolvedAgentR
       );
     }
   }
-  // Thread parent inheritance: if peer (thread) didn't match, check parent peer binding
-  const baseScope = {
+  const bindingTierMatch = resolveBindingTierMatches({
+    cfg: input.cfg,
+    channel,
+    accountId,
+    peer,
+    parentPeer,
     guildId,
     teamId,
-    memberRoleIds: memberRoleIdSet,
-  };
-
-  const tiers: Array<{
-    matchedBy: Exclude<ResolvedAgentRoute["matchedBy"], "default">;
-    enabled: boolean;
-    scopePeer: RoutePeer | null;
-    candidates: EvaluatedBinding[];
-    predicate: (candidate: EvaluatedBinding) => boolean;
-  }> = [
-    {
-      matchedBy: "binding.peer",
-      enabled: Boolean(peer),
-      scopePeer: peer,
-      candidates: collectPeerIndexedBindings(bindingsIndex, peer),
-      predicate: (candidate) => candidate.match.peer.state === "valid",
-    },
-    {
-      matchedBy: "binding.peer.parent",
-      enabled: Boolean(parentPeer && parentPeer.id),
-      scopePeer: parentPeer && parentPeer.id ? parentPeer : null,
-      candidates: collectPeerIndexedBindings(bindingsIndex, parentPeer),
-      predicate: (candidate) => candidate.match.peer.state === "valid",
-    },
-    {
-      matchedBy: "binding.guild+roles",
-      enabled: Boolean(guildId && memberRoleIds.length > 0),
-      scopePeer: peer,
-      candidates: guildId ? (bindingsIndex.byGuildWithRoles.get(guildId) ?? []) : [],
-      predicate: (candidate) =>
-        hasGuildConstraint(candidate.match) && hasRolesConstraint(candidate.match),
-    },
-    {
-      matchedBy: "binding.guild",
-      enabled: Boolean(guildId),
-      scopePeer: peer,
-      candidates: guildId ? (bindingsIndex.byGuild.get(guildId) ?? []) : [],
-      predicate: (candidate) =>
-        hasGuildConstraint(candidate.match) && !hasRolesConstraint(candidate.match),
-    },
-    {
-      matchedBy: "binding.team",
-      enabled: Boolean(teamId),
-      scopePeer: peer,
-      candidates: teamId ? (bindingsIndex.byTeam.get(teamId) ?? []) : [],
-      predicate: (candidate) => hasTeamConstraint(candidate.match),
-    },
-    {
-      matchedBy: "binding.account",
-      enabled: true,
-      scopePeer: peer,
-      candidates: bindingsIndex.byAccount,
-      predicate: (candidate) => candidate.match.accountPattern !== "*",
-    },
-    {
-      matchedBy: "binding.channel",
-      enabled: true,
-      scopePeer: peer,
-      candidates: bindingsIndex.byChannel,
-      predicate: (candidate) => candidate.match.accountPattern === "*",
-    },
-  ];
-
-  for (const tier of tiers) {
-    if (!tier.enabled) {
-      continue;
+    memberRoleIds,
+    memberRoleIdSet,
+  });
+  if (bindingTierMatch) {
+    const matched = bindingTierMatch.matches[0];
+    if (shouldLogDebug) {
+      logDebug(
+        `[routing] match: matchedBy=${bindingTierMatch.matchedBy} agentId=${matched.binding.agentId}`,
+      );
     }
-    const matched = tier.candidates.find(
-      (candidate) =>
-        tier.predicate(candidate) &&
-        matchesBindingScope(candidate.match, {
-          ...baseScope,
-          peer: tier.scopePeer,
-        }),
-    );
-    if (matched) {
-      if (shouldLogDebug) {
-        logDebug(`[routing] match: matchedBy=${tier.matchedBy} agentId=${matched.binding.agentId}`);
-      }
-      return choose(matched.binding.agentId, tier.matchedBy);
-    }
+    return choose(matched.binding.agentId, bindingTierMatch.matchedBy);
   }
 
   const entrypointAgentId = entrypoint
@@ -836,4 +916,45 @@ export function resolveAgentRoute(input: ResolveAgentRouteInput): ResolvedAgentR
   throw new Error(
     `No agent route matched for channel=${channel} accountId=${accountId || "-"}${entrypoint ? ` entrypoint=${entrypoint}` : ""}.`,
   );
+}
+
+export function listVisibleAgentIdsForRoute(input: ResolveAgentRouteInput): string[] {
+  const normalized = normalizeResolveRouteInput(input);
+  const bindingTierMatch = resolveBindingTierMatches({
+    cfg: input.cfg,
+    channel: normalized.channel,
+    accountId: normalized.accountId,
+    peer: normalized.peer,
+    parentPeer: normalized.parentPeer,
+    guildId: normalized.guildId,
+    teamId: normalized.teamId,
+    memberRoleIds: normalized.memberRoleIds,
+    memberRoleIdSet: normalized.memberRoleIdSet,
+  });
+  if (bindingTierMatch) {
+    const seen = new Set<string>();
+    const result: string[] = [];
+    for (const match of bindingTierMatch.matches) {
+      const agentId = resolveExistingAgentIdOrThrow(input.cfg, match.binding.agentId);
+      if (seen.has(agentId)) {
+        continue;
+      }
+      seen.add(agentId);
+      result.push(agentId);
+    }
+    return result;
+  }
+
+  const entrypointAgentId = normalized.entrypoint
+    ? resolveEntrypointAgentId(input.cfg, normalized.entrypoint)
+    : undefined;
+  if (entrypointAgentId) {
+    return [resolveExistingAgentIdOrThrow(input.cfg, entrypointAgentId)];
+  }
+
+  if (!Array.isArray(input.cfg.agents?.list) || input.cfg.agents.list.length === 0) {
+    return [DEFAULT_AGENT_ID];
+  }
+
+  return [];
 }

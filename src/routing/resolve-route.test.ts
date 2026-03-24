@@ -4,6 +4,7 @@ import type { OpenClawConfig } from "../config/config.js";
 import * as routingBindings from "./bindings.js";
 import {
   deriveLastRoutePolicy,
+  listVisibleAgentIdsForRoute,
   resolveAgentRoute,
   resolveInboundLastRouteSessionKey,
 } from "./resolve-route.js";
@@ -429,6 +430,131 @@ describe("resolveAgentRoute", () => {
     expect(route.agentId).toBe("home");
     expect(route.sessionKey).toBe("agent:home:main");
     expect(route.matchedBy).toBe("entrypoint");
+  });
+});
+
+describe("listVisibleAgentIdsForRoute", () => {
+  test("returns all agents matched at the peer tier in source order", () => {
+    const cfg: OpenClawConfig = {
+      agents: {
+        list: [{ id: "home" }, { id: "ops" }, { id: "fallback" }],
+      },
+      bindings: [
+        {
+          agentId: "home",
+          match: {
+            channel: "mattermost",
+            accountId: "team",
+            peer: { kind: "channel", id: "proj-alpha" },
+          },
+        },
+        {
+          agentId: "ops",
+          match: {
+            channel: "mattermost",
+            accountId: "team",
+            peer: { kind: "channel", id: "proj-alpha" },
+          },
+        },
+        {
+          agentId: "fallback",
+          match: {
+            channel: "mattermost",
+            accountId: "team",
+          },
+        },
+      ],
+    };
+
+    expect(
+      listVisibleAgentIdsForRoute({
+        cfg,
+        channel: "mattermost",
+        accountId: "team",
+        peer: { kind: "channel", id: "proj-alpha" },
+      }),
+    ).toEqual(["home", "ops"]);
+  });
+
+  test("returns only matching team-tier agents instead of lower fallback tiers", () => {
+    const cfg: OpenClawConfig = {
+      agents: {
+        list: [{ id: "home" }, { id: "ops" }, { id: "fallback" }],
+      },
+      bindings: [
+        {
+          agentId: "home",
+          match: {
+            channel: "mattermost",
+            accountId: "team",
+            teamId: "team-1",
+          },
+        },
+        {
+          agentId: "ops",
+          match: {
+            channel: "mattermost",
+            accountId: "team",
+            teamId: "team-1",
+          },
+        },
+        {
+          agentId: "fallback",
+          match: {
+            channel: "mattermost",
+            accountId: "team",
+          },
+        },
+      ],
+    };
+
+    expect(
+      listVisibleAgentIdsForRoute({
+        cfg,
+        channel: "mattermost",
+        accountId: "team",
+        teamId: "team-1",
+        peer: { kind: "channel", id: "proj-alpha" },
+      }),
+    ).toEqual(["home", "ops"]);
+  });
+
+  test("falls back to the entrypoint agent when no bindings match", () => {
+    const cfg: OpenClawConfig = withGatewayUiEntrypoint(
+      {
+        agents: {
+          list: [{ id: "home" }, { id: "ops" }],
+        },
+      },
+      "home",
+    );
+
+    expect(
+      listVisibleAgentIdsForRoute({
+        cfg,
+        channel: "mattermost",
+        accountId: "team",
+        entrypoint: "gateway_ui",
+        peer: { kind: "channel", id: "proj-alpha" },
+      }),
+    ).toEqual(["home"]);
+  });
+
+  test("returns an empty list when bindings do not match and there is no entrypoint fallback", () => {
+    const cfg: OpenClawConfig = {
+      agents: {
+        list: [{ id: "home" }, { id: "ops" }],
+      },
+    };
+
+    expect(
+      listVisibleAgentIdsForRoute({
+        cfg,
+        channel: "mattermost",
+        accountId: "team",
+        peer: { kind: "channel", id: "proj-alpha" },
+      }),
+    ).toEqual([]);
   });
 });
 
