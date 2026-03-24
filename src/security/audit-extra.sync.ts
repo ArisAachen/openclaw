@@ -129,7 +129,7 @@ function collectModels(cfg: OpenClawConfig): ModelRef[] {
     addModel(out, f, "agents.defaults.imageModel.fallbacks");
   }
 
-  const list = Array.isArray(cfg.agents?.list) ? cfg.agents?.list : [];
+  const list = Array.isArray(cfg.agents?.members) ? cfg.agents?.members : [];
   for (const agent of list ?? []) {
     if (!agent || typeof agent !== "object") {
       continue;
@@ -138,13 +138,13 @@ function collectModels(cfg: OpenClawConfig): ModelRef[] {
       typeof (agent as { id?: unknown }).id === "string" ? (agent as { id: string }).id : "";
     const model = (agent as { model?: unknown }).model;
     if (typeof model === "string") {
-      addModel(out, model, `agents.list.${id}.model`);
+      addModel(out, model, `agents.members.${id}.model`);
     } else if (model && typeof model === "object") {
-      addModel(out, (model as { primary?: unknown }).primary, `agents.list.${id}.model.primary`);
+      addModel(out, (model as { primary?: unknown }).primary, `agents.members.${id}.model.primary`);
       const fallbacks = (model as { fallbacks?: unknown }).fallbacks;
       if (Array.isArray(fallbacks)) {
         for (const f of fallbacks) {
-          addModel(out, f, `agents.list.${id}.model.fallbacks`);
+          addModel(out, f, `agents.members.${id}.model.fallbacks`);
         }
       }
     }
@@ -182,7 +182,7 @@ function isClaude45OrHigher(id: string): boolean {
 }
 
 function extractAgentIdFromSource(source: string): string | null {
-  const match = source.match(/^agents\.list\.([^.]*)\./);
+  const match = source.match(/^agents\.members\.([^.]*)\./);
   return match?.[1] ?? null;
 }
 
@@ -476,12 +476,12 @@ function collectRiskyToolExposureContexts(cfg: OpenClawConfig): {
     agentId?: string;
     tools?: AgentToolsConfig;
   }> = [{ label: "agents.defaults" }];
-  for (const agent of cfg.agents?.list ?? []) {
+  for (const agent of cfg.agents?.members ?? []) {
     if (!agent || typeof agent !== "object" || typeof agent.id !== "string") {
       continue;
     }
     contexts.push({
-      label: `agents.list.${agent.id}`,
+      label: `agents.members.${agent.id}`,
       agentId: agent.id,
       tools: agent.tools,
     });
@@ -786,7 +786,7 @@ export function collectGatewayHttpNoAuthFindings(
 export function collectSandboxDockerNoopFindings(cfg: OpenClawConfig): SecurityAuditFinding[] {
   const findings: SecurityAuditFinding[] = [];
   const configuredPaths: string[] = [];
-  const agents = Array.isArray(cfg.agents?.list) ? cfg.agents.list : [];
+  const agents = Array.isArray(cfg.agents?.members) ? cfg.agents.members : [];
 
   const defaultsSandbox = cfg.agents?.defaults?.sandbox;
   const hasDefaultDocker = hasConfiguredDockerConfig(
@@ -811,7 +811,7 @@ export function collectSandboxDockerNoopFindings(cfg: OpenClawConfig): SecurityA
       continue;
     }
     if (resolveSandboxConfigForAgent(cfg, entry.id).mode === "off") {
-      configuredPaths.push(`agents.list.${entry.id}.sandbox.docker`);
+      configuredPaths.push(`agents.members.${entry.id}.sandbox.docker`);
     }
   }
 
@@ -835,7 +835,7 @@ export function collectSandboxDockerNoopFindings(cfg: OpenClawConfig): SecurityA
 
 export function collectSandboxDangerousConfigFindings(cfg: OpenClawConfig): SecurityAuditFinding[] {
   const findings: SecurityAuditFinding[] = [];
-  const agents = Array.isArray(cfg.agents?.list) ? cfg.agents.list : [];
+  const agents = Array.isArray(cfg.agents?.members) ? cfg.agents.members : [];
 
   const configs: Array<{ source: string; docker: Record<string, unknown> }> = [];
   const defaultDocker = cfg.agents?.defaults?.sandbox?.docker;
@@ -852,7 +852,7 @@ export function collectSandboxDangerousConfigFindings(cfg: OpenClawConfig): Secu
     const agentDocker = entry.sandbox?.docker;
     if (agentDocker && typeof agentDocker === "object") {
       configs.push({
-        source: `agents.list.${entry.id}.sandbox.docker`,
+        source: `agents.members.${entry.id}.sandbox.docker`,
         docker: agentDocker as Record<string, unknown>,
       });
     }
@@ -962,7 +962,7 @@ export function collectSandboxDangerousConfigFindings(cfg: OpenClawConfig): Secu
     if (browser.cdpSourceRange?.trim()) {
       continue;
     }
-    browserExposurePaths.push(`agents.list.${entry.id}.sandbox.browser`);
+    browserExposurePaths.push(`agents.members.${entry.id}.sandbox.browser`);
   }
   if (browserExposurePaths.length > 0) {
     findings.push({
@@ -1081,7 +1081,7 @@ export function collectMinimalProfileOverrideFindings(cfg: OpenClawConfig): Secu
     return findings;
   }
 
-  const overrides = (cfg.agents?.list ?? [])
+  const overrides = (cfg.agents?.members ?? [])
     .filter((entry): entry is { id: string; tools?: AgentToolsConfig } => {
       return Boolean(
         entry &&
@@ -1103,7 +1103,7 @@ export function collectMinimalProfileOverrideFindings(cfg: OpenClawConfig): Secu
     title: "Global tools.profile=minimal is overridden by agent profiles",
     detail:
       "Global minimal profile is set, but these agent profiles take precedence:\n" +
-      overrides.map((entry) => `- agents.list.${entry}`).join("\n"),
+      overrides.map((entry) => `- agents.members.${entry}`).join("\n"),
     remediation:
       'Set those agents to `tools.profile="minimal"` (or remove the agent override) if you want minimal tools enforced globally.',
   });
@@ -1227,8 +1227,8 @@ export function collectSmallModelRiskFindings(params: {
     const agentId = extractAgentIdFromSource(entry.source);
     const sandboxMode = resolveSandboxConfigForAgent(params.cfg, agentId ?? undefined).mode;
     const agentTools =
-      agentId && params.cfg.agents?.list
-        ? params.cfg.agents.list.find((agent) => agent?.id === agentId)?.tools
+      agentId && params.cfg.agents?.members
+        ? params.cfg.agents.members.find((agent) => agent?.id === agentId)?.tools
         : undefined;
     const policies = resolveToolPolicies({
       cfg: params.cfg,

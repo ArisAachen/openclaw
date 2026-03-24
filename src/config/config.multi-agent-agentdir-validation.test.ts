@@ -5,11 +5,11 @@ import { loadConfig, validateConfigObject } from "./config.js";
 import { withTempHomeConfig } from "./test-helpers.js";
 
 describe("multi-agent state validation", () => {
-  it("rejects shared agents.list state", async () => {
+  it("rejects shared agents.members state", async () => {
     const shared = path.join(tmpdir(), "openclaw-shared-state");
     const res = validateConfigObject({
       agents: {
-        list: [
+        members: [
           { id: "a", state: shared },
           { id: "b", state: shared },
         ],
@@ -17,7 +17,7 @@ describe("multi-agent state validation", () => {
     });
     expect(res.ok).toBe(false);
     if (!res.ok) {
-      expect(res.issues.some((i) => i.path === "agents.list")).toBe(true);
+      expect(res.issues.some((i) => i.path === "agents.members")).toBe(true);
       expect(res.issues[0]?.message).toContain("Duplicate state");
     }
   });
@@ -26,7 +26,7 @@ describe("multi-agent state validation", () => {
     await withTempHomeConfig(
       {
         agents: {
-          list: [
+          members: [
             { id: "a", state: "~/.openclaw/agents/state/shared" },
             { id: "b", state: "~/.openclaw/agents/state/shared" },
           ],

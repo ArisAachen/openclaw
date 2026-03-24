@@ -33,7 +33,7 @@ function canonicalizeAgentDir(agentDir: string): string {
 function collectReferencedAgentIds(cfg: OpenClawConfig): string[] {
   const ids = new Set<string>();
 
-  const agents = Array.isArray(cfg.agents?.list) ? cfg.agents?.list : [];
+  const agents = Array.isArray(cfg.agents?.members) ? cfg.agents?.members : [];
   for (const entry of agents) {
     if (entry?.id) {
       ids.add(normalizeAgentId(entry.id));
@@ -70,8 +70,8 @@ function resolveEffectiveAgentDir(
   deps?: { env?: NodeJS.ProcessEnv; homedir?: () => string },
 ): string {
   const id = normalizeAgentId(agentId);
-  const configured = Array.isArray(cfg.agents?.list)
-    ? cfg.agents?.list.find((agent) => normalizeAgentId(agent.id) === id)?.state
+  const configured = Array.isArray(cfg.agents?.members)
+    ? cfg.agents?.members.find((agent) => normalizeAgentId(agent.id) === id)?.state
     : undefined;
   const trimmed = configured?.trim();
   if (trimmed) {
@@ -117,7 +117,7 @@ export function formatDuplicateAgentDirError(dups: DuplicateAgentDir[]): string 
     "Conflicts:",
     ...dups.map((d) => `- ${d.agentDir}: ${d.agentIds.map((id) => `"${id}"`).join(", ")}`),
     "",
-    "Fix: remove the shared agents.list[].state override (or give each agent its own state path).",
+    "Fix: remove the shared agents.members[].state override (or give each agent its own state path).",
     "If you want to share credentials, point multiple agents at the same profile explicitly instead of sharing state.",
   ];
   return lines.join("\n");

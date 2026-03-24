@@ -19,12 +19,12 @@ describe("startHeartbeatRunner", () => {
   }
 
   function heartbeatConfig(
-    list?: NonNullable<NonNullable<OpenClawConfig["agents"]>["list"]>,
+    members?: NonNullable<NonNullable<OpenClawConfig["agents"]>["members"]>,
   ): OpenClawConfig {
     return {
       agents: {
         defaults: { heartbeat: { every: "30m" } },
-        ...(list ? { list } : {}),
+        ...(members ? { members } : {}),
       },
     } as OpenClawConfig;
   }
@@ -83,7 +83,7 @@ describe("startHeartbeatRunner", () => {
     runner.updateConfig({
       agents: {
         defaults: { heartbeat: { every: "30m" } },
-        list: [
+        members: [
           { id: "main", heartbeat: { every: "10m" } },
           { id: "ops", heartbeat: { every: "15m" } },
         ],

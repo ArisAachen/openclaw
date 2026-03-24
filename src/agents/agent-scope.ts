@@ -20,7 +20,7 @@ function stripNullBytes(s: string): string {
 
 export { resolveAgentIdFromSessionKey };
 
-type AgentEntry = NonNullable<NonNullable<OpenClawConfig["agents"]>["list"]>[number];
+type AgentEntry = NonNullable<NonNullable<OpenClawConfig["agents"]>["members"]>[number];
 
 type ResolvedAgentConfig = {
   name?: string;
@@ -40,7 +40,7 @@ type ResolvedAgentConfig = {
 };
 
 export function listAgentEntries(cfg: OpenClawConfig): AgentEntry[] {
-  const list = cfg.agents?.list;
+  const list = cfg.agents?.members;
   if (!Array.isArray(list)) {
     return [];
   }
@@ -287,7 +287,7 @@ export function resolveAgentWorkspaceDir(cfg: OpenClawConfig, agentId: string) {
     return workspaceDir;
   }
   throw new Error(
-    `Missing workspace for agent "${id}". Set agents.list[].workspace or agents.defaults.workspace.`,
+    `Missing workspace for agent "${id}". Set agents.members[].workspace or agents.defaults.workspace.`,
   );
 }
 

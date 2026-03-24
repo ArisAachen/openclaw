@@ -95,5 +95,5 @@ export type AgentConfig = {
 
 export type AgentsConfig = {
   defaults?: AgentDefaultsConfig;
-  list?: AgentConfig[];
+  members?: AgentConfig[];
 };

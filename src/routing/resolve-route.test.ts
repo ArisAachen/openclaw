@@ -416,7 +416,7 @@ describe("resolveAgentRoute", () => {
     const cfg = withGatewayUiEntrypoint(
       {
         agents: {
-          list: [{ id: "home", workspace: "~/openclaw-home" }],
+          members: [{ id: "home", workspace: "~/openclaw-home" }],
         },
       },
       "home",
@@ -437,7 +437,7 @@ describe("listVisibleAgentIdsForRoute", () => {
   test("returns all agents matched at the peer tier in source order", () => {
     const cfg: OpenClawConfig = {
       agents: {
-        list: [{ id: "home" }, { id: "ops" }, { id: "fallback" }],
+        members: [{ id: "home" }, { id: "ops" }, { id: "fallback" }],
       },
       bindings: [
         {
@@ -479,7 +479,7 @@ describe("listVisibleAgentIdsForRoute", () => {
   test("returns only matching team-tier agents instead of lower fallback tiers", () => {
     const cfg: OpenClawConfig = {
       agents: {
-        list: [{ id: "home" }, { id: "ops" }, { id: "fallback" }],
+        members: [{ id: "home" }, { id: "ops" }, { id: "fallback" }],
       },
       bindings: [
         {
@@ -523,7 +523,7 @@ describe("listVisibleAgentIdsForRoute", () => {
     const cfg: OpenClawConfig = withGatewayUiEntrypoint(
       {
         agents: {
-          list: [{ id: "home" }, { id: "ops" }],
+          members: [{ id: "home" }, { id: "ops" }],
         },
       },
       "home",
@@ -543,7 +543,7 @@ describe("listVisibleAgentIdsForRoute", () => {
   test("returns an empty list when bindings do not match and there is no entrypoint fallback", () => {
     const cfg: OpenClawConfig = {
       agents: {
-        list: [{ id: "home" }, { id: "ops" }],
+        members: [{ id: "home" }, { id: "ops" }],
       },
     };
 

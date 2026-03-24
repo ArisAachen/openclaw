@@ -148,7 +148,7 @@ function isWorkspaceAvatarPath(value: string, workspaceDir: string): boolean {
 }
 
 function validateIdentityAvatar(config: OpenClawConfig): ConfigValidationIssue[] {
-  const agents = config.agents?.list;
+  const agents = config.agents?.members;
   if (!Array.isArray(agents) || agents.length === 0) {
     return [];
   }
@@ -170,7 +170,7 @@ function validateIdentityAvatar(config: OpenClawConfig): ConfigValidationIssue[]
     }
     if (avatar.startsWith("~")) {
       issues.push({
-        path: `agents.list.${index}.identity.avatar`,
+        path: `agents.members.${index}.identity.avatar`,
         message: "identity.avatar must be a workspace-relative path, http(s) URL, or data URI.",
       });
       continue;
@@ -178,7 +178,7 @@ function validateIdentityAvatar(config: OpenClawConfig): ConfigValidationIssue[]
     const hasScheme = hasAvatarUriScheme(avatar);
     if (hasScheme && !isWindowsAbsolutePath(avatar)) {
       issues.push({
-        path: `agents.list.${index}.identity.avatar`,
+        path: `agents.members.${index}.identity.avatar`,
         message: "identity.avatar must be a workspace-relative path, http(s) URL, or data URI.",
       });
       continue;
@@ -186,7 +186,7 @@ function validateIdentityAvatar(config: OpenClawConfig): ConfigValidationIssue[]
     const workspaceDir = resolveAgentProfileDir(config, normalizeAgentId(entry.id));
     if (!isWorkspaceAvatarPath(avatar, workspaceDir)) {
       issues.push({
-        path: `agents.list.${index}.identity.avatar`,
+        path: `agents.members.${index}.identity.avatar`,
         message: "identity.avatar must stay within the agent workspace.",
       });
     }
@@ -221,6 +221,13 @@ function collectExplicitLegacyFieldIssues(raw: unknown): ConfigValidationIssue[]
       });
     }
 
+    if (Object.hasOwn(agents, "list")) {
+      issues.push({
+        path: "agents.list",
+        message: "agents.list has been removed; use agents.members instead.",
+      });
+    }
+
     const list = (agents as Record<string, unknown>).list;
     if (Array.isArray(list)) {
       for (const [index, entry] of list.entries()) {
@@ -229,15 +236,16 @@ function collectExplicitLegacyFieldIssues(raw: unknown): ConfigValidationIssue[]
         }
         if (Object.hasOwn(entry, "default")) {
           issues.push({
-            path: `agents.list.${index}.default`,
+            path: `agents.members.${index}.default`,
             message:
-              "agents.list[].default has been removed; agent selection now uses bindings, session.agentId, and entrypoints.",
+              "agents.members[].default has been removed; agent selection now uses bindings, session.agentId, and entrypoints.",
           });
         }
         if (Object.hasOwn(entry, "agentDir")) {
           issues.push({
-            path: `agents.list.${index}.agentDir`,
-            message: "agents.list[].agentDir has been removed; use agents.list[].state instead.",
+            path: `agents.members.${index}.agentDir`,
+            message:
+              "agents.members[].agentDir has been removed; use agents.members[].state instead.",
           });
         }
       }
@@ -248,7 +256,7 @@ function collectExplicitLegacyFieldIssues(raw: unknown): ConfigValidationIssue[]
 }
 
 function validateAgentWorkspaceDefaults(config: OpenClawConfig): ConfigValidationIssue[] {
-  const agents = config.agents?.list;
+  const agents = config.agents?.members;
   if (!Array.isArray(agents) || agents.length === 0) {
     return [];
   }
@@ -264,7 +272,7 @@ function validateAgentWorkspaceDefaults(config: OpenClawConfig): ConfigValidatio
         path:
           typeof entry.workspace === "string" ||
           typeof config.agents?.defaults?.workspace === "string"
-            ? `agents.list.${index}.workspace`
+            ? `agents.members.${index}.workspace`
             : "agents.defaults.workspace",
         message: error instanceof Error ? error.message : "Invalid workspace configuration",
       });
@@ -337,7 +345,7 @@ export function validateConfigObjectRaw(
       ok: false,
       issues: [
         {
-          path: "agents.list",
+          path: "agents.members",
           message: formatDuplicateAgentDirError(duplicates),
         },
       ],
@@ -549,9 +557,9 @@ function validateConfigObjectWithPluginsBase(
     config.agents?.defaults?.heartbeat?.target,
     "agents.defaults.heartbeat.target",
   );
-  if (Array.isArray(config.agents?.list)) {
-    for (const [index, entry] of config.agents.list.entries()) {
-      validateHeartbeatTarget(entry?.heartbeat?.target, `agents.list.${index}.heartbeat.target`);
+  if (Array.isArray(config.agents?.members)) {
+    for (const [index, entry] of config.agents.members.entries()) {
+      validateHeartbeatTarget(entry?.heartbeat?.target, `agents.members.${index}.heartbeat.target`);
     }
   }
 

@@ -10,15 +10,15 @@ function normalizeIdentityToken(value: string | undefined): string {
 export const AgentsSchema = z
   .object({
     defaults: z.lazy(() => AgentDefaultsSchema).optional(),
-    list: z.array(AgentEntrySchema).optional(),
+    members: z.array(AgentEntrySchema).optional(),
   })
   .strict()
   .superRefine((value, ctx) => {
     const explicitOwners = new Map<string, string>();
     const semanticOwners = new Map<string, string>();
-    const list = value.list ?? [];
+    const members = value.members ?? [];
 
-    for (const [agentIndex, agent] of list.entries()) {
+    for (const [agentIndex, agent] of members.entries()) {
       const identity = agent.identity;
       if (!identity) {
         continue;
@@ -58,7 +58,7 @@ export const AgentsSchema = z
       registerToken({
         bucket: explicitOwners,
         raw: identity.publicMention,
-        path: ["list", agentIndex, "identity", "publicMention"],
+        path: ["members", agentIndex, "identity", "publicMention"],
         kind: "explicit",
       });
 
@@ -66,7 +66,7 @@ export const AgentsSchema = z
         registerToken({
           bucket: explicitOwners,
           raw: alias,
-          path: ["list", agentIndex, "identity", "mentionAliases", aliasIndex],
+          path: ["members", agentIndex, "identity", "mentionAliases", aliasIndex],
           kind: "explicit",
         });
       }
@@ -74,7 +74,7 @@ export const AgentsSchema = z
       registerToken({
         bucket: semanticOwners,
         raw: identity.displayName ?? identity.name,
-        path: ["list", agentIndex, "identity", identity.displayName ? "displayName" : "name"],
+        path: ["members", agentIndex, "identity", identity.displayName ? "displayName" : "name"],
         kind: "semantic",
       });
 
@@ -82,7 +82,7 @@ export const AgentsSchema = z
         registerToken({
           bucket: semanticOwners,
           raw: alias,
-          path: ["list", agentIndex, "identity", "semanticAliases", aliasIndex],
+          path: ["members", agentIndex, "identity", "semanticAliases", aliasIndex],
           kind: "semantic",
         });
       }

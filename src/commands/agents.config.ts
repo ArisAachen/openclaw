@@ -27,10 +27,10 @@ export type AgentSummary = {
   bindingDetails?: string[];
   routes?: string[];
   providers?: string[];
-  isDefault: boolean;
+  isCliAgent: boolean;
 };
 
-type AgentEntry = NonNullable<NonNullable<OpenClawConfig["agents"]>["list"]>[number];
+type AgentEntry = NonNullable<NonNullable<OpenClawConfig["agents"]>["members"]>[number];
 
 export type AgentIdentity = AgentIdentityFile;
 export { listAgentEntries };
@@ -82,7 +82,7 @@ export function loadAgentIdentity(workspace: string): AgentIdentity | null {
 }
 
 export function buildAgentSummaries(cfg: OpenClawConfig): AgentSummary[] {
-  const defaultAgentId = resolveCliAgentIdOrUndefined(cfg);
+  const cliAgentId = resolveCliAgentIdOrUndefined(cfg);
   const configuredAgents = listAgentEntries(cfg);
   const orderedIds =
     configuredAgents.length > 0
@@ -119,7 +119,7 @@ export function buildAgentSummaries(cfg: OpenClawConfig): AgentSummary[] {
       agentDir: resolveAgentDir(cfg, id),
       model: resolveAgentModel(cfg, id),
       bindings: bindingCounts.get(id) ?? 0,
-      isDefault: defaultAgentId ? id === defaultAgentId : false,
+      isCliAgent: cliAgentId ? id === cliAgentId : false,
     };
   });
 }
@@ -130,33 +130,33 @@ export function applyAgentConfig(
     agentId: string;
     name?: string;
     workspace?: string;
-    agentDir?: string;
+    state?: string;
     model?: string;
   },
 ): OpenClawConfig {
   const agentId = normalizeAgentId(params.agentId);
   const name = params.name?.trim();
-  const list = listAgentEntries(cfg);
-  const index = findAgentEntryIndex(list, agentId);
-  const base = index >= 0 ? list[index] : { id: agentId };
+  const members = listAgentEntries(cfg);
+  const index = findAgentEntryIndex(members, agentId);
+  const base = index >= 0 ? members[index] : { id: agentId };
   const nextEntry: AgentEntry = {
     ...base,
     ...(name ? { name } : {}),
     ...(params.workspace ? { workspace: params.workspace } : {}),
-    ...(params.agentDir ? { agentDir: params.agentDir } : {}),
+    ...(params.state ? { state: params.state } : {}),
     ...(params.model ? { model: params.model } : {}),
   };
-  const nextList = [...list];
+  const nextMembers = [...members];
   if (index >= 0) {
-    nextList[index] = nextEntry;
+    nextMembers[index] = nextEntry;
   } else {
-    nextList.push(nextEntry);
+    nextMembers.push(nextEntry);
   }
   return {
     ...cfg,
     agents: {
       ...cfg.agents,
-      list: nextList,
+      members: nextMembers,
     },
   };
 }
@@ -171,8 +171,8 @@ export function pruneAgentConfig(
 } {
   const id = normalizeAgentId(agentId);
   const agents = listAgentEntries(cfg);
-  const nextAgentsList = agents.filter((entry) => normalizeAgentId(entry.id) !== id);
-  const nextAgents = nextAgentsList.length > 0 ? nextAgentsList : undefined;
+  const nextMembers = agents.filter((entry) => normalizeAgentId(entry.id) !== id);
+  const nextAgents = nextMembers.length > 0 ? nextMembers : undefined;
 
   const bindings = cfg.bindings ?? [];
   const filteredBindings = bindings.filter((binding) => normalizeAgentId(binding.agentId) !== id);
@@ -181,9 +181,9 @@ export function pruneAgentConfig(
   const filteredAllow = allow.filter((entry) => entry !== id);
 
   const nextAgentsConfig = cfg.agents
-    ? { ...cfg.agents, list: nextAgents }
+    ? { ...cfg.agents, members: nextAgents }
     : nextAgents
-      ? { list: nextAgents }
+      ? { members: nextAgents }
       : undefined;
   const nextTools = cfg.tools?.agentToAgent
     ? {

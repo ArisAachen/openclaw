@@ -18,13 +18,13 @@ import "./test-helpers/fast-core-tools.js";
 import { createOpenClawTools } from "./openclaw-tools.js";
 
 describe("agents_list", () => {
-  type AgentConfig = NonNullable<NonNullable<typeof configOverride.agents>["list"]>[number];
+  type AgentConfig = NonNullable<NonNullable<typeof configOverride.agents>["members"]>[number];
 
   function setConfigWithAgentList(agentList: AgentConfig[]) {
     configOverride = {
       session: createPerSenderSessionConfig(),
       agents: {
-        list: agentList,
+        members: agentList,
       },
     };
   }

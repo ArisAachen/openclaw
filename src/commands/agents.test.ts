@@ -1,8 +1,6 @@
-import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { OpenClawConfig } from "../config/config.js";
-import { resolveStateDir } from "../config/paths.js";
 import {
   applyAgentBindings,
   applyAgentConfig,
@@ -12,24 +10,26 @@ import {
 } from "./agents.js";
 
 describe("agents helpers", () => {
-  it("buildAgentSummaries includes default + configured agents", () => {
+  it("buildAgentSummaries marks the CLI entrypoint agent", () => {
     const cfg: OpenClawConfig = {
       agents: {
         defaults: {
           workspace: "/main-ws",
           model: { primary: "anthropic/claude" },
         },
-        list: [
+        members: [
           { id: "main" },
           {
             id: "work",
-            default: true,
             name: "Work",
             workspace: "/work-ws",
-            agentDir: "/state/agents/work/agent",
+            state: "/state/agents/state/work",
             model: "openai/gpt-4.1",
           },
         ],
+      },
+      entrypoints: {
+        cli: { agentId: "work" },
       },
       bindings: [
         {
@@ -45,25 +45,23 @@ describe("agents helpers", () => {
     const work = summaries.find((summary) => summary.id === "work");
 
     expect(main).toBeTruthy();
-    expect(main?.workspace).toBe(
-      path.join(resolveStateDir(process.env, os.homedir), "workspace-main"),
-    );
+    expect(main?.workspace).toBe(path.resolve("/main-ws"));
     expect(main?.bindings).toBe(1);
     expect(main?.model).toBe("anthropic/claude");
-    expect(main?.agentDir.endsWith(path.join("agents", "main", "agent"))).toBe(true);
+    expect(main?.agentDir.endsWith(path.join("agents", "state", "main"))).toBe(true);
 
     expect(work).toBeTruthy();
     expect(work?.name).toBe("Work");
     expect(work?.workspace).toBe(path.resolve("/work-ws"));
-    expect(work?.agentDir).toBe(path.resolve("/state/agents/work/agent"));
+    expect(work?.agentDir).toBe(path.resolve("/state/agents/state/work"));
     expect(work?.bindings).toBe(1);
-    expect(work?.isDefault).toBe(true);
+    expect(work?.isCliAgent).toBe(true);
   });
 
   it("applyAgentConfig merges updates", () => {
     const cfg: OpenClawConfig = {
       agents: {
-        list: [{ id: "work", workspace: "/old-ws", model: "anthropic/claude" }],
+        members: [{ id: "work", workspace: "/old-ws", model: "anthropic/claude" }],
       },
     };
 
@@ -71,13 +69,13 @@ describe("agents helpers", () => {
       agentId: "work",
       name: "Work",
       workspace: "/new-ws",
-      agentDir: "/state/work/agent",
+      state: "/state/work/agent",
     });
 
-    const work = next.agents?.list?.find((agent) => agent.id === "work");
+    const work = next.agents?.members?.find((agent) => agent.id === "work");
     expect(work?.name).toBe("Work");
     expect(work?.workspace).toBe("/new-ws");
-    expect(work?.agentDir).toBe("/state/work/agent");
+    expect(work?.state).toBe("/state/work/agent");
     expect(work?.model).toBe("anthropic/claude");
   });
 
@@ -223,8 +221,8 @@ describe("agents helpers", () => {
   it("pruneAgentConfig removes agent, bindings, and allowlist entries", () => {
     const cfg: OpenClawConfig = {
       agents: {
-        list: [
-          { id: "work", default: true, workspace: "/work-ws" },
+        members: [
+          { id: "work", workspace: "/work-ws" },
           { id: "home", workspace: "/home-ws" },
         ],
       },
@@ -238,8 +236,8 @@ describe("agents helpers", () => {
     };
 
     const result = pruneAgentConfig(cfg, "work");
-    expect(result.config.agents?.list?.some((agent) => agent.id === "work")).toBe(false);
-    expect(result.config.agents?.list?.some((agent) => agent.id === "home")).toBe(true);
+    expect(result.config.agents?.members?.some((agent) => agent.id === "work")).toBe(false);
+    expect(result.config.agents?.members?.some((agent) => agent.id === "home")).toBe(true);
     expect(result.config.bindings).toHaveLength(1);
     expect(result.config.bindings?.[0]?.agentId).toBe("home");
     expect(result.config.tools?.agentToAgent?.allow).toEqual(["home"]);

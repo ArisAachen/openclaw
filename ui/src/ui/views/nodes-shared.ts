@@ -13,10 +13,10 @@ export type ConfigAgentOption = {
 
 export function resolveConfigAgents(config: Record<string, unknown> | null): ConfigAgentOption[] {
   const agentsNode = (config?.agents ?? {}) as Record<string, unknown>;
-  const list = Array.isArray(agentsNode.list) ? agentsNode.list : [];
+  const members = Array.isArray(agentsNode.members) ? agentsNode.members : [];
   const agents: ConfigAgentOption[] = [];
 
-  list.forEach((entry, index) => {
+  members.forEach((entry, index) => {
     if (!entry || typeof entry !== "object") {
       return;
     }
@@ -26,8 +26,7 @@ export function resolveConfigAgents(config: Record<string, unknown> | null): Con
       return;
     }
     const name = typeof record.name === "string" ? record.name.trim() : undefined;
-    const isDefault = record.default === true;
-    agents.push({ id, name: name || undefined, isDefault, index, record });
+    agents.push({ id, name: name || undefined, isDefault: false, index, record });
   });
 
   return agents;

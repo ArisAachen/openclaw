@@ -174,7 +174,7 @@ describe("config schema", () => {
     const res = buildConfigSchema(heartbeatChannelInput);
 
     const defaultsHint = res.uiHints["agents.defaults.heartbeat.target"];
-    const listHint = res.uiHints["agents.list.*.heartbeat.target"];
+    const listHint = res.uiHints["agents.members.*.heartbeat.target"];
     expect(defaultsHint?.help).toContain("bluebubbles");
     expect(defaultsHint?.help).toContain("last");
     expect(listHint?.help).toContain("bluebubbles");
@@ -289,29 +289,29 @@ describe("config schema", () => {
   });
 
   it("returns a shallow lookup schema without nested composition keywords", () => {
-    const lookup = lookupConfigSchema(baseSchema, "agents.list.0.runtime");
-    expect(lookup?.path).toBe("agents.list.0.runtime");
-    expect(lookup?.hintPath).toBe("agents.list[].runtime");
+    const lookup = lookupConfigSchema(baseSchema, "agents.members.0.runtime");
+    expect(lookup?.path).toBe("agents.members.0.runtime");
+    expect(lookup?.hintPath).toBe("agents.members[].runtime");
     expect(lookup?.schema).toEqual({});
   });
 
   it("matches wildcard ui hints for concrete lookup paths", () => {
-    const lookup = lookupConfigSchema(baseSchema, "agents.list.0.identity.avatar");
-    expect(lookup?.path).toBe("agents.list.0.identity.avatar");
-    expect(lookup?.hintPath).toBe("agents.list.*.identity.avatar");
+    const lookup = lookupConfigSchema(baseSchema, "agents.members.0.identity.avatar");
+    expect(lookup?.path).toBe("agents.members.0.identity.avatar");
+    expect(lookup?.hintPath).toBe("agents.members.*.identity.avatar");
     expect(lookup?.hint?.help).toContain("workspace-relative path");
   });
 
   it("normalizes bracketed lookup paths", () => {
-    const lookup = lookupConfigSchema(baseSchema, "agents.list[0].identity.avatar");
-    expect(lookup?.path).toBe("agents.list.0.identity.avatar");
-    expect(lookup?.hintPath).toBe("agents.list.*.identity.avatar");
+    const lookup = lookupConfigSchema(baseSchema, "agents.members[0].identity.avatar");
+    expect(lookup?.path).toBe("agents.members.0.identity.avatar");
+    expect(lookup?.hintPath).toBe("agents.members.*.identity.avatar");
   });
 
   it("matches ui hints that use empty array brackets", () => {
-    const lookup = lookupConfigSchema(baseSchema, "agents.list.0.runtime");
-    expect(lookup?.path).toBe("agents.list.0.runtime");
-    expect(lookup?.hintPath).toBe("agents.list[].runtime");
+    const lookup = lookupConfigSchema(baseSchema, "agents.members.0.runtime");
+    expect(lookup?.path).toBe("agents.members.0.runtime");
+    expect(lookup?.hintPath).toBe("agents.members[].runtime");
     expect(lookup?.hint?.label).toBe("Agent Runtime");
   });
 

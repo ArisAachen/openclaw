@@ -367,7 +367,7 @@ function renderAgentBinding(agent: BindingAgent, state: BindingState) {
       <div class="list-main">
         <div class="list-title">${label}</div>
         <div class="list-sub">
-          ${agent.isDefault ? "default agent" : "agent"} ·
+          agent ·
           ${
             bindingValue === "__default__"
               ? `uses default (${state.defaultBinding ?? "any"})`
@@ -429,7 +429,7 @@ function resolveAgentBindings(config: Record<string, unknown> | null): {
     typeof exec.node === "string" && exec.node.trim() ? exec.node.trim() : null;
 
   const agentsNode = (config.agents ?? {}) as Record<string, unknown>;
-  if (!Array.isArray(agentsNode.list) || agentsNode.list.length === 0) {
+  if (!Array.isArray(agentsNode.members) || agentsNode.members.length === 0) {
     return { defaultBinding, agents: [fallbackAgent] };
   }
 

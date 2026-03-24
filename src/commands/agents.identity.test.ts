@@ -19,7 +19,7 @@ import { agentsSetIdentityCommand } from "./agents.js";
 
 const runtime = createTestRuntime();
 type ConfigWritePayload = {
-  agents?: { list?: Array<{ id: string; identity?: Record<string, string> }> };
+  agents?: { members?: Array<{ id: string; identity?: Record<string, string> }> };
 };
 
 async function createIdentityWorkspace(subdir = "work") {
@@ -37,13 +37,13 @@ async function writeIdentityFile(workspace: string, lines: string[]) {
 
 function getWrittenMainIdentity() {
   const written = configMocks.writeConfigFile.mock.calls[0]?.[0] as ConfigWritePayload;
-  return written.agents?.list?.find((entry) => entry.id === "main")?.identity;
+  return written.agents?.members?.find((entry) => entry.id === "main")?.identity;
 }
 
 async function runIdentityCommandFromWorkspace(workspace: string, fromIdentity = true) {
   configMocks.readConfigFileSnapshot.mockResolvedValue({
     ...baseConfigSnapshot,
-    config: { agents: { list: [{ id: "main", workspace }] } },
+    config: { agents: { members: [{ id: "main", workspace }] } },
   });
   await agentsSetIdentityCommand({ workspace, fromIdentity }, runtime);
 }
@@ -71,7 +71,7 @@ describe("agents set-identity command", () => {
       ...baseConfigSnapshot,
       config: {
         agents: {
-          list: [
+          members: [
             { id: "main", workspace },
             { id: "ops", workspace: path.join(root, "ops") },
           ],
@@ -98,7 +98,7 @@ describe("agents set-identity command", () => {
       ...baseConfigSnapshot,
       config: {
         agents: {
-          list: [
+          members: [
             { id: "main", workspace },
             { id: "ops", workspace },
           ],
@@ -125,7 +125,7 @@ describe("agents set-identity command", () => {
 
     configMocks.readConfigFileSnapshot.mockResolvedValue({
       ...baseConfigSnapshot,
-      config: { agents: { list: [{ id: "main", workspace }] } },
+      config: { agents: { members: [{ id: "main", workspace }] } },
     });
 
     await agentsSetIdentityCommand(
@@ -159,7 +159,7 @@ describe("agents set-identity command", () => {
 
     configMocks.readConfigFileSnapshot.mockResolvedValue({
       ...baseConfigSnapshot,
-      config: { agents: { list: [{ id: "main" }] } },
+      config: { agents: { members: [{ id: "main" }] } },
     });
 
     await agentsSetIdentityCommand({ agent: "main", identityFile: identityPath }, runtime);
@@ -186,7 +186,7 @@ describe("agents set-identity command", () => {
   it("accepts avatar-only updates via flags", async () => {
     configMocks.readConfigFileSnapshot.mockResolvedValue({
       ...baseConfigSnapshot,
-      config: { agents: { list: [{ id: "main" }] } },
+      config: { agents: { members: [{ id: "main" }] } },
     });
 
     await agentsSetIdentityCommand(

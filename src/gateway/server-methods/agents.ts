@@ -460,14 +460,14 @@ function respondWorkspaceFileMissing(params: {
 }
 
 export const agentsHandlers: GatewayRequestHandlers = {
-  "agents.list": ({ params, respond }) => {
+  "agents.members": ({ params, respond }) => {
     if (!validateAgentsListParams(params)) {
       respond(
         false,
         undefined,
         errorShape(
           ErrorCodes.INVALID_REQUEST,
-          `invalid agents.list params: ${formatValidationErrors(validateAgentsListParams.errors)}`,
+          `invalid agents.members params: ${formatValidationErrors(validateAgentsListParams.errors)}`,
         ),
       );
       return;
@@ -525,7 +525,7 @@ export const agentsHandlers: GatewayRequestHandlers = {
       workspace: workspaceDir,
     });
     const agentDir = resolveAgentDir(nextConfig, agentId);
-    nextConfig = applyAgentConfig(nextConfig, { agentId, agentDir });
+    nextConfig = applyAgentConfig(nextConfig, { agentId, state: agentDir });
 
     // Ensure workspace & transcripts exist BEFORE writing config so a failure
     // here does not leave a broken config entry behind.

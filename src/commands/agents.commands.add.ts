@@ -105,7 +105,7 @@ export async function agentsAddCommand(
       agentId,
       name: nameInput,
       workspace: workspaceDir,
-      agentDir,
+      state: agentDir,
       ...(model ? { model } : {}),
     });
 
@@ -212,7 +212,12 @@ export async function agentsAddCommand(
       }
     }
 
-    const workspaceDefault = resolveAgentWorkspaceDir(cfg, agentId);
+    let workspaceDefault = "";
+    try {
+      workspaceDefault = resolveAgentWorkspaceDir(cfg, agentId);
+    } catch {
+      workspaceDefault = "";
+    }
     const workspaceInput = await prompter.text({
       message: "Workspace directory",
       initialValue: workspaceDefault,
@@ -225,7 +230,7 @@ export async function agentsAddCommand(
       agentId,
       name: agentName,
       workspace: workspaceDir,
-      agentDir,
+      state: agentDir,
     });
 
     const sourceAgentId = resolveCliAgentIdOrUndefined(cfg);

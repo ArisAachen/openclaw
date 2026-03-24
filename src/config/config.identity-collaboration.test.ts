@@ -8,7 +8,7 @@ describe("config identity collaboration fields", () => {
         defaults: {
           workspace: "/tmp/openclaw-workspace",
         },
-        list: [
+        members: [
           {
             id: "product_manager",
             identity: {
@@ -29,7 +29,7 @@ describe("config identity collaboration fields", () => {
   it("rejects publicMention without @", () => {
     const res = validateConfigObject({
       agents: {
-        list: [
+        members: [
           {
             id: "product_manager",
             identity: {
@@ -46,7 +46,7 @@ describe("config identity collaboration fields", () => {
       expect(
         res.issues.some(
           (issue) =>
-            issue.path === "agents.list.0.identity.publicMention" &&
+            issue.path === "agents.members.0.identity.publicMention" &&
             issue.message.includes("must start with @"),
         ),
       ).toBe(true);
@@ -56,7 +56,7 @@ describe("config identity collaboration fields", () => {
   it("rejects mentionAliases without @", () => {
     const res = validateConfigObject({
       agents: {
-        list: [
+        members: [
           {
             id: "product_manager",
             identity: {
@@ -73,7 +73,7 @@ describe("config identity collaboration fields", () => {
       expect(
         res.issues.some(
           (issue) =>
-            issue.path === "agents.list.0.identity.mentionAliases.0" &&
+            issue.path === "agents.members.0.identity.mentionAliases.0" &&
             issue.message.includes("must start with @"),
         ),
       ).toBe(true);
@@ -83,7 +83,7 @@ describe("config identity collaboration fields", () => {
   it("rejects semanticAliases that start with @", () => {
     const res = validateConfigObject({
       agents: {
-        list: [
+        members: [
           {
             id: "product_manager",
             identity: {
@@ -100,7 +100,7 @@ describe("config identity collaboration fields", () => {
       expect(
         res.issues.some(
           (issue) =>
-            issue.path === "agents.list.0.identity.semanticAliases.0" &&
+            issue.path === "agents.members.0.identity.semanticAliases.0" &&
             issue.message.includes("must not start with @"),
         ),
       ).toBe(true);
@@ -110,7 +110,7 @@ describe("config identity collaboration fields", () => {
   it("rejects duplicate explicit mention tokens across agents", () => {
     const res = validateConfigObject({
       agents: {
-        list: [
+        members: [
           {
             id: "product_manager",
             identity: {
@@ -134,7 +134,7 @@ describe("config identity collaboration fields", () => {
       expect(
         res.issues.some(
           (issue) =>
-            issue.path === "agents.list.1.identity.mentionAliases.0" &&
+            issue.path === "agents.members.1.identity.mentionAliases.0" &&
             issue.message.includes('conflicts with agent "product_manager"'),
         ),
       ).toBe(true);
@@ -144,7 +144,7 @@ describe("config identity collaboration fields", () => {
   it("rejects duplicate semantic tokens across agents", () => {
     const res = validateConfigObject({
       agents: {
-        list: [
+        members: [
           {
             id: "product_manager",
             identity: {
@@ -167,7 +167,7 @@ describe("config identity collaboration fields", () => {
       expect(
         res.issues.some(
           (issue) =>
-            issue.path === "agents.list.1.identity.semanticAliases.0" &&
+            issue.path === "agents.members.1.identity.semanticAliases.0" &&
             issue.message.includes('conflicts with agent "product_manager"'),
         ),
       ).toBe(true);
@@ -177,7 +177,7 @@ describe("config identity collaboration fields", () => {
   it("rejects duplicate semantic tokens within the same agent", () => {
     const res = validateConfigObject({
       agents: {
-        list: [
+        members: [
           {
             id: "product_manager",
             identity: {
@@ -194,7 +194,7 @@ describe("config identity collaboration fields", () => {
       expect(
         res.issues.some(
           (issue) =>
-            issue.path === "agents.list.0.identity.semanticAliases.0" &&
+            issue.path === "agents.members.0.identity.semanticAliases.0" &&
             issue.message.includes('is duplicated within agent "product_manager"'),
         ),
       ).toBe(true);

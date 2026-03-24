@@ -268,8 +268,8 @@ export function resolveAgentEmoji(
   return "";
 }
 
-export function agentBadgeText(agentId: string, defaultId: string | null) {
-  return defaultId && agentId === defaultId ? "default" : null;
+export function agentBadgeText(agentId: string, gatewayUiAgentId: string | null) {
+  return gatewayUiAgentId && agentId === gatewayUiAgentId ? "gateway UI" : null;
 }
 
 export function agentAvatarHue(id: string): number {
@@ -299,7 +299,7 @@ export function formatBytes(bytes?: number) {
 
 export function resolveAgentConfig(config: Record<string, unknown> | null, agentId: string) {
   const cfg = config as ConfigSnapshot | null;
-  const list = cfg?.agents?.list ?? [];
+  const list = cfg?.agents?.members ?? [];
   const entry = list.find((agent) => agent?.id === agentId);
   return {
     entry,
@@ -314,14 +314,14 @@ export type AgentContext = {
   identityName: string;
   identityAvatar: string;
   skillsLabel: string;
-  isDefault: boolean;
+  isGatewayUiAgent: boolean;
 };
 
 export function buildAgentContext(
   agent: AgentsListResult["agents"][number],
   configForm: Record<string, unknown> | null,
   agentFilesList: AgentsFilesListResult | null,
-  defaultId: string | null,
+  gatewayUiAgentId: string | null,
   agentIdentity?: AgentIdentityResult | null,
 ): AgentContext {
   const config = resolveAgentConfig(configForm, agent.id);
@@ -347,7 +347,7 @@ export function buildAgentContext(
     identityName,
     identityAvatar,
     skillsLabel: skillFilter ? `${skillCount} selected` : "all skills",
-    isDefault: Boolean(defaultId && agent.id === defaultId),
+    isGatewayUiAgent: Boolean(gatewayUiAgentId && agent.id === gatewayUiAgentId),
   };
 }
 
@@ -521,9 +521,9 @@ export function resolveConfiguredCronModelSuggestions(
       }
     }
   }
-  const list = (agents as { list?: unknown }).list;
-  if (list && typeof list === "object") {
-    for (const entry of Object.values(list as Record<string, unknown>)) {
+  const members = (agents as { members?: unknown }).members;
+  if (members && typeof members === "object") {
+    for (const entry of Object.values(members as Record<string, unknown>)) {
       if (!entry || typeof entry !== "object") {
         continue;
       }

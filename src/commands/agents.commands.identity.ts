@@ -161,9 +161,9 @@ export async function agentsSetIdentityCommand(
     return;
   }
 
-  const list = listAgentEntries(cfg);
-  const index = findAgentEntryIndex(list, agentId);
-  const base = index >= 0 ? list[index] : { id: agentId };
+  const members = listAgentEntries(cfg);
+  const index = findAgentEntryIndex(members, agentId);
+  const base = index >= 0 ? members[index] : { id: agentId };
   const nextIdentity: IdentityConfig = {
     ...base.identity,
     ...incomingIdentity,
@@ -174,18 +174,18 @@ export async function agentsSetIdentityCommand(
     identity: nextIdentity,
   };
 
-  const nextList = [...list];
+  const nextMembers = [...members];
   if (index >= 0) {
-    nextList[index] = nextEntry;
+    nextMembers[index] = nextEntry;
   } else {
-    nextList.push(nextEntry);
+    nextMembers.push(nextEntry);
   }
 
   const nextConfig = {
     ...cfg,
     agents: {
       ...cfg.agents,
-      list: nextList,
+      members: nextMembers,
     },
   };
 

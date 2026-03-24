@@ -33,7 +33,7 @@ describe("resolveAgentConfig", () => {
   it("should return undefined when agent id does not exist", () => {
     const cfg: OpenClawConfig = {
       agents: {
-        list: [{ id: "main", workspace: "~/openclaw" }],
+        members: [{ id: "main", workspace: "~/openclaw" }],
       },
     };
     const result = resolveAgentConfig(cfg, "nonexistent");
@@ -43,7 +43,7 @@ describe("resolveAgentConfig", () => {
   it("should return basic agent config", () => {
     const cfg: OpenClawConfig = {
       agents: {
-        list: [
+        members: [
           {
             id: "main",
             name: "Main Agent",
@@ -76,7 +76,7 @@ describe("resolveAgentConfig", () => {
         defaults: {
           model: "anthropic/claude-sonnet-4",
         },
-        list: [{ id: "main" }],
+        members: [{ id: "main" }],
       },
     } as unknown as OpenClawConfig;
     expect(resolveAgentExplicitModelPrimary(cfgWithStringDefault, "main")).toBeUndefined();
@@ -92,7 +92,7 @@ describe("resolveAgentConfig", () => {
             fallbacks: ["anthropic/claude-sonnet-4"],
           },
         },
-        list: [{ id: "main" }],
+        members: [{ id: "main" }],
       },
     };
     expect(resolveAgentExplicitModelPrimary(cfgWithObjectDefault, "main")).toBeUndefined();
@@ -100,7 +100,7 @@ describe("resolveAgentConfig", () => {
 
     const cfgNoDefaults: OpenClawConfig = {
       agents: {
-        list: [{ id: "main" }],
+        members: [{ id: "main" }],
       },
     };
     expect(resolveAgentExplicitModelPrimary(cfgNoDefaults, "main")).toBeUndefined();
@@ -116,7 +116,7 @@ describe("resolveAgentConfig", () => {
             fallbacks: ["openai/gpt-4.1"],
           },
         },
-        list: [
+        members: [
           {
             id: "linus",
             model: {
@@ -136,7 +136,7 @@ describe("resolveAgentConfig", () => {
     // If fallbacks isn't present, we don't override the global fallbacks.
     const cfgNoOverride: OpenClawConfig = {
       agents: {
-        list: [
+        members: [
           {
             id: "linus",
             model: {
@@ -151,7 +151,7 @@ describe("resolveAgentConfig", () => {
     // Explicit empty list disables global fallbacks for that agent.
     const cfgDisable: OpenClawConfig = {
       agents: {
-        list: [
+        members: [
           {
             id: "linus",
             model: {
@@ -193,7 +193,7 @@ describe("resolveAgentConfig", () => {
             fallbacks: ["openai/gpt-4.1"],
           },
         },
-        list: [
+        members: [
           {
             id: "linus",
             model: {
@@ -244,7 +244,7 @@ describe("resolveAgentConfig", () => {
             fallbacks: ["openai/gpt-4.1"],
           },
         },
-        list: [
+        members: [
           {
             id: "support",
             model: {
@@ -279,7 +279,7 @@ describe("resolveAgentConfig", () => {
             fallbacks: ["openai/gpt-4.1"],
           },
         },
-        list: [{ id: "main" }],
+        members: [{ id: "main" }],
       },
     };
     expect(
@@ -296,7 +296,7 @@ describe("resolveAgentConfig", () => {
             fallbacks: [],
           },
         },
-        list: [
+        members: [
           {
             id: "support",
             model: {
@@ -325,7 +325,7 @@ describe("resolveAgentConfig", () => {
   it("should return agent-specific sandbox config", () => {
     const cfg: OpenClawConfig = {
       agents: {
-        list: [
+        members: [
           {
             id: "work",
             workspace: "~/openclaw-work",
@@ -353,7 +353,7 @@ describe("resolveAgentConfig", () => {
   it("should return agent-specific tools config", () => {
     const cfg: OpenClawConfig = {
       agents: {
-        list: [
+        members: [
           {
             id: "restricted",
             workspace: "~/openclaw-restricted",
@@ -383,7 +383,7 @@ describe("resolveAgentConfig", () => {
   it("should return both sandbox and tools config", () => {
     const cfg: OpenClawConfig = {
       agents: {
-        list: [
+        members: [
           {
             id: "family",
             workspace: "~/openclaw-family",
@@ -407,7 +407,7 @@ describe("resolveAgentConfig", () => {
   it("should normalize agent id", () => {
     const cfg: OpenClawConfig = {
       agents: {
-        list: [{ id: "main", workspace: "~/openclaw" }],
+        members: [{ id: "main", workspace: "~/openclaw" }],
       },
     };
     // Should normalize to "main" (default)
@@ -439,7 +439,7 @@ describe("resolveAgentIdByWorkspacePath", () => {
     const opsWorkspace = `${workspaceRoot}/projects/ops`;
     const cfg: OpenClawConfig = {
       agents: {
-        list: [
+        members: [
           { id: "main", workspace: workspaceRoot },
           { id: "ops", workspace: opsWorkspace },
         ],
@@ -453,7 +453,7 @@ describe("resolveAgentIdByWorkspacePath", () => {
     const workspaceRoot = `/tmp/openclaw-agent-scope-${Date.now()}-root`;
     const cfg: OpenClawConfig = {
       agents: {
-        list: [
+        members: [
           { id: "main", workspace: workspaceRoot },
           { id: "ops", workspace: `${workspaceRoot}-ops` },
         ],
@@ -480,7 +480,7 @@ describe("resolveAgentIdByWorkspacePath", () => {
 
       const cfg: OpenClawConfig = {
         agents: {
-          list: [
+          members: [
             { id: "main", workspace: realWorkspaceRoot },
             { id: "ops", workspace: realOpsWorkspace },
           ],
@@ -506,7 +506,7 @@ describe("resolveAgentIdsByWorkspacePath", () => {
     const opsDevWorkspace = `${opsWorkspace}/dev`;
     const cfg: OpenClawConfig = {
       agents: {
-        list: [
+        members: [
           { id: "main", workspace: workspaceRoot },
           { id: "ops", workspace: opsWorkspace },
           { id: "ops-dev", workspace: opsDevWorkspace },

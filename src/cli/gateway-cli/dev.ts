@@ -110,7 +110,7 @@ export async function ensureDevGatewayConfig(opts: { reset?: boolean }) {
         workspace,
         skipBootstrap: true,
       },
-      list: [
+      members: [
         {
           id: "dev",
           workspace,

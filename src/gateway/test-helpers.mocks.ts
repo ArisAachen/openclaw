@@ -435,8 +435,8 @@ vi.mock("../config/config.js", async () => {
         ...fileEntrypoints,
         ...testState.entrypointsConfig,
       };
-      const agentList = Array.isArray((agents as { list?: unknown[] }).list)
-        ? ((agents as { list?: Array<{ id?: unknown }> }).list ?? [])
+      const agentList = Array.isArray((agents as { members?: unknown[] }).members)
+        ? ((agents as { members?: Array<{ id?: unknown }> }).members ?? [])
         : [];
       const firstAgentId =
         typeof agentList[0]?.id === "string" ? String(agentList[0].id).trim() : "main";

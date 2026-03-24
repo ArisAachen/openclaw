@@ -28,11 +28,11 @@ describe("normalizeConfigPaths", () => {
         },
         agents: {
           defaults: { workspace: "~/ws-default" },
-          list: [
+          members: [
             {
               id: "main",
               workspace: "~/ws-agent",
-              agentDir: "~/.openclaw/agents/main",
+              state: "~/.openclaw/agents/state/main",
               identity: {
                 name: "~not-a-path",
               },
@@ -54,12 +54,16 @@ describe("normalizeConfigPaths", () => {
         path.join(home, "Library", "Messages", "chat.db"),
       );
       expect(cfg.agents?.defaults?.workspace).toBe(path.join(home, "ws-default"));
-      expect(cfg.agents?.list?.[0]?.workspace).toBe(path.join(home, "ws-agent"));
-      expect(cfg.agents?.list?.[0]?.agentDir).toBe(path.join(home, ".openclaw", "agents", "main"));
-      expect(cfg.agents?.list?.[0]?.sandbox?.workspaceRoot).toBe(path.join(home, "sandbox-root"));
+      expect(cfg.agents?.members?.[0]?.workspace).toBe(path.join(home, "ws-agent"));
+      expect(cfg.agents?.members?.[0]?.state).toBe(
+        path.join(home, ".openclaw", "agents", "state", "main"),
+      );
+      expect(cfg.agents?.members?.[0]?.sandbox?.workspaceRoot).toBe(
+        path.join(home, "sandbox-root"),
+      );
 
       // Non-path key => do not treat "~" as home expansion.
-      expect(cfg.agents?.list?.[0]?.identity?.name).toBe("~not-a-path");
+      expect(cfg.agents?.members?.[0]?.identity?.name).toBe("~not-a-path");
     });
   });
 });

@@ -200,45 +200,45 @@ export const FIELD_HELP: Record<string, string> = {
     "Idle runtime TTL in minutes for ACP session workers before eligible cleanup.",
   "acp.runtime.installCommand":
     "Optional operator install/setup command shown by `/acp install` and `/acp doctor` when ACP backend wiring is missing.",
-  "agents.list.*.skills":
+  "agents.members.*.skills":
     "Optional allowlist of skills for this agent (omit = all skills; empty = no skills).",
-  "agents.list[].skills":
+  "agents.members[].skills":
     "Optional allowlist of skills for this agent (omit = all skills; empty = no skills).",
   agents:
     "Agent runtime configuration root covering defaults and explicit agent entries used for routing and execution context. Keep this section explicit so model/tool behavior stays predictable across multi-agent workflows.",
   "agents.defaults":
-    "Shared default settings inherited by agents unless overridden per entry in agents.list. Use defaults to enforce consistent baseline behavior and reduce duplicated per-agent configuration.",
-  "agents.list":
+    "Shared default settings inherited by agents unless overridden per entry in agents.members. Use defaults to enforce consistent baseline behavior and reduce duplicated per-agent configuration.",
+  "agents.members":
     "Explicit list of configured agents with IDs and optional overrides for model, tools, identity, and workspace. Keep IDs stable over time so bindings, approvals, and session routing remain deterministic.",
-  "agents.list[].runtime":
+  "agents.members[].runtime":
     "Optional runtime descriptor for this agent. Use embedded for default OpenClaw execution or acp for external ACP harness defaults.",
-  "agents.list[].runtime.type":
+  "agents.members[].runtime.type":
     'Runtime type for this agent: "embedded" (default OpenClaw runtime) or "acp" (ACP harness defaults).',
-  "agents.list[].runtime.acp":
+  "agents.members[].runtime.acp":
     "ACP runtime defaults for this agent when runtime.type=acp. Binding-level ACP overrides still take precedence per conversation.",
-  "agents.list[].runtime.acp.agent":
+  "agents.members[].runtime.acp.agent":
     "Optional ACP harness agent id to use for this OpenClaw agent (for example codex, claude).",
-  "agents.list[].runtime.acp.backend":
+  "agents.members[].runtime.acp.backend":
     "Optional ACP backend override for this agent's ACP sessions (falls back to global acp.backend).",
-  "agents.list[].runtime.acp.mode":
+  "agents.members[].runtime.acp.mode":
     "Optional ACP session mode default for this agent (persistent or oneshot).",
-  "agents.list[].runtime.acp.cwd":
+  "agents.members[].runtime.acp.cwd":
     "Optional default working directory for this agent's ACP sessions.",
-  "agents.list[].identity.displayName":
+  "agents.members[].identity.displayName":
     "Human-facing formal role name used for UI, semantic reference parsing, and default collaboration context display. Prefer explicit displayName over legacy identity.name for new configs.",
-  "agents.list[].identity.label":
+  "agents.members[].identity.label":
     "Optional secondary label for this agent, typically English or system-oriented text used for dashboards and cross-language operator views.",
-  "agents.list[].identity.publicMention":
+  "agents.members[].identity.publicMention":
     "Canonical public mention for this agent. This value must start with @ and is used when the runtime needs one stable outward mention form for the role.",
-  "agents.list[].identity.mentionAliases":
+  "agents.members[].identity.mentionAliases":
     "Explicit wake aliases for this agent. Every entry must start with @ and is used only for formal direct mention detection, not general semantic reference parsing.",
-  "agents.list[].identity.semanticAliases":
+  "agents.members[].identity.semanticAliases":
     "Semantic reference aliases for this agent. Entries must not start with @ and are used to detect role references in text without automatically waking the agent.",
-  "agents.list[].identity.avatar":
+  "agents.members[].identity.avatar":
     "Avatar image path (relative to the agent workspace only) or a remote URL/data URL.",
   "agents.defaults.heartbeat.suppressToolErrorWarnings":
     "Suppress tool error warning payloads during heartbeat runs.",
-  "agents.list[].heartbeat.suppressToolErrorWarnings":
+  "agents.members[].heartbeat.suppressToolErrorWarnings":
     "Suppress tool error warning payloads during heartbeat runs.",
   browser:
     "Browser runtime controls for local or remote CDP attachment, profile routing, and screenshot/snapshot behavior. Keep defaults unless your automation workflow requires custom browser transport settings.",
@@ -377,14 +377,15 @@ export const FIELD_HELP: Record<string, string> = {
   "gateway.auth.password": "Required for Tailscale funnel.",
   "agents.defaults.sandbox.browser.network":
     "Docker network for sandbox browser containers (default: openclaw-sandbox-browser). Avoid bridge if you need stricter isolation.",
-  "agents.list[].sandbox.browser.network": "Per-agent override for sandbox browser Docker network.",
+  "agents.members[].sandbox.browser.network":
+    "Per-agent override for sandbox browser Docker network.",
   "agents.defaults.sandbox.docker.dangerouslyAllowContainerNamespaceJoin":
     "DANGEROUS break-glass override that allows sandbox Docker network mode container:<id>. This joins another container namespace and weakens sandbox isolation.",
-  "agents.list[].sandbox.docker.dangerouslyAllowContainerNamespaceJoin":
+  "agents.members[].sandbox.docker.dangerouslyAllowContainerNamespaceJoin":
     "Per-agent DANGEROUS override for container namespace joins in sandbox Docker network mode.",
   "agents.defaults.sandbox.browser.cdpSourceRange":
     "Optional CIDR allowlist for container-edge CDP ingress (for example 172.21.0.1/32).",
-  "agents.list[].sandbox.browser.cdpSourceRange":
+  "agents.members[].sandbox.browser.cdpSourceRange":
     "Per-agent override for CDP source CIDR allowlist.",
   "gateway.controlUi.basePath":
     "Optional URL prefix where the Control UI is served (e.g. /openclaw).",
@@ -487,7 +488,7 @@ export const FIELD_HELP: Record<string, string> = {
   "bindings[].match.roles":
     "Optional role-based filter list used by providers that attach roles to chat context. Use this to route privileged or operational role traffic to specialized agents.",
   "bindings[].acp":
-    "Optional per-binding ACP overrides for bindings[].type=acp. This layer overrides agents.list[].runtime.acp defaults for the matched conversation.",
+    "Optional per-binding ACP overrides for bindings[].type=acp. This layer overrides agents.members[].runtime.acp defaults for the matched conversation.",
   "bindings[].acp.mode": "ACP session mode override for this binding (persistent or oneshot).",
   "bindings[].acp.label":
     "Human-friendly label for ACP status/diagnostics in this bound conversation.",
@@ -571,11 +572,11 @@ export const FIELD_HELP: Record<string, string> = {
     "Extra tool allowlist entries merged on top of the selected tool profile and default policy. Keep this list small and explicit so audits can quickly identify intentional policy exceptions.",
   "tools.byProvider":
     "Per-provider tool allow/deny overrides keyed by channel/provider ID to tailor capabilities by surface. Use this when one provider needs stricter controls than global tool policy.",
-  "agents.list[].tools.profile":
+  "agents.members[].tools.profile":
     "Per-agent override for tool profile selection when one agent needs a different capability baseline. Use this sparingly so policy differences across agents stay intentional and reviewable.",
-  "agents.list[].tools.alsoAllow":
+  "agents.members[].tools.alsoAllow":
     "Per-agent additive allowlist for tools on top of global and profile policy. Keep narrow to avoid accidental privilege expansion on specialized agents.",
-  "agents.list[].tools.byProvider":
+  "agents.members[].tools.byProvider":
     "Per-agent provider-specific tool policy overrides for channel-scoped capability control. Use this when a single agent needs tighter restrictions on one provider than others.",
   "tools.exec.approvalRunningNoticeMs":
     "Delay in milliseconds before showing an in-progress notice after an exec approval is granted. Increase to reduce flicker for fast commands, or lower for quicker operator feedback.",
@@ -797,9 +798,9 @@ export const FIELD_HELP: Record<string, string> = {
     "Default per-agent profile directory. This is an exact path value; omit it to fall back to OPENCLAW_STATE_DIR/agents/profile/{agentId}.",
   "agents.defaults.workspace":
     "Default workspace path exposed to agent runtime tools for filesystem context and repo-aware behavior. Set this explicitly when running from wrappers so path resolution stays deterministic.",
-  "agents.list[].state":
+  "agents.members[].state":
     "Per-agent state directory override. Use this for agent-owned runtime state such as sessions, auth state, and local caches.",
-  "agents.list[].profile":
+  "agents.members[].profile":
     "Per-agent profile directory override. Use this when multiple agents should not share profile-scoped identity or credential material.",
   "agents.defaults.bootstrapMaxChars":
     "Max characters of each workspace bootstrap file injected into the system prompt before truncation (default: 20000).",
@@ -1025,7 +1026,7 @@ export const FIELD_HELP: Record<string, string> = {
   "plugins.installs.*.resolvedAt":
     "ISO timestamp when npm package metadata was last resolved for this install record.",
   "plugins.installs.*.installedAt": "ISO timestamp of last install/update.",
-  "agents.list.*.identity.avatar":
+  "agents.members.*.identity.avatar":
     "Agent avatar (workspace-relative path, http(s) URL, or data URI).",
   "agents.defaults.model.primary": "Primary model (provider/model).",
   "agents.defaults.model.fallbacks":
@@ -1429,7 +1430,7 @@ export const FIELD_HELP: Record<string, string> = {
     "Enables concise indicator-style heartbeat rendering instead of verbose status text where supported. Use indicator mode for dense dashboards with many active channels.",
   "agents.defaults.heartbeat.directPolicy":
     'Controls whether heartbeat delivery may target direct/DM chats: "allow" (default) permits DM delivery and "block" suppresses direct-target sends.',
-  "agents.list.*.heartbeat.directPolicy":
+  "agents.members.*.heartbeat.directPolicy":
     'Per-agent override for heartbeat direct/DM delivery policy; use "block" for agents that should only send heartbeat alerts to non-DM destinations.',
   "channels.telegram.configWrites":
     "Allow Telegram to write config in response to channel events/commands (default: true).",

@@ -107,12 +107,12 @@ describe("Agent-specific tool filtering", () => {
 
   function createMainAgentConfig(params: {
     tools: NonNullable<OpenClawConfig["tools"]>;
-    agentTools?: NonNullable<NonNullable<OpenClawConfig["agents"]>["list"]>[number]["tools"];
+    agentTools?: NonNullable<NonNullable<OpenClawConfig["agents"]>["members"]>[number]["tools"];
   }): OpenClawConfig {
     return {
       tools: params.tools,
       agents: {
-        list: [
+        members: [
           {
             id: "main",
             workspace: "~/openclaw",
@@ -135,7 +135,7 @@ describe("Agent-specific tool filtering", () => {
         },
       },
       agents: {
-        list: agents.map((agent) => ({
+        members: agents.map((agent) => ({
           id: agent.id,
           ...(agent.execHost
             ? {

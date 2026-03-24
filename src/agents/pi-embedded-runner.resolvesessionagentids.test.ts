@@ -5,7 +5,7 @@ import { resolveSessionAgentIds } from "./agent-scope.js";
 describe("resolveSessionAgentIds", () => {
   const cfg = {
     agents: {
-      list: [{ id: "main" }, { id: "beta" }],
+      members: [{ id: "main" }, { id: "beta" }],
     },
     entrypoints: {
       gateway_ui: { agentId: "main" },
@@ -51,7 +51,7 @@ describe("resolveSessionAgentIds", () => {
     const { sessionAgentId } = resolveSessionAgentIds({
       config: {
         agents: {
-          list: [{ id: "solo" }],
+          members: [{ id: "solo" }],
         },
       } as OpenClawConfig,
     });

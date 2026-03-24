@@ -1,6 +1,8 @@
 import type { OpenClawConfig } from "../../config/config.js";
 
-type AgentToolsConfig = NonNullable<NonNullable<OpenClawConfig["agents"]>["list"]>[number]["tools"];
+type AgentToolsConfig = NonNullable<
+  NonNullable<OpenClawConfig["agents"]>["members"]
+>[number]["tools"];
 type SandboxToolsConfig = {
   allow?: string[];
   deny?: string[];
@@ -19,7 +21,7 @@ export function createRestrictedAgentSandboxConfig(params: {
           scope: "agent",
         },
       },
-      list: [
+      members: [
         {
           id: "restricted",
           workspace: params.workspace ?? "~/openclaw-restricted",

@@ -167,7 +167,7 @@ export function buildAgentSessionKey(params: {
 }
 
 function listAgents(cfg: OpenClawConfig) {
-  const agents = cfg.agents?.list;
+  const agents = cfg.agents?.members;
   return Array.isArray(agents) ? agents : [];
 }
 
@@ -908,7 +908,7 @@ export function resolveAgentRoute(input: ResolveAgentRouteInput): ResolvedAgentR
     return choose(entrypointAgentId, "entrypoint");
   }
 
-  const configuredAgents = input.cfg.agents?.list;
+  const configuredAgents = input.cfg.agents?.members;
   if (!Array.isArray(configuredAgents) || configuredAgents.length === 0) {
     return choose(DEFAULT_AGENT_ID, "built_in_zero_agent");
   }
@@ -952,7 +952,7 @@ export function listVisibleAgentIdsForRoute(input: ResolveAgentRouteInput): stri
     return [resolveExistingAgentIdOrThrow(input.cfg, entrypointAgentId)];
   }
 
-  if (!Array.isArray(input.cfg.agents?.list) || input.cfg.agents.list.length === 0) {
+  if (!Array.isArray(input.cfg.agents?.members) || input.cfg.agents.members.length === 0) {
     return [DEFAULT_AGENT_ID];
   }
 
