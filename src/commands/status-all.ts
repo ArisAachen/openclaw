@@ -221,7 +221,7 @@ export async function statusAllCommand(
     progress.tick();
 
     const defaultWorkspace =
-      agentStatus.agents.find((a) => a.id === agentStatus.defaultId)?.workspaceDir ??
+      agentStatus.agents.find((a) => a.id === agentStatus.gatewayUiAgentId)?.workspaceDir ??
       agentStatus.agents[0]?.workspaceDir ??
       null;
     const skillStatus =

@@ -27,7 +27,7 @@ export const HealthSnapshotSchema = Type.Any();
 
 export const SessionDefaultsSchema = Type.Object(
   {
-    defaultAgentId: NonEmptyString,
+    agentId: NonEmptyString,
     mainKey: NonEmptyString,
     mainSessionKey: NonEmptyString,
     scope: Type.Optional(NonEmptyString),

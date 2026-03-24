@@ -446,7 +446,7 @@ Example:
     Mention detection includes:
 
     - explicit bot mention
-    - configured mention patterns (`agents.list[].groupChat.mentionPatterns`, fallback `messages.groupChat.mentionPatterns`)
+    - configured mention patterns (`agents.members[].groupChat.mentionPatterns`, fallback `messages.groupChat.mentionPatterns`)
     - implicit reply-to-bot behavior in supported cases
 
     `requireMention` is configured per guild/channel (`channels.discord.guilds...`).
@@ -698,7 +698,7 @@ Default slash command settings:
 ```json5
 {
   agents: {
-    list: [
+    members: [
       {
         id: "codex",
         runtime: {
@@ -771,7 +771,7 @@ Default slash command settings:
     - `channels.discord.accounts.<accountId>.ackReaction`
     - `channels.discord.ackReaction`
     - `messages.ackReaction`
-    - agent identity emoji fallback (`agents.list[].identity.emoji`, else "👀")
+    - agent identity emoji fallback (`agents.members[].identity.emoji`, else "👀")
 
     Notes:
 
@@ -1013,7 +1013,7 @@ Requirements:
 - Configure `channels.discord.voice`.
 - The bot needs Connect + Speak permissions in the target voice channel.
 
-Use the Discord-only native command `/vc join|leave|status` to control sessions. The command uses the account default agent and follows the same allowlist and group policy rules as other Discord commands.
+Use the Discord-only native command `/vc join|leave|status` to control sessions. It uses the same Discord route resolution as other Discord traffic for that account/channel and follows the same allowlist and group policy rules as other Discord commands.
 
 Auto-join example:
 

@@ -172,7 +172,7 @@ describe("noteMemorySearchHealth", () => {
     expect(resolveApiKeyForProvider).not.toHaveBeenCalled();
   });
 
-  it("resolves provider auth from the default agent directory", async () => {
+  it("resolves provider auth from the CLI agent directory", async () => {
     resolveMemorySearchConfig.mockReturnValue({
       provider: "gemini",
       local: {},
@@ -247,7 +247,7 @@ describe("noteMemorySearchHealth", () => {
     });
 
     const message = note.mock.calls[0]?.[0] as string;
-    expect(message).toContain("Gateway memory probe for default agent is not ready");
+    expect(message).toContain("Gateway memory probe for CLI agent is not ready");
     expect(message).toContain("openclaw configure --section model");
     expect(message).not.toContain("openclaw auth add --provider");
   });

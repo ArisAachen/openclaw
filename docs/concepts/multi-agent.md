@@ -42,7 +42,7 @@ reach other host locations unless sandboxing is enabled. See
 - Config: `~/.openclaw/openclaw.json` (or `OPENCLAW_CONFIG_PATH`)
 - State dir: `~/.openclaw` (or `OPENCLAW_STATE_DIR`)
 - Workspace: `~/.openclaw/workspace` (or `~/.openclaw/workspace-<agentId>`)
-- Agent dir: `~/.openclaw/agents/<agentId>/agent` (or `agents.list[].agentDir`)
+- Agent dir: `~/.openclaw/agents/<agentId>/agent` (or `agents.members[].agentDir`)
 - Sessions: `~/.openclaw/agents/<agentId>/sessions`
 
 ### Single-agent mode (default)
@@ -102,9 +102,9 @@ See channel guides: [Discord](/channels/discord), [Telegram](/channels/telegram)
 
   </Step>
 
-  <Step title="Add agents, accounts, and bindings">
+  <Step title="Add agents, entrypoints, accounts, and bindings">
 
-Add agents under `agents.list`, channel accounts under `channels.<channel>.accounts`, and connect them with `bindings` (examples below).
+Add agents under `agents.members`, define non-message surface defaults under top-level `entrypoints`, add channel accounts under `channels.<channel>.accounts`, and connect inbound traffic with top-level `bindings` (examples below).
 
   </Step>
 
@@ -118,6 +118,58 @@ openclaw channels status --probe
 
   </Step>
 </Steps>
+
+## Recommended config shape
+
+Keep the canonical layout split into three top-level responsibilities:
+
+- `agents.members`: defines what each agent is (workspace, model, tools, sandbox, identity, runtime).
+- `entrypoints`: defines which agent owns each explicit surface fallback (`gateway_ui`, `cli`, `hooks`, `cron`, `heartbeat`, `voice_call`, `telegram`, and similar surfaces).
+- `bindings`: defines how inbound channel/account/peer traffic routes to agents.
+
+Recommended example:
+
+```json5
+{
+  agents: {
+    members: [
+      { id: "home", workspace: "~/.openclaw/workspace-home" },
+      { id: "ops", workspace: "~/.openclaw/workspace-ops" },
+    ],
+  },
+  entrypoints: {
+    gateway_ui: { agentId: "home" },
+    cli: { agentId: "home" },
+    voice_call: { agentId: "home" },
+    telegram: { agentId: "home" },
+    hooks: { agentId: "ops" },
+    cron: { agentId: "ops" },
+    heartbeat: { agentId: "ops" },
+  },
+  bindings: [
+    { agentId: "home", match: { channel: "whatsapp", accountId: "personal" } },
+    { agentId: "ops", match: { channel: "whatsapp", accountId: "biz" } },
+  ],
+}
+```
+
+Keep `entrypoints` top-level instead of embedding surface ownership inside
+`agents.members[]`. That keeps surface-to-agent lookup explicit, avoids duplicate
+ownership conflicts, and leaves room for future per-entrypoint options.
+
+Minimal explicit `entrypoints` block:
+
+```json5
+{
+  entrypoints: {
+    gateway_ui: { agentId: "home" },
+    cli: { agentId: "home" },
+    hooks: { agentId: "work" },
+    cron: { agentId: "work" },
+    heartbeat: { agentId: "work" },
+  },
+}
+```
 
 ## Multiple agents = multiple people, multiple personalities
 
@@ -140,7 +192,7 @@ Example:
 ```json5
 {
   agents: {
-    list: [
+    members: [
       { id: "alex", workspace: "~/.openclaw/workspace-alex" },
       { id: "mia", workspace: "~/.openclaw/workspace-mia" },
     ],
@@ -181,7 +233,7 @@ Bindings are **deterministic** and **most-specific wins**:
 6. `accountId` match for a channel
 7. channel-level match (`accountId: "*"`)
 8. `entrypoints.<surface>.agentId` when the request comes from an explicit entrypoint surface
-9. built-in `main` only when `agents.list` is empty
+9. built-in `main` only when `agents.members` is empty
 10. otherwise fail closed until you add a matching binding or explicit entrypoint
 
 If multiple bindings match in the same tier, the first one in config order wins.
@@ -225,7 +277,7 @@ Each Discord bot account maps to a unique `accountId`. Bind each account to an a
 ```json5
 {
   agents: {
-    list: [
+    members: [
       { id: "main", workspace: "~/.openclaw/workspace-main" },
       { id: "coding", workspace: "~/.openclaw/workspace-coding" },
     ],
@@ -274,7 +326,7 @@ Notes:
 ```json5
 {
   agents: {
-    list: [
+    members: [
       { id: "main", workspace: "~/.openclaw/workspace-main" },
       { id: "alerts", workspace: "~/.openclaw/workspace-alerts" },
     ],
@@ -320,10 +372,9 @@ openclaw channels login --channel whatsapp --account biz
 ```js
 {
   agents: {
-    list: [
+    members: [
       {
         id: "home",
-        default: true,
         name: "Home",
         workspace: "~/.openclaw/workspace-home",
         agentDir: "~/.openclaw/agents/home/agent",
@@ -335,6 +386,13 @@ openclaw channels login --channel whatsapp --account biz
         agentDir: "~/.openclaw/agents/work/agent",
       },
     ],
+  },
+  entrypoints: {
+    gateway_ui: { agentId: "home" },
+    cli: { agentId: "home" },
+    hooks: { agentId: "work" },
+    cron: { agentId: "work" },
+    heartbeat: { agentId: "work" },
   },
 
   // Deterministic routing: first match wins (most-specific first).
@@ -385,7 +443,7 @@ Split by channel: route WhatsApp to a fast everyday agent and Telegram to an Opu
 ```json5
 {
   agents: {
-    list: [
+    members: [
       {
         id: "chat",
         name: "Everyday",
@@ -419,7 +477,7 @@ Keep WhatsApp on the fast agent, but route one DM to Opus:
 ```json5
 {
   agents: {
-    list: [
+    members: [
       {
         id: "chat",
         name: "Everyday",
@@ -454,7 +512,7 @@ and a tighter tool policy:
 ```json5
 {
   agents: {
-    list: [
+    members: [
       {
         id: "family",
         name: "Family",
@@ -498,7 +556,7 @@ Notes:
 
 - Tool allow/deny lists are **tools**, not skills. If a skill needs to run a
   binary, ensure `exec` is allowed and the binary exists in the sandbox.
-- For stricter gating, set `agents.list[].groupChat.mentionPatterns` and keep
+- For stricter gating, set `agents.members[].groupChat.mentionPatterns` and keep
   group allowlists enabled for the channel.
 
 ## Per-Agent Sandbox and Tool Configuration
@@ -508,7 +566,7 @@ Starting with v2026.1.6, each agent can have its own sandbox and tool restrictio
 ```js
 {
   agents: {
-    list: [
+    members: [
       {
         id: "personal",
         workspace: "~/.openclaw/workspace-personal",
@@ -548,7 +606,7 @@ Per-agent `sandbox.docker.*` overrides are ignored when the resolved scope is `"
 - **Flexible policies**: Different permissions per agent
 
 Note: `tools.elevated` is **global** and sender-based; it is not configurable per agent.
-If you need per-agent boundaries, use `agents.list[].tools` to deny `exec`.
-For group targeting, use `agents.list[].groupChat.mentionPatterns` so @mentions map cleanly to the intended agent.
+If you need per-agent boundaries, use `agents.members[].tools` to deny `exec`.
+For group targeting, use `agents.members[].groupChat.mentionPatterns` so @mentions map cleanly to the intended agent.
 
 See [Multi-Agent Sandbox & Tools](/tools/multi-agent-sandbox-tools) for detailed examples.

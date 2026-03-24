@@ -21,11 +21,11 @@ type AgentsListOptions = {
 };
 
 function formatSummary(summary: AgentSummary) {
-  const defaultTag = summary.isDefault ? " (default)" : "";
+  const cliTag = summary.isCliAgent ? " (cli)" : "";
   const header =
     summary.name && summary.name !== summary.id
-      ? `${summary.id}${defaultTag} (${summary.name})`
-      : `${summary.id}${defaultTag}`;
+      ? `${summary.id}${cliTag} (${summary.name})`
+      : `${summary.id}${cliTag}`;
 
   const identityParts = [];
   if (summary.identityEmoji) {
@@ -47,7 +47,7 @@ function formatSummary(summary: AgentSummary) {
     lines.push(`  Identity: ${identityLine}${identitySource ? ` (${identitySource})` : ""}`);
   }
   lines.push(`  Workspace: ${shortenHomePath(summary.workspace)}`);
-  lines.push(`  Agent dir: ${shortenHomePath(summary.agentDir)}`);
+  lines.push(`  State: ${shortenHomePath(summary.agentDir)}`);
   if (summary.model) {
     lines.push(`  Model: ${summary.model}`);
   }
@@ -106,12 +106,12 @@ export async function agentsListCommand(
     const routes = summarizeBindings(cfg, bindings);
     if (routes.length > 0) {
       summary.routes = routes;
-    } else if (summary.isDefault) {
-      summary.routes = ["default (no explicit rules)"];
+    } else if (summary.isCliAgent) {
+      summary.routes = ["cli entrypoint (no explicit rules)"];
     }
 
     const providerLines = listProvidersForAgent({
-      summaryIsDefault: summary.isDefault,
+      summaryIsCliAgent: summary.isCliAgent,
       cfg,
       bindings,
       providerStatus,

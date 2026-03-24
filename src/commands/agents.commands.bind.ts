@@ -1,4 +1,5 @@
 import { resolveCliAgentId } from "../agents/agent-paths.js";
+import { listAgentIds } from "../agents/agent-scope.js";
 import { isRouteBinding, listRouteBindings } from "../config/bindings.js";
 import { writeConfigFile } from "../config/config.js";
 import { logConfigUpdated } from "../config/logging.js";
@@ -13,7 +14,6 @@ import {
   removeAgentBindings,
 } from "./agents.bindings.js";
 import { requireValidConfig } from "./agents.command-shared.js";
-import { buildAgentSummaries } from "./agents.config.js";
 
 type AgentsBindingsListOptions = {
   agent?: string;
@@ -54,7 +54,7 @@ function hasAgent(cfg: Awaited<ReturnType<typeof requireValidConfig>>, agentId: 
   if (!cfg) {
     return false;
   }
-  return buildAgentSummaries(cfg).some((summary) => summary.id === agentId);
+  return listAgentIds(cfg).includes(agentId);
 }
 
 function formatBindingOwnerLine(binding: AgentRouteBinding): string {

@@ -174,7 +174,7 @@ const mocks = vi.hoisted(() => ({
   }),
   callGateway: vi.fn().mockResolvedValue({}),
   listAgentsForGateway: vi.fn().mockReturnValue({
-    defaultId: "main",
+    gatewayUiAgentId: "main",
     mainKey: "agent:main:main",
     scope: "per-sender",
     agents: [{ id: "main", name: "Main" }],
@@ -622,7 +622,7 @@ describe("statusCommand", () => {
     const originalLoadSessionStore = mocks.loadSessionStore.getMockImplementation();
 
     mocks.listAgentsForGateway.mockReturnValue({
-      defaultId: "main",
+      gatewayUiAgentId: "main",
       mainKey: "agent:main:main",
       scope: "per-sender",
       agents: [

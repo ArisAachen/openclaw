@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
   resolveAgentWorkspaceDir: vi.fn(() => "/workspace/test-agent"),
   resolveSessionTranscriptsDirForAgent: vi.fn(() => "/transcripts/test-agent"),
   listAgentsForGateway: vi.fn(() => ({
-    defaultId: "main",
+    gatewayUiAgentId: "main",
     mainKey: "agent:main:main",
     scope: "global",
     agents: [],

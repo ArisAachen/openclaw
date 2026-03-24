@@ -136,6 +136,14 @@ describe("memory cli", () => {
     return captureHelpOutput(memoryCommand);
   }
 
+  function getMemorySubcommandHelpText(name: string) {
+    const program = new Command();
+    registerMemoryCli(program);
+    const memoryCommand = program.commands.find((command) => command.name() === "memory");
+    const subcommand = memoryCommand?.commands.find((command) => command.name() === name);
+    return captureHelpOutput(subcommand);
+  }
+
   async function withQmdIndexDb(content: string, run: (dbPath: string) => Promise<void>) {
     const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "memory-cli-qmd-index-"));
     const dbPath = path.join(tmpDir, "index.sqlite");
@@ -227,7 +235,7 @@ describe("memory cli", () => {
         commandName: "memory status",
         targetIds: new Set([
           "agents.defaults.memorySearch.remote.apiKey",
-          "agents.list[].memorySearch.remote.apiKey",
+          "agents.members[].memorySearch.remote.apiKey",
         ]),
       }),
     );
@@ -252,6 +260,13 @@ describe("memory cli", () => {
     expect(helpText).toContain("Quick search using positional query.");
     expect(helpText).toContain('openclaw memory search --query "deployment" --max-results 20');
     expect(helpText).toContain("Limit results for focused troubleshooting.");
+  });
+
+  it("documents CLI agent fallback in memory subcommand help", () => {
+    const helpText = getMemorySubcommandHelpText("status");
+    expect(helpText).toContain("entrypoints.cli.agentId or");
+    expect(helpText).toContain("the sole");
+    expect(helpText).toContain("configured agent");
   });
 
   it("prints vector error when unavailable", async () => {

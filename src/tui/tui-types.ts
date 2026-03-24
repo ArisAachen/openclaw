@@ -58,7 +58,6 @@ export type GatewayStatusSummary = {
     authAgeMs?: number | null;
   };
   heartbeat?: {
-    defaultAgentId?: string;
     agents?: Array<{
       agentId?: string;
       enabled?: boolean;

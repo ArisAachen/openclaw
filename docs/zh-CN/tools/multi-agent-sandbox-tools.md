@@ -18,8 +18,8 @@ x-i18n:
 
 多智能体设置中的每个智能体现在可以拥有自己的：
 
-- **沙箱配置**（`agents.list[].sandbox` 覆盖 `agents.defaults.sandbox`）
-- **工具限制**（`tools.allow` / `tools.deny`，以及 `agents.list[].tools`）
+- **沙箱配置**（`agents.members[].sandbox` 覆盖 `agents.defaults.sandbox`）
+- **工具限制**（`tools.allow` / `tools.deny`，以及 `agents.members[].tools`）
 
 这允许你运行具有不同安全配置文件的多个智能体：
 
@@ -145,7 +145,7 @@ x-i18n:
 
 **结果：**
 
-- 默认智能体获得编码工具
+- 没有单独覆写的智能体获得编码工具
 - `support` 智能体仅用于消息（+ Slack 工具）
 
 ---
@@ -190,42 +190,42 @@ x-i18n:
 
 ## 配置优先级
 
-当全局（`agents.defaults.*`）和智能体特定（`agents.list[].*`）配置同时存在时：
+当全局（`agents.defaults.*`）和智能体特定（`agents.members[].*`）配置同时存在时：
 
 ### 沙箱配置
 
 智能体特定设置覆盖全局：
 
 ```
-agents.list[].sandbox.mode > agents.defaults.sandbox.mode
-agents.list[].sandbox.scope > agents.defaults.sandbox.scope
-agents.list[].sandbox.workspaceRoot > agents.defaults.sandbox.workspaceRoot
-agents.list[].sandbox.workspaceAccess > agents.defaults.sandbox.workspaceAccess
-agents.list[].sandbox.docker.* > agents.defaults.sandbox.docker.*
-agents.list[].sandbox.browser.* > agents.defaults.sandbox.browser.*
-agents.list[].sandbox.prune.* > agents.defaults.sandbox.prune.*
+agents.members[].sandbox.mode > agents.defaults.sandbox.mode
+agents.members[].sandbox.scope > agents.defaults.sandbox.scope
+agents.members[].sandbox.workspaceRoot > agents.defaults.sandbox.workspaceRoot
+agents.members[].sandbox.workspaceAccess > agents.defaults.sandbox.workspaceAccess
+agents.members[].sandbox.docker.* > agents.defaults.sandbox.docker.*
+agents.members[].sandbox.browser.* > agents.defaults.sandbox.browser.*
+agents.members[].sandbox.prune.* > agents.defaults.sandbox.prune.*
 ```
 
 **注意事项：**
 
-- `agents.list[].sandbox.{docker,browser,prune}.*` 为该智能体覆盖 `agents.defaults.sandbox.{docker,browser,prune}.*`（当沙箱 scope 解析为 `"shared"` 时忽略）。
+- `agents.members[].sandbox.{docker,browser,prune}.*` 为该智能体覆盖 `agents.defaults.sandbox.{docker,browser,prune}.*`（当沙箱 scope 解析为 `"shared"` 时忽略）。
 
 ### 工具限制
 
 过滤顺序是：
 
-1. **工具配置文件**（`tools.profile` 或 `agents.list[].tools.profile`）
-2. **提供商工具配置文件**（`tools.byProvider[provider].profile` 或 `agents.list[].tools.byProvider[provider].profile`）
+1. **工具配置文件**（`tools.profile` 或 `agents.members[].tools.profile`）
+2. **提供商工具配置文件**（`tools.byProvider[provider].profile` 或 `agents.members[].tools.byProvider[provider].profile`）
 3. **全局工具策略**（`tools.allow` / `tools.deny`）
 4. **提供商工具策略**（`tools.byProvider[provider].allow/deny`）
-5. **智能体特定工具策略**（`agents.list[].tools.allow/deny`）
-6. **智能体提供商策略**（`agents.list[].tools.byProvider[provider].allow/deny`）
-7. **沙箱工具策略**（`tools.sandbox.tools` 或 `agents.list[].tools.sandbox.tools`）
+5. **智能体特定工具策略**（`agents.members[].tools.allow/deny`）
+6. **智能体提供商策略**（`agents.members[].tools.byProvider[provider].allow/deny`）
+7. **沙箱工具策略**（`tools.sandbox.tools` 或 `agents.members[].tools.sandbox.tools`）
 8. **子智能体工具策略**（`tools.subagents.tools`，如适用）
 
 每个级别可以进一步限制工具，但不能恢复之前级别拒绝的工具。
-如果设置了 `agents.list[].tools.sandbox.tools`，它将替换该智能体的 `tools.sandbox.tools`。
-如果设置了 `agents.list[].tools.profile`，它将覆盖该智能体的 `tools.profile`。
+如果设置了 `agents.members[].tools.sandbox.tools`，它将替换该智能体的 `tools.sandbox.tools`。
+如果设置了 `agents.members[].tools.profile`，它将覆盖该智能体的 `tools.profile`。
 提供商工具键接受 `provider`（例如 `google-antigravity`）或 `provider/model`（例如 `openai/gpt-5.2`）。
 
 ### 工具组（简写）
@@ -244,14 +244,14 @@ agents.list[].sandbox.prune.* > agents.defaults.sandbox.prune.*
 
 ### 提权模式
 
-`tools.elevated` 是全局基线（基于发送者的允许列表）。`agents.list[].tools.elevated` 可以为特定智能体进一步限制提权（两者都必须允许）。
+`tools.elevated` 是全局基线（基于发送者的允许列表）。`agents.members[].tools.elevated` 可以为特定智能体进一步限制提权（两者都必须允许）。
 
 缓解模式：
 
-- 为不受信任的智能体拒绝 `exec`（`agents.list[].tools.deny: ["exec"]`）
+- 为不受信任的智能体拒绝 `exec`（`agents.members[].tools.deny: ["exec"]`）
 - 避免将发送者加入允许列表后路由到受限智能体
 - 如果你只想要沙箱隔离执行，全局禁用提权（`tools.elevated.enabled: false`）
-- 为敏感配置文件按智能体禁用提权（`agents.list[].tools.elevated.enabled: false`）
+- 为敏感配置文件按智能体禁用提权（`agents.members[].tools.elevated.enabled: false`）
 
 ---
 
@@ -297,7 +297,7 @@ agents.list[].sandbox.prune.* > agents.defaults.sandbox.prune.*
 }
 ```
 
-旧版 `agent.*` 配置由 `openclaw doctor` 迁移；今后请优先使用 `agents.defaults` + `agents.list`。
+旧版 `agent.*` 配置由 `openclaw doctor` 迁移；今后请优先使用 `agents.defaults` + `agents.members`。
 
 ---
 
@@ -343,7 +343,7 @@ agents.list[].sandbox.prune.* > agents.defaults.sandbox.prune.*
 `agents.defaults.sandbox.mode: "non-main"` 基于 `session.mainKey`（默认 `"main"`），
 而不是智能体 id。群组/渠道会话始终获得自己的键，因此它们
 被视为非 main 并将被沙箱隔离。如果你希望智能体永不
-沙箱隔离，请设置 `agents.list[].sandbox.mode: "off"`。
+沙箱隔离，请设置 `agents.members[].sandbox.mode: "off"`。
 
 ---
 
@@ -379,7 +379,7 @@ agents.list[].sandbox.prune.* > agents.defaults.sandbox.prune.*
 ### 尽管设置了 `mode: "all"` 但智能体未被沙箱隔离
 
 - 检查是否有全局 `agents.defaults.sandbox.mode` 覆盖它
-- 智能体特定配置优先，因此设置 `agents.list[].sandbox.mode: "all"`
+- 智能体特定配置优先，因此设置 `agents.members[].sandbox.mode: "all"`
 
 ### 尽管有拒绝列表但工具仍然可用
 

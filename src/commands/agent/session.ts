@@ -83,7 +83,7 @@ export function resolveSessionKeyForRequest(opts: {
 
   // When sessionId was provided but not found in the primary store, search all agent stores.
   // Sessions created under a specific agent live in that agent's store file; the primary
-  // store (derived from the default agent) won't contain them.
+  // store (derived from the CLI-resolved agent) won't contain them.
   // Also covers the case where --to derived a sessionKey that doesn't match the requested sessionId.
   if (
     opts.sessionId &&

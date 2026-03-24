@@ -88,7 +88,7 @@ export async function noteMemorySearchHealth(
       note(
         [
           `Memory search provider is set to "${resolved.provider}" but the API key was not found in the CLI environment.`,
-          "The running gateway reports memory embeddings are ready for the default agent.",
+          "The running gateway reports memory embeddings are ready for the CLI agent.",
           `Verify: ${formatCliCommand("openclaw memory status --deep")}`,
         ].join("\n"),
         "Memory search",
@@ -129,7 +129,7 @@ export async function noteMemorySearchHealth(
     note(
       [
         'Memory search provider is set to "auto" but the API key was not found in the CLI environment.',
-        "The running gateway reports memory embeddings are ready for the default agent.",
+        "The running gateway reports memory embeddings are ready for the CLI agent.",
         `Verify: ${formatCliCommand("openclaw memory status --deep")}`,
       ].join("\n"),
       "Memory search",
@@ -229,6 +229,6 @@ function buildGatewayProbeWarning(
   }
   const detail = probe.error?.trim();
   return detail
-    ? `Gateway memory probe for default agent is not ready: ${detail}`
-    : "Gateway memory probe for default agent is not ready.";
+    ? `Gateway memory probe for CLI agent is not ready: ${detail}`
+    : "Gateway memory probe for CLI agent is not ready.";
 }

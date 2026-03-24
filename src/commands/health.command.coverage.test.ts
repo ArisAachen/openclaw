@@ -96,11 +96,11 @@ describe("healthCommand (coverage)", () => {
         discord: "Discord",
       },
       heartbeatSeconds: 60,
-      defaultAgentId: "main",
+      cliAgentId: "main",
       agents: [
         {
           agentId: "main",
-          isDefault: true,
+          isCliAgent: true,
           heartbeat: {
             enabled: true,
             every: "1m",

@@ -66,7 +66,7 @@ describe("agents bind/unbind commands", () => {
     );
   });
 
-  it("binds routes to default agent when --agent is omitted", async () => {
+  it("binds routes to the CLI agent when --agent is omitted", async () => {
     readConfigFileSnapshotMock.mockResolvedValue({
       ...baseConfigSnapshot,
       config: {},
@@ -76,7 +76,7 @@ describe("agents bind/unbind commands", () => {
 
     expect(writeConfigFileMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        bindings: [{ agentId: "main", match: { channel: "telegram" } }],
+        bindings: [{ agentId: "main", type: "route", match: { channel: "telegram" } }],
       }),
     );
     expect(runtime.exit).not.toHaveBeenCalled();
@@ -92,7 +92,13 @@ describe("agents bind/unbind commands", () => {
 
     expect(writeConfigFileMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        bindings: [{ agentId: "main", match: { channel: "matrix-js", accountId: "main" } }],
+        bindings: [
+          {
+            agentId: "main",
+            type: "route",
+            match: { channel: "matrix-js", accountId: "main" },
+          },
+        ],
       }),
     );
     expect(runtime.exit).not.toHaveBeenCalled();
@@ -121,7 +127,7 @@ describe("agents bind/unbind commands", () => {
     readConfigFileSnapshotMock.mockResolvedValue({
       ...baseConfigSnapshot,
       config: {
-        agents: { list: [{ id: "ops", workspace: "/tmp/ops" }] },
+        agents: { members: [{ id: "ops", workspace: "/tmp/ops" }] },
         bindings: [
           { agentId: "main", match: { channel: "matrix-js" } },
           { agentId: "ops", match: { channel: "telegram", accountId: "work" } },
@@ -143,7 +149,7 @@ describe("agents bind/unbind commands", () => {
     readConfigFileSnapshotMock.mockResolvedValue({
       ...baseConfigSnapshot,
       config: {
-        agents: { list: [{ id: "ops", workspace: "/tmp/ops" }] },
+        agents: { members: [{ id: "ops", workspace: "/tmp/ops" }] },
         bindings: [{ agentId: "main", match: { channel: "telegram", accountId: "ops" } }],
       },
     });

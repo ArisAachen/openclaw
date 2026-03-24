@@ -14,7 +14,7 @@ export type HookMappingConfig = {
   action?: "wake" | "agent";
   wakeMode?: "now" | "next-heartbeat";
   name?: string;
-  /** Route this hook to a specific agent (unknown ids fall back to the default agent). */
+  /** Route this hook to a specific agent. Unknown ids are rejected; omit to use session agent or entrypoints.hooks.agentId. */
   agentId?: string;
   sessionKey?: string;
   messageTemplate?: string;

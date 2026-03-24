@@ -110,7 +110,7 @@ function resolveAgentIds(cfg: ReturnType<typeof loadConfig>, agent?: string): st
   if (trimmed) {
     return [trimmed];
   }
-  const list = cfg.agents?.list ?? [];
+  const list = cfg.agents?.members ?? [];
   if (list.length > 0) {
     return list.map((entry) => entry.id).filter(Boolean);
   }
@@ -597,7 +597,10 @@ export function registerMemoryCli(program: Command) {
   memory
     .command("status")
     .description("Show memory search index status")
-    .option("--agent <id>", "Agent id (default: default agent)")
+    .option(
+      "--agent <id>",
+      "Agent id (default: entrypoints.cli.agentId or the sole configured agent)",
+    )
     .option("--json", "Print JSON")
     .option("--deep", "Probe embedding provider availability")
     .option("--index", "Reindex if dirty (implies --deep)")
@@ -609,7 +612,10 @@ export function registerMemoryCli(program: Command) {
   memory
     .command("index")
     .description("Reindex memory files")
-    .option("--agent <id>", "Agent id (default: default agent)")
+    .option(
+      "--agent <id>",
+      "Agent id (default: entrypoints.cli.agentId or the sole configured agent)",
+    )
     .option("--force", "Force full reindex", false)
     .option("--verbose", "Verbose logging", false)
     .action(async (opts: MemoryCommandOptions) => {
@@ -749,7 +755,10 @@ export function registerMemoryCli(program: Command) {
     .description("Search memory files")
     .argument("[query]", "Search query")
     .option("--query <text>", "Search query (alternative to positional argument)")
-    .option("--agent <id>", "Agent id (default: default agent)")
+    .option(
+      "--agent <id>",
+      "Agent id (default: entrypoints.cli.agentId or the sole configured agent)",
+    )
     .option("--max-results <n>", "Max results", (value: string) => Number(value))
     .option("--min-score <n>", "Minimum score", (value: string) => Number(value))
     .option("--json", "Print JSON")

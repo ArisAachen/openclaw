@@ -43,7 +43,6 @@ export type StatusSummary = {
     authAgeMs: number | null;
   };
   heartbeat: {
-    defaultAgentId: string;
     agents: HeartbeatStatus[];
   };
   channelSummary: string[];

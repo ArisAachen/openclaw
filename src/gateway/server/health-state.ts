@@ -17,12 +17,12 @@ let broadcastHealthUpdate: ((snap: HealthSummary) => void) | null = null;
 export function buildGatewaySnapshot(): Snapshot {
   const cfg = loadConfig();
   const configPath = createConfigIO().configPath;
-  const defaultAgentId = requireGatewayUiAgentId(cfg);
+  const gatewayUiAgentId = requireGatewayUiAgentId(cfg);
   const mainKey = normalizeMainKey(cfg.session?.mainKey);
   const mainSessionKey =
     cfg.session?.scope === "global"
       ? "global"
-      : resolveAgentMainSessionKey({ cfg, agentId: defaultAgentId });
+      : resolveAgentMainSessionKey({ cfg, agentId: gatewayUiAgentId });
   const scope = cfg.session?.scope ?? "per-sender";
   const presence = listSystemPresence();
   const uptimeMs = Math.round(process.uptime() * 1000);
@@ -39,7 +39,7 @@ export function buildGatewaySnapshot(): Snapshot {
     configPath,
     stateDir: STATE_DIR,
     sessionDefaults: {
-      defaultAgentId,
+      agentId: gatewayUiAgentId,
       mainKey,
       mainSessionKey,
       scope,

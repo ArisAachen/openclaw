@@ -365,7 +365,7 @@ function createMockState(now: number, opts?: { defaultAgentId?: string }): CronS
   } as unknown as CronServiceState;
 }
 
-describe("createJob rejects sessionTarget main for non-default agents", () => {
+describe('createJob rejects sessionTarget "main" for non-entrypoint agents', () => {
   const now = Date.parse("2026-02-28T12:00:00.000Z");
 
   const mainJobInput = (agentId?: string) => ({
@@ -378,7 +378,7 @@ describe("createJob rejects sessionTarget main for non-default agents", () => {
     ...(agentId !== undefined ? { agentId } : {}),
   });
 
-  it("allows creating a main-session job for the default agent", () => {
+  it("allows creating a main-session job for entrypoints.cron.agentId", () => {
     const state = createMockState(now, { defaultAgentId: "main" });
     expect(() => createJob(state, mainJobInput())).not.toThrow();
     expect(() => createJob(state, mainJobInput("main"))).not.toThrow();
@@ -389,21 +389,21 @@ describe("createJob rejects sessionTarget main for non-default agents", () => {
     expect(() => createJob(state, mainJobInput("MAIN"))).not.toThrow();
   });
 
-  it("rejects creating a main-session job for a non-default agentId", () => {
+  it("rejects creating a main-session job for a non-entrypoint agentId", () => {
     const state = createMockState(now, { defaultAgentId: "main" });
     expect(() => createJob(state, mainJobInput("custom-agent"))).toThrow(
-      'cron: sessionTarget "main" is only valid for the default agent',
+      'cron: sessionTarget "main" is only valid for entrypoints.cron.agentId',
     );
   });
 
-  it("rejects main-session job for non-default agent even without explicit defaultAgentId", () => {
+  it("rejects main-session job for a non-entrypoint agent even without explicit entrypoint config", () => {
     const state = createMockState(now);
     expect(() => createJob(state, mainJobInput("custom-agent"))).toThrow(
-      'cron: sessionTarget "main" is only valid for the default agent',
+      'cron: sessionTarget "main" is only valid for entrypoints.cron.agentId',
     );
   });
 
-  it("allows isolated session job for non-default agents", () => {
+  it("allows isolated session jobs for non-entrypoint agents", () => {
     const state = createMockState(now, { defaultAgentId: "main" });
     expect(() =>
       createJob(state, {
@@ -438,7 +438,7 @@ describe("createJob rejects sessionTarget main for non-default agents", () => {
   });
 });
 
-describe("applyJobPatch rejects sessionTarget main for non-default agents", () => {
+describe('applyJobPatch rejects sessionTarget "main" for non-entrypoint agents', () => {
   const now = Date.now();
 
   const createMainJob = (agentId?: string): CronJob => ({
@@ -455,16 +455,16 @@ describe("applyJobPatch rejects sessionTarget main for non-default agents", () =
     agentId,
   });
 
-  it("rejects patching agentId to non-default on a main-session job", () => {
+  it("rejects patching agentId to a non-entrypoint agent on a main-session job", () => {
     const job = createMainJob();
     expect(() =>
       applyJobPatch(job, { agentId: "custom-agent" } as CronJobPatch, {
         defaultAgentId: "main",
       }),
-    ).toThrow('cron: sessionTarget "main" is only valid for the default agent');
+    ).toThrow('cron: sessionTarget "main" is only valid for entrypoints.cron.agentId');
   });
 
-  it("allows patching agentId to the default agent on a main-session job", () => {
+  it("allows patching agentId to entrypoints.cron.agentId on a main-session job", () => {
     const job = createMainJob();
     expect(() =>
       applyJobPatch(job, { agentId: "main" } as CronJobPatch, {

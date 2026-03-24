@@ -37,7 +37,7 @@ function createProps(overrides: Partial<AgentsProps> = {}): AgentsProps {
     loading: false,
     error: null,
     agentsList: {
-      defaultId: "alpha",
+      gatewayUiAgentId: "alpha",
       mainKey: "main",
       scope: "workspace",
       agents: [{ id: "alpha", name: "Alpha" } as never, { id: "beta", name: "Beta" } as never],
@@ -108,7 +108,7 @@ function createProps(overrides: Partial<AgentsProps> = {}): AgentsProps {
     onAgentSkillToggle: () => undefined,
     onAgentSkillsClear: () => undefined,
     onAgentSkillsDisableAll: () => undefined,
-    onSetDefault: () => undefined,
+    onSetGatewayUiAgent: () => undefined,
     ...overrides,
   };
 }

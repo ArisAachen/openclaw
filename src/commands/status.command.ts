@@ -290,10 +290,15 @@ export async function statusCommand(
       agentStatus.bootstrapPendingCount > 0
         ? `${agentStatus.bootstrapPendingCount} bootstrap file${agentStatus.bootstrapPendingCount === 1 ? "" : "s"} present`
         : "no bootstrap files";
-    const def = agentStatus.agents.find((a) => a.id === agentStatus.defaultId);
-    const defActive = def?.lastActiveAgeMs != null ? formatTimeAgo(def.lastActiveAgeMs) : "unknown";
-    const defSuffix = def ? ` · default ${def.id} active ${defActive}` : "";
-    return `${agentStatus.agents.length} · ${pending} · sessions ${agentStatus.totalSessions}${defSuffix}`;
+    const gatewayUiAgent = agentStatus.agents.find((a) => a.id === agentStatus.gatewayUiAgentId);
+    const gatewayUiActive =
+      gatewayUiAgent?.lastActiveAgeMs != null
+        ? formatTimeAgo(gatewayUiAgent.lastActiveAgeMs)
+        : "unknown";
+    const gatewayUiSuffix = gatewayUiAgent
+      ? ` · gateway UI ${gatewayUiAgent.id} active ${gatewayUiActive}`
+      : "";
+    return `${agentStatus.agents.length} · ${pending} · sessions ${agentStatus.totalSessions}${gatewayUiSuffix}`;
   })();
 
   const [daemon, nodeDaemon] = await Promise.all([

@@ -312,16 +312,16 @@ async function executeUsage(
 
 async function executeAgents(client: GatewayBrowserClient): Promise<SlashCommandResult> {
   try {
-    const result = await client.request<AgentsListResult>("agents.list", {});
+    const result = await client.request<AgentsListResult>("agents.members", {});
     const agents = result?.agents ?? [];
     if (agents.length === 0) {
       return { content: "No agents configured." };
     }
     const lines = [`**Agents** (${agents.length})\n`];
     for (const agent of agents) {
-      const isDefault = agent.id === result?.defaultId;
+      const isGatewayUiAgent = agent.id === result?.gatewayUiAgentId;
       const name = agent.identity?.name || agent.name || agent.id;
-      const marker = isDefault ? " *(default)*" : "";
+      const marker = isGatewayUiAgent ? " *(gateway UI)*" : "";
       lines.push(`- \`${agent.id}\` — ${name}${marker}`);
     }
     return { content: lines.join("\n") };

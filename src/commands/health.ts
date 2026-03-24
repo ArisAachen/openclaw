@@ -39,7 +39,7 @@ export type AgentHeartbeatSummary = HeartbeatSummary;
 export type AgentHealthSummary = {
   agentId: string;
   name?: string;
-  isDefault: boolean;
+  isCliAgent: boolean;
   heartbeat: AgentHeartbeatSummary;
   sessions: HealthSummary["sessions"];
 };
@@ -56,9 +56,9 @@ export type HealthSummary = {
   channels: Record<string, ChannelHealthSummary>;
   channelOrder: string[];
   channelLabels: Record<string, string>;
-  /** Legacy: default agent heartbeat seconds (rounded). */
+  /** Heartbeat seconds for the CLI entrypoint agent (rounded). */
   heartbeatSeconds: number;
-  defaultAgentId: string;
+  cliAgentId: string;
   agents: AgentHealthSummary[];
   sessions: {
     path: string;
@@ -112,8 +112,8 @@ const resolveHeartbeatSummary = (cfg: ReturnType<typeof loadConfig>, agentId: st
   resolveHeartbeatSummaryForAgent(cfg, agentId);
 
 const resolveAgentOrder = (cfg: ReturnType<typeof loadConfig>) => {
-  const defaultAgentId = resolveCliAgentId(cfg);
-  const entries = Array.isArray(cfg.agents?.list) ? cfg.agents.list : [];
+  const cliAgentId = resolveCliAgentId(cfg);
+  const entries = Array.isArray(cfg.agents?.members) ? cfg.agents.members : [];
   const seen = new Set<string>();
   const ordered: Array<{ id: string; name?: string }> = [];
 
@@ -132,15 +132,15 @@ const resolveAgentOrder = (cfg: ReturnType<typeof loadConfig>) => {
     ordered.push({ id, name: typeof entry.name === "string" ? entry.name : undefined });
   }
 
-  if (!seen.has(defaultAgentId)) {
-    ordered.unshift({ id: defaultAgentId });
+  if (!seen.has(cliAgentId)) {
+    ordered.unshift({ id: cliAgentId });
   }
 
   if (ordered.length === 0) {
-    ordered.push({ id: defaultAgentId });
+    ordered.push({ id: cliAgentId });
   }
 
-  return { defaultAgentId, ordered };
+  return { cliAgentId, ordered };
 };
 
 const buildSessionSummary = (storePath: string) => {
@@ -351,7 +351,7 @@ export async function getHealthSnapshot(params?: {
 }): Promise<HealthSummary> {
   const timeoutMs = params?.timeoutMs;
   const cfg = loadConfig();
-  const { defaultAgentId, ordered } = resolveAgentOrder(cfg);
+  const { cliAgentId, ordered } = resolveAgentOrder(cfg);
   const channelBindings = buildChannelAccountBindings(cfg);
   const sessionCache = new Map<string, HealthSummary["sessions"]>();
   const agents: AgentHealthSummary[] = ordered.map((entry) => {
@@ -361,18 +361,18 @@ export async function getHealthSnapshot(params?: {
     return {
       agentId: entry.id,
       name: entry.name,
-      isDefault: entry.id === defaultAgentId,
+      isCliAgent: entry.id === cliAgentId,
       heartbeat: resolveHeartbeatSummary(cfg, entry.id),
       sessions,
     } satisfies AgentHealthSummary;
   });
-  const defaultAgent = agents.find((agent) => agent.isDefault) ?? agents[0];
-  const heartbeatSeconds = defaultAgent?.heartbeat.everyMs
-    ? Math.round(defaultAgent.heartbeat.everyMs / 1000)
+  const cliAgent = agents.find((agent) => agent.isCliAgent) ?? agents[0];
+  const heartbeatSeconds = cliAgent?.heartbeat.everyMs
+    ? Math.round(cliAgent.heartbeat.everyMs / 1000)
     : 0;
   const sessions =
-    defaultAgent?.sessions ??
-    buildSessionSummary(resolveStorePath({ config: cfg, agentId: defaultAgentId }));
+    cliAgent?.sessions ??
+    buildSessionSummary(resolveStorePath({ config: cfg, agentId: cliAgentId }));
 
   const start = Date.now();
   const cappedTimeout = timeoutMs === undefined ? DEFAULT_TIMEOUT_MS : Math.max(50, timeoutMs);
@@ -389,7 +389,7 @@ export async function getHealthSnapshot(params?: {
       cfg,
       accountIds,
     });
-    const boundAccounts = channelBindings.get(plugin.id)?.get(defaultAgentId) ?? [];
+    const boundAccounts = channelBindings.get(plugin.id)?.get(cliAgentId) ?? [];
     const preferredAccountId = resolvePreferredAccountId({
       accountIds,
       defaultAccountId,
@@ -510,7 +510,7 @@ export async function getHealthSnapshot(params?: {
     channelOrder,
     channelLabels,
     heartbeatSeconds,
-    defaultAgentId,
+    cliAgentId,
     agents,
     sessions: {
       path: sessions.path,
@@ -558,14 +558,14 @@ export async function healthCommand(
       }
     }
     const localAgents = resolveAgentOrder(cfg);
-    const defaultAgentId = summary.defaultAgentId ?? localAgents.defaultAgentId;
+    const cliAgentId = summary.cliAgentId ?? localAgents.cliAgentId;
     const agents = Array.isArray(summary.agents) ? summary.agents : [];
     const fallbackAgents = localAgents.ordered.map((entry) => {
       const storePath = resolveStorePath({ config: cfg, agentId: entry.id });
       return {
         agentId: entry.id,
         name: entry.name,
-        isDefault: entry.id === localAgents.defaultAgentId,
+        isCliAgent: entry.id === localAgents.cliAgentId,
         heartbeat: resolveHeartbeatSummary(cfg, entry.id),
         sessions: buildSessionSummary(storePath),
       } satisfies AgentHealthSummary;
@@ -573,7 +573,7 @@ export async function healthCommand(
     const resolvedAgents = agents.length > 0 ? agents : fallbackAgents;
     const displayAgents = opts.verbose
       ? resolvedAgents
-      : resolvedAgents.filter((agent) => agent.agentId === defaultAgentId);
+      : resolvedAgents.filter((agent) => agent.agentId === cliAgentId);
     const channelBindings = buildChannelAccountBindings(cfg);
     if (debugEnabled) {
       runtime.log(info("[debug] local channel accounts"));
@@ -630,7 +630,7 @@ export async function healthCommand(
         const preferred = resolvePreferredAccountId({
           accountIds,
           defaultAccountId,
-          boundAccounts: channelBindings.get(plugin.id)?.get(defaultAgentId) ?? [],
+          boundAccounts: channelBindings.get(plugin.id)?.get(cliAgentId) ?? [],
         });
         return [plugin.id, [preferred] as string[]] as const;
       }),
@@ -679,7 +679,7 @@ export async function healthCommand(
       if (!plugin.status?.logSelfId) {
         continue;
       }
-      const boundAccounts = channelBindings.get(plugin.id)?.get(defaultAgentId) ?? [];
+      const boundAccounts = channelBindings.get(plugin.id)?.get(cliAgentId) ?? [];
       const accountIds = plugin.config.listAccountIds(cfg);
       const defaultAccountId = resolveChannelDefaultAccountId({
         plugin,
@@ -702,7 +702,7 @@ export async function healthCommand(
 
     if (resolvedAgents.length > 0) {
       const agentLabels = resolvedAgents.map((agent) =>
-        agent.isDefault ? `${agent.agentId} (default)` : agent.agentId,
+        agent.isCliAgent ? `${agent.agentId} (cli)` : agent.agentId,
       );
       runtime.log(info(`Agents: ${agentLabels.join(", ")}`));
     }

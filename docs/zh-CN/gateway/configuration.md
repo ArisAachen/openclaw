@@ -19,11 +19,11 @@ OpenClaw 从 `~/.openclaw/openclaw.json` 读取可选的 **JSON5** 配置（支�
 如果文件不存在，OpenClaw 使用安全的默认值（内置 Pi 智能体 + 按发送者分会话 + 工作区 `~/.openclaw/workspace`）。通常只在以下情况需要配置：
 
 - 限制谁可以触发机器人（`channels.whatsapp.allowFrom`、`channels.telegram.allowFrom` 等）
-- 控制群组白名单 + 提及行为（`channels.whatsapp.groups`、`channels.telegram.groups`、`channels.discord.guilds`、`agents.list[].groupChat`）
+- 控制群组白名单 + 提及行为（`channels.whatsapp.groups`、`channels.telegram.groups`、`channels.discord.guilds`、`agents.members[].groupChat`）
 - 自定义消息前缀（`messages`）
-- 设置智能体工作区（`agents.defaults.workspace` 或 `agents.list[].workspace`）
+- 设置智能体工作区（`agents.defaults.workspace` 或 `agents.members[].workspace`）
 - 调整内置智能体默认值（`agents.defaults`）和会话行为（`session`）
-- 设置每个智能体的身份标识（`agents.list[].identity`）
+- 设置每个智能体的身份标识（`agents.members[].identity`）
 
 > **初次接触配置？** 请查阅[配置示例](/gateway/configuration-examples)指南，获取带有详细说明的完整示例！
 
@@ -133,7 +133,7 @@ scripts/sandbox-setup.sh
 {
   agents: {
     defaults: { workspace: "~/.openclaw/workspace" },
-    list: [
+    members: [
       {
         id: "main",
         groupChat: { mentionPatterns: ["@openclaw", "reisponde"] },
@@ -179,7 +179,7 @@ scripts/sandbox-setup.sh
 // ~/.openclaw/agents.json5
 {
   defaults: { sandbox: { mode: "all", scope: "session" } },
-  list: [{ id: "main", workspace: "~/.openclaw/workspace" }],
+  members: [{ id: "main", workspace: "~/.openclaw/workspace" }],
 }
 ```
 
@@ -404,14 +404,14 @@ OpenClaw 在以下位置存储**每个智能体的**认证配置文件（OAuth +
 }
 ```
 
-### `agents.list[].identity`
+### `agents.members[].identity`
 
 用于默认值和用户体验的可选每智能体身份标识。由 macOS 新手引导助手写入。
 
 如果设置了，OpenClaw 会推导默认值（仅在你未明确设置时）：
 
 - `messages.ackReaction` 来自**活跃智能体**的 `identity.emoji`（回退到 👀）
-- `agents.list[].groupChat.mentionPatterns` 来自智能体的 `identity.name`/`identity.emoji`（因此 "@Samantha" 在 Telegram/Slack/Discord/Google Chat/iMessage/WhatsApp 的群组中均可使用）
+- `agents.members[].groupChat.mentionPatterns` 来自智能体的 `identity.name`/`identity.emoji`（因此 "@Samantha" 在 Telegram/Slack/Discord/Google Chat/iMessage/WhatsApp 的群组中均可使用）
 - `identity.avatar` 接受工作区相对图片路径或远程 URL/data URL。本地文件必须位于智能体工作区内。
 
 `identity.avatar` 接受：
@@ -423,7 +423,7 @@ OpenClaw 在以下位置存储**每个智能体的**认证配置文件（OAuth +
 ```json5
 {
   agents: {
-    list: [
+    members: [
       {
         id: "main",
         identity: {
@@ -590,14 +590,14 @@ OpenClaw 在以下位置存储**每个智能体的**认证配置文件（OAuth +
 - 基础渠道设置（群组策略、提及门控等）适用于所有账号，除非在每个账号中单独覆盖。
 - 使用 `bindings[].match.accountId` 将每个账号路由到不同的 agents.defaults。
 
-### 群聊提及门控（`agents.list[].groupChat` + `messages.groupChat`）
+### 群聊提及门控（`agents.members[].groupChat` + `messages.groupChat`）
 
 群消息默认**需要提及**（元数据提及或正则模式）。适用于 WhatsApp、Telegram、Discord、Google Chat 和 iMessage 群聊。
 
 **提及类型：**
 
 - **元数据提及**：原生平台 @提及（例如 WhatsApp 点按提及）。在 WhatsApp 自聊天模式中被忽略（参见 `channels.whatsapp.allowFrom`）。
-- **文本模式**：在 `agents.list[].groupChat.mentionPatterns` 中定义的正则模式。无论自聊天模式如何始终检查。
+- **文本模式**：在 `agents.members[].groupChat.mentionPatterns` 中定义的正则模式。无论自聊天模式如何始终检查。
 - 提及门控仅在可以检测提及时执行（原生提及或至少一个 `mentionPattern`）。
 
 ```json5
@@ -606,7 +606,7 @@ OpenClaw 在以下位置存储**每个智能体的**认证配置文件（OAuth +
     groupChat: { historyLimit: 50 },
   },
   agents: {
-    list: [{ id: "main", groupChat: { mentionPatterns: ["@openclaw", "openclaw"] } }],
+    members: [{ id: "main", groupChat: { mentionPatterns: ["@openclaw", "openclaw"] } }],
   },
 }
 ```
@@ -643,7 +643,7 @@ OpenClaw 在以下位置存储**每个智能体的**认证配置文件（OAuth +
 ```json5
 {
   agents: {
-    list: [
+    members: [
       { id: "work", groupChat: { mentionPatterns: ["@workbot", "\\+15555550123"] } },
       { id: "personal", groupChat: { mentionPatterns: ["@homebot", "\\+15555550999"] } },
     ],
@@ -665,7 +665,7 @@ OpenClaw 在以下位置存储**每个智能体的**认证配置文件（OAuth +
     },
   },
   agents: {
-    list: [
+    members: [
       {
         id: "main",
         groupChat: {
@@ -732,12 +732,12 @@ OpenClaw 在以下位置存储**每个智能体的**认证配置文件（OAuth +
 - 群组私聊（Discord/Slack）仍由 `dm.groupEnabled` + `dm.groupChannels` 控制。
 - 默认为 `groupPolicy: "allowlist"`（除非被 `channels.defaults.groupPolicy` 覆盖）；如果未配置白名单，群组消息将被阻止。
 
-### 多智能体路由（`agents.list` + `bindings`）
+### 多智能体路由（`agents.members` + `entrypoints` + `bindings`）
 
 在一个 Gateway 网关中运行多个隔离的智能体（独立的工作区、`agentDir`、会话）。
 入站消息通过绑定路由到智能体。
 
-- `agents.list[]`：每智能体覆盖。
+- `agents.members[]`：每智能体覆盖。
   - `id`：稳定的智能体 id（必需）。
   - `default`：遗留字段。路由不再使用它；请显式配置 `entrypoints.<surface>.agentId` 和/或顶级 `bindings`。
   - `name`：智能体的显示名称。
@@ -763,22 +763,48 @@ OpenClaw 在以下位置存储**每个智能体的**认证配置文件（OAuth +
     - `allow`：允许的工具名称数组
     - `deny`：拒绝的工具名称数组（deny 优先）
 - `agents.defaults`：共享的智能体默认值（模型、工作区、沙箱等）。
+- `entrypoints`：显式入口面的默认智能体（如 `gateway_ui`、`cli`、`hooks`、`cron`、`heartbeat`、`voice_call`、`telegram`）。
 - `bindings[]`：将入站消息路由到 `agentId`。
   - `match.channel`（必需）
   - `match.accountId`（可选；`*` = 任何账号；省略 = 默认账号）
   - `match.peer`（可选；`{ kind: dm|group|channel, id }`）
   - `match.guildId` / `match.teamId`（可选；渠道特定）
 
+推荐 canonical 分层：
+
+- `agents.members` 只定义智能体本身。
+- 顶级 `entrypoints` 只定义入口面默认路由。
+- 顶级 `bindings` 只定义消息路由。
+
+不要把入口面归属塞进 `agents.members[]`。保持 `entrypoints` 为顶级字段，可以让
+“surface -> agent” 查询保持显式，并避免多个智能体同时声明同一入口面的冲突。
+
+最小显式 `entrypoints` 示例：
+
+```json5
+{
+  entrypoints: {
+    gateway_ui: { agentId: "home" },
+    cli: { agentId: "home" },
+    hooks: { agentId: "work" },
+    cron: { agentId: "work" },
+    heartbeat: { agentId: "work" },
+  },
+}
+```
+
 确定性匹配顺序：
 
 1. `match.peer`
-2. `match.guildId`
-3. `match.teamId`
-4. `match.accountId`（精确匹配，无 peer/guild/team）
-5. `match.accountId: "*"`（渠道范围，无 peer/guild/team）
-6. 显式入口点智能体（`entrypoints.<surface>.agentId`，如果该入口点定义）
-7. 仅当 `agents.list` 为空时回退到内建 `main`
-8. 否则路由直接失败
+2. parent-peer 继承
+3. `match.guildId` + `roles`
+4. `match.guildId`
+5. `match.teamId`
+6. `match.accountId`（精确匹配，无 peer/guild/team）
+7. `match.accountId: "*"`（渠道范围，无 peer/guild/team）
+8. 显式入口点智能体（`entrypoints.<surface>.agentId`，如果该入口点定义）
+9. 仅当 `agents.members` 为空时回退到内建 `main`
+10. 否则路由直接失败
 
 在每个匹配层级内，`bindings` 中的第一个匹配条目获胜。
 
@@ -797,7 +823,7 @@ OpenClaw 在以下位置存储**每个智能体的**认证配置文件（OAuth +
 ```json5
 {
   agents: {
-    list: [
+    members: [
       {
         id: "personal",
         workspace: "~/.openclaw/workspace-personal",
@@ -813,7 +839,7 @@ OpenClaw 在以下位置存储**每个智能体的**认证配置文件（OAuth +
 ```json5
 {
   agents: {
-    list: [
+    members: [
       {
         id: "family",
         workspace: "~/.openclaw/workspace-family",
@@ -844,7 +870,7 @@ OpenClaw 在以下位置存储**每个智能体的**认证配置文件（OAuth +
 ```json5
 {
   agents: {
-    list: [
+    members: [
       {
         id: "public",
         workspace: "~/.openclaw/workspace-public",
@@ -892,10 +918,17 @@ OpenClaw 在以下位置存储**每个智能体的**认证配置文件（OAuth +
 ```json5
 {
   agents: {
-    list: [
-      { id: "home", default: true, workspace: "~/.openclaw/workspace-home" },
+    members: [
+      { id: "home", workspace: "~/.openclaw/workspace-home" },
       { id: "work", workspace: "~/.openclaw/workspace-work" },
     ],
+  },
+  entrypoints: {
+    gateway_ui: { agentId: "home" },
+    cli: { agentId: "home" },
+    hooks: { agentId: "work" },
+    cron: { agentId: "work" },
+    heartbeat: { agentId: "work" },
   },
   bindings: [
     { agentId: "home", match: { channel: "whatsapp", accountId: "personal" } },
@@ -1943,7 +1976,7 @@ MiniMax 认证：设置 `MINIMAX_API_KEY`（环境变量）或配置 `models.pro
   （及每账号变体）。
 - `agents.defaults.humanDelay`：第一条之后**块回复**之间的随机延迟。
   模式：`off`（默认）、`natural`（800–2500ms）、`custom`（使用 `minMs`/`maxMs`）。
-  每智能体覆盖：`agents.list[].humanDelay`。
+  每智能体覆盖：`agents.members[].humanDelay`。
   示例：
   ```json5
   {
@@ -1981,7 +2014,7 @@ Z.AI 模型可通过 `zai/<model>` 使用（例如 `zai/glm-4.7`），需要环�
 
 每智能体心跳：
 
-- 设置 `agents.list[].heartbeat` 为特定智能体启用或覆盖心跳设置。
+- 设置 `agents.members[].heartbeat` 为特定智能体启用或覆盖心跳设置。
 - `agents.defaults.heartbeat` 是所有已配置智能体共享的心跳基线。
 - 如果只想让一个智能体运行心跳，不要设置 `agents.defaults.heartbeat`，
   而只在该智能体上定义 `heartbeat`。
@@ -2092,7 +2125,7 @@ Z.AI 模型可通过 `zai/<model>` 使用（例如 `zai/glm-4.7`），需要环�
 - `messaging`：`group:messaging`、`sessions_list`、`sessions_history`、`sessions_send`、`session_status`
 - `full`：无限制（与未设置相同）
 
-每智能体覆盖：`agents.list[].tools.profile`。
+每智能体覆盖：`agents.members[].tools.profile`。
 
 示例（默认仅消息传递，另外允许 Slack + Discord 工具）：
 
@@ -2117,7 +2150,7 @@ Z.AI 模型可通过 `zai/<model>` 使用（例如 `zai/glm-4.7`），需要环�
 ```
 
 `tools.byProvider` 允许你为特定提供商（或单个 `provider/model`）**进一步限制**工具。
-每智能体覆盖：`agents.list[].tools.byProvider`。
+每智能体覆盖：`agents.members[].tools.byProvider`。
 
 顺序：基础配置文件 → 提供商配置文件 → allow/deny 策略。
 提供商键接受 `provider`（例如 `google-antigravity`）或 `provider/model`
@@ -2206,7 +2239,7 @@ Z.AI 模型可通过 `zai/<model>` 使用（例如 `zai/glm-4.7`），需要环�
 ```json5
 {
   agents: {
-    list: [
+    members: [
       {
         id: "family",
         tools: {
@@ -2220,7 +2253,7 @@ Z.AI 模型可通过 `zai/<model>` 使用（例如 `zai/glm-4.7`），需要环�
 
 说明：
 
-- `tools.elevated` 是全局基线。`agents.list[].tools.elevated` 只能进一步限制（两者都必须允许）。
+- `tools.elevated` 是全局基线。`agents.members[].tools.elevated` 只能进一步限制（两者都必须允许）。
 - `/elevated on|off|ask|full` 按会话键存储状态；内联指令仅应用于单条消息。
 - 提升的 `exec` 在主机上运行并绕过沙箱。
 - 工具策略仍然适用；如果 `exec` 被拒绝，则无法使用提升。
@@ -2243,7 +2276,7 @@ Z.AI 模型可通过 `zai/<model>` 使用（例如 `zai/glm-4.7`），需要环�
   - `"rw"`：将智能体工作区以读写方式挂载到 `/workspace`
 - 自动清理：空闲超过 24h 或存在超过 7d
 - 工具策略：仅允许 `exec`、`process`、`read`、`write`、`edit`、`apply_patch`、`sessions_list`、`sessions_history`、`sessions_send`、`sessions_spawn`、`session_status`（deny 优先）
-  - 通过 `tools.sandbox.tools` 配置，通过 `agents.list[].tools.sandbox.tools` 进行每智能体覆盖
+  - 通过 `tools.sandbox.tools` 配置，通过 `agents.members[].tools.sandbox.tools` 进行每智能体覆盖
   - 沙箱策略中支持工具组简写：`group:runtime`、`group:fs`、`group:sessions`、`group:memory`（参见[沙箱 vs 工具策略 vs 提升](/gateway/sandbox-vs-tool-policy-vs-elevated#tool-groups-shorthands)）
 - 可选的沙箱浏览器（Chromium + CDP，noVNC 观察器）
 - 加固旋钮：`network`、`user`、`pidsLimit`、`memory`、`cpus`、`ulimits`、`seccompProfile`、`apparmorProfile`
@@ -2275,7 +2308,7 @@ Z.AI 模型可通过 `zai/<model>` 使用（例如 `zai/glm-4.7`），需要环�
           capDrop: ["ALL"],
           env: { LANG: "C.UTF-8" },
           setupCommand: "apt-get update && apt-get install -y git curl jq",
-          // 每智能体覆盖（多智能体）：agents.list[].sandbox.docker.*
+          // 每智能体覆盖（多智能体）：agents.members[].sandbox.docker.*
           pidsLimit: 256,
           memory: "1g",
           memorySwap: "2g",

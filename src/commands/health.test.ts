@@ -18,7 +18,7 @@ const defaultSessions: HealthSummary["sessions"] = {
 
 const createMainAgentSummary = (sessions = defaultSessions) => ({
   agentId: "main",
-  isDefault: true,
+  isCliAgent: true,
   heartbeat: {
     enabled: true,
     every: "1m",
@@ -45,7 +45,7 @@ const createHealthSummary = (params: {
     channelOrder: params.channelOrder,
     channelLabels: params.channelLabels,
     heartbeatSeconds: 60,
-    defaultAgentId: "main",
+    cliAgentId: "main",
     agents: [createMainAgentSummary(sessions)],
     sessions,
   };
@@ -118,6 +118,9 @@ describe("healthCommand", () => {
 
     expect(runtime.exit).not.toHaveBeenCalled();
     expect(runtime.log).toHaveBeenCalled();
+    expect(runtime.log.mock.calls.map((call) => String(call[0])).join("\n")).toContain(
+      "Agents: main (cli)",
+    );
   });
 
   it("formats per-account probe timings", () => {

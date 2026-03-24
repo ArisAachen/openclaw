@@ -124,13 +124,13 @@ export async function channelsAddCommand(
       });
       if (bindNow) {
         const agentSummaries = buildAgentSummaries(nextConfig);
-        const initialAgentId = agentSummaries.find((agent) => agent.isDefault)?.id;
+        const initialAgentId = agentSummaries.find((agent) => agent.isCliAgent)?.id;
         for (const target of bindTargets) {
           const targetAgentId = await prompter.select({
             message: `Route ${target.channel} account "${target.accountId}" to agent`,
             options: agentSummaries.map((agent) => ({
               value: agent.id,
-              label: agent.isDefault ? `${agent.id} (default)` : agent.id,
+              label: agent.isCliAgent ? `${agent.id} (cli)` : agent.id,
             })),
             ...(initialAgentId ? { initialValue: initialAgentId } : {}),
           });

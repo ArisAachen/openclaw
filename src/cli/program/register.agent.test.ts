@@ -196,6 +196,8 @@ describe("registerAgentCommands", () => {
     const bind = agents?.commands.find((command) => command.name() === "bind");
     const help = bind?.helpInformation() ?? "";
     expect(help).toContain("accountId is resolved by channel defaults/hooks");
+    expect(help).toContain("entrypoints.cli.agentId or");
+    expect(help).toContain("the sole configured agent");
   });
 
   it("forwards agents unbind options", async () => {

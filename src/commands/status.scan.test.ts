@@ -95,7 +95,7 @@ describe("scanStatus", () => {
       registry: null,
     });
     mocks.getAgentLocalStatuses.mockResolvedValue({
-      defaultId: "main",
+      gatewayUiAgentId: "main",
       agents: [],
     });
     mocks.getStatusSummary.mockResolvedValue({

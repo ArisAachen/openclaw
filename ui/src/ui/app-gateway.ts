@@ -85,7 +85,7 @@ type GatewayHost = {
 };
 
 type SessionDefaultsSnapshot = {
-  defaultAgentId?: string;
+  agentId?: string;
   mainKey?: string;
   mainSessionKey?: string;
   scope?: string;
@@ -131,12 +131,11 @@ function normalizeSessionKeyForDefaults(
     return mainSessionKey;
   }
   const mainKey = defaults.mainKey?.trim() || "main";
-  const defaultAgentId = defaults.defaultAgentId?.trim();
+  const agentId = defaults.agentId?.trim();
   const isAlias =
     raw === "main" ||
     raw === mainKey ||
-    (defaultAgentId &&
-      (raw === `agent:${defaultAgentId}:main` || raw === `agent:${defaultAgentId}:${mainKey}`));
+    (agentId && (raw === `agent:${agentId}:main` || raw === `agent:${agentId}:${mainKey}`));
   return isAlias ? mainSessionKey : raw;
 }
 

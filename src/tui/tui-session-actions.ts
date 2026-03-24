@@ -59,7 +59,7 @@ export function createSessionActions(context: SessionActionContext) {
   let lastSessionDefaults: SessionInfoDefaults | null = null;
 
   const applyAgentsResult = (result: GatewayAgentsList) => {
-    state.agentDefaultId = normalizeAgentId(result.defaultId);
+    state.agentDefaultId = normalizeAgentId(result.gatewayUiAgentId);
     state.sessionMainKey = normalizeMainKey(result.mainKey);
     state.sessionScope = result.scope ?? state.sessionScope;
     state.agents = result.agents.map((agent) => ({
@@ -79,7 +79,7 @@ export function createSessionActions(context: SessionActionContext) {
         }
       } else if (!state.agents.some((agent) => agent.id === state.currentAgentId)) {
         state.currentAgentId =
-          state.agents[0]?.id ?? normalizeAgentId(result.defaultId ?? state.currentAgentId);
+          state.agents[0]?.id ?? normalizeAgentId(result.gatewayUiAgentId ?? state.currentAgentId);
       }
       const nextSessionKey = resolveSessionKey(initialSessionInput);
       if (nextSessionKey !== state.currentSessionKey) {
@@ -88,7 +88,7 @@ export function createSessionActions(context: SessionActionContext) {
       state.initialSessionApplied = true;
     } else if (!state.agents.some((agent) => agent.id === state.currentAgentId)) {
       state.currentAgentId =
-        state.agents[0]?.id ?? normalizeAgentId(result.defaultId ?? state.currentAgentId);
+        state.agents[0]?.id ?? normalizeAgentId(result.gatewayUiAgentId ?? state.currentAgentId);
     }
     updateHeader();
     updateFooter();

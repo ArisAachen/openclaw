@@ -225,7 +225,6 @@ export async function getStatusSummary(
         }
       : undefined,
     heartbeat: {
-      defaultAgentId: agentList.defaultId,
       agents: heartbeatAgents,
     },
     channelSummary,

@@ -103,13 +103,13 @@ export type AgentsProps = {
   onAgentSkillToggle: (agentId: string, skillName: string, enabled: boolean) => void;
   onAgentSkillsClear: (agentId: string) => void;
   onAgentSkillsDisableAll: (agentId: string) => void;
-  onSetDefault: (agentId: string) => void;
+  onSetGatewayUiAgent: (agentId: string) => void;
 };
 
 export function renderAgents(props: AgentsProps) {
   const agents = props.agentsList?.agents ?? [];
-  const defaultId = props.agentsList?.defaultId ?? null;
-  const selectedId = props.selectedAgentId ?? defaultId ?? agents[0]?.id ?? null;
+  const gatewayUiAgentId = props.agentsList?.gatewayUiAgentId ?? null;
+  const selectedId = props.selectedAgentId ?? gatewayUiAgentId ?? agents[0]?.id ?? null;
   const selectedAgent = selectedId
     ? (agents.find((agent) => agent.id === selectedId) ?? null)
     : null;
@@ -152,7 +152,7 @@ export function renderAgents(props: AgentsProps) {
                     : agents.map(
                         (agent) => html`
                         <option value=${agent.id} ?selected=${agent.id === selectedId}>
-                          ${normalizeAgentLabel(agent)}${agentBadgeText(agent.id, defaultId) ? ` (${agentBadgeText(agent.id, defaultId)})` : ""}
+                          ${normalizeAgentLabel(agent)}${agentBadgeText(agent.id, gatewayUiAgentId) ? ` (${agentBadgeText(agent.id, gatewayUiAgentId)})` : ""}
                         </option>
                       `,
                       )
@@ -181,13 +181,19 @@ export function renderAgents(props: AgentsProps) {
                                   }}>Copy agent ID</button>
                                   <button
                                     type="button"
-                                    ?disabled=${Boolean(defaultId && selectedAgent.id === defaultId)}
+                                    ?disabled=${Boolean(
+                                      gatewayUiAgentId && selectedAgent.id === gatewayUiAgentId,
+                                    )}
                                     @click=${() => {
-                                      props.onSetDefault(selectedAgent.id);
+                                      props.onSetGatewayUiAgent(selectedAgent.id);
                                       actionsMenuOpen = false;
                                     }}
                                   >
-                                    ${defaultId && selectedAgent.id === defaultId ? "Already default" : "Set as default"}
+                                    ${
+                                      gatewayUiAgentId && selectedAgent.id === gatewayUiAgentId
+                                        ? "Gateway UI agent"
+                                        : "Set as gateway UI agent"
+                                    }
                                   </button>
                                 </div>
                               `
@@ -225,7 +231,6 @@ export function renderAgents(props: AgentsProps) {
                     ? renderAgentOverview({
                         agent: selectedAgent,
                         basePath: props.basePath,
-                        defaultId,
                         configForm: props.config.form,
                         agentFilesList: props.agentFiles.list,
                         agentIdentity: props.agentIdentityById[selectedAgent.id] ?? null,
@@ -309,7 +314,7 @@ export function renderAgents(props: AgentsProps) {
                           selectedAgent,
                           props.config.form,
                           props.agentFiles.list,
-                          defaultId,
+                          gatewayUiAgentId,
                           props.agentIdentityById[selectedAgent.id] ?? null,
                         ),
                         configForm: props.config.form,
@@ -328,7 +333,7 @@ export function renderAgents(props: AgentsProps) {
                           selectedAgent,
                           props.config.form,
                           props.agentFiles.list,
-                          defaultId,
+                          gatewayUiAgentId,
                           props.agentIdentityById[selectedAgent.id] ?? null,
                         ),
                         agentId: selectedAgent.id,

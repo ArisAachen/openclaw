@@ -36,7 +36,7 @@ export const AgentsListParamsSchema = Type.Object({}, { additionalProperties: fa
 
 export const AgentsListResultSchema = Type.Object(
   {
-    defaultId: NonEmptyString,
+    gatewayUiAgentId: NonEmptyString,
     mainKey: NonEmptyString,
     scope: Type.Union([Type.Literal("per-sender"), Type.Literal("global")]),
     agents: Type.Array(AgentSummarySchema),

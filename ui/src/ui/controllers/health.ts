@@ -7,7 +7,7 @@ const HEALTH_FALLBACK: HealthSummary = {
   ts: 0,
   durationMs: 0,
   heartbeatSeconds: 0,
-  defaultAgentId: "",
+  cliAgentId: "",
   agents: [],
   sessions: { path: "", count: 0, recent: [] },
 };

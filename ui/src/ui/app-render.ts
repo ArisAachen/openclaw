@@ -268,7 +268,7 @@ type AiAgentsSectionKey = (typeof AI_AGENTS_SECTION_KEYS)[number];
 function resolveAssistantAvatarUrl(state: AppViewState): string | undefined {
   const list = state.agentsList?.agents ?? [];
   const parsed = parseAgentSessionKey(state.sessionKey);
-  const agentId = parsed?.agentId ?? state.agentsList?.defaultId ?? "main";
+  const agentId = parsed?.agentId ?? state.agentsList?.gatewayUiAgentId ?? "main";
   const agent = list.find((entry) => entry.id === agentId);
   const identity = agent?.identity;
   const candidate = identity?.avatarUrl ?? identity?.avatar;
@@ -314,7 +314,7 @@ export function renderApp(state: AppViewState) {
   const basePath = normalizeBasePath(state.basePath ?? "");
   const resolvedAgentId =
     state.agentsSelectedId ??
-    state.agentsList?.defaultId ??
+    state.agentsList?.gatewayUiAgentId ??
     state.agentsList?.agents?.[0]?.id ??
     null;
   const getCurrentConfigValue = () =>
@@ -921,7 +921,7 @@ export function renderApp(state: AppViewState) {
                     }
                     const refreshedAgentId =
                       state.agentsSelectedId ??
-                      state.agentsList?.defaultId ??
+                      state.agentsList?.gatewayUiAgentId ??
                       state.agentsList?.agents?.[0]?.id ??
                       null;
                     if (state.agentsPanel === "files" && refreshedAgentId) {
@@ -1083,7 +1083,7 @@ export function renderApp(state: AppViewState) {
                     }
                     const list = (
                       getCurrentConfigValue() as { agents?: { list?: unknown[] } } | null
-                    )?.agents?.list;
+                    )?.agents?.members;
                     const entry = Array.isArray(list)
                       ? (list[index] as { skills?: unknown })
                       : undefined;
@@ -1127,7 +1127,7 @@ export function renderApp(state: AppViewState) {
                     }
                     const list = (
                       getCurrentConfigValue() as { agents?: { list?: unknown[] } } | null
-                    )?.agents?.list;
+                    )?.agents?.members;
                     const basePath = ["agents", "list", index, "model"];
                     if (!modelId) {
                       removeConfigFormValue(state, basePath);
@@ -1172,7 +1172,7 @@ export function renderApp(state: AppViewState) {
                     }
                     const list = (
                       getCurrentConfigValue() as { agents?: { list?: unknown[] } } | null
-                    )?.agents?.list;
+                    )?.agents?.members;
                     const basePath = ["agents", "list", index, "model"];
                     const entry = Array.isArray(list)
                       ? (list[index] as { model?: unknown })
@@ -1205,11 +1205,11 @@ export function renderApp(state: AppViewState) {
                     }
                     updateConfigFormValue(state, basePath, { primary, fallbacks: normalized });
                   },
-                  onSetDefault: (agentId) => {
+                  onSetGatewayUiAgent: (agentId) => {
                     if (!configValue) {
                       return;
                     }
-                    updateConfigFormValue(state, ["agents", "defaultId"], agentId);
+                    updateConfigFormValue(state, ["entrypoints", "gateway_ui", "agentId"], agentId);
                   },
                 }),
               )

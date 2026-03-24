@@ -97,7 +97,7 @@ export type ChatProps = {
   onClearHistory?: () => void;
   agentsList: {
     agents: Array<{ id: string; name?: string; identity?: { name?: string; avatarUrl?: string } }>;
-    defaultId?: string;
+    gatewayUiAgentId?: string;
   } | null;
   currentAgentId: string;
   onAgentChange: (agentId: string) => void;

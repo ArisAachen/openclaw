@@ -383,7 +383,7 @@ async function refreshChatModels(host: ChatHost) {
 export const flushChatQueueForEvent = flushChatQueue;
 
 type SessionDefaultsSnapshot = {
-  defaultAgentId?: string;
+  agentId?: string;
 };
 
 function resolveAgentIdForSession(host: ChatHost): string | null {
@@ -394,7 +394,7 @@ function resolveAgentIdForSession(host: ChatHost): string | null {
   const snapshot = host.hello?.snapshot as
     | { sessionDefaults?: SessionDefaultsSnapshot }
     | undefined;
-  const fallback = snapshot?.sessionDefaults?.defaultAgentId?.trim();
+  const fallback = snapshot?.sessionDefaults?.agentId?.trim();
   return fallback || "main";
 }
 

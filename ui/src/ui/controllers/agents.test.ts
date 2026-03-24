@@ -39,13 +39,13 @@ function createSaveState(): {
       configSnapshot: { hash: "hash-1" },
       configFormDirty: true,
       configFormMode: "form",
-      configForm: { agents: { list: [{ id: "main" }] } },
+      configForm: { agents: { members: [{ id: "main" }] } },
       configRaw: "{}",
       configSchema: null,
       configSchemaVersion: null,
       configSchemaLoading: false,
       configUiHints: {},
-      configFormOriginal: { agents: { list: [{ id: "main" }] } },
+      configFormOriginal: { agents: { members: [{ id: "main" }] } },
       configSearchQuery: "",
       configActiveSection: null,
       configActiveSubsection: null,
@@ -60,7 +60,7 @@ describe("loadAgents", () => {
     const { state, request } = createState();
     state.agentsSelectedId = "kimi";
     request.mockResolvedValue({
-      defaultId: "main",
+      gatewayUiAgentId: "main",
       mainKey: "main",
       scope: "per-sender",
       agents: [
@@ -78,7 +78,7 @@ describe("loadAgents", () => {
     const { state, request } = createState();
     state.agentsSelectedId = "removed-agent";
     request.mockResolvedValue({
-      defaultId: "main",
+      gatewayUiAgentId: "main",
       mainKey: "main",
       scope: "per-sender",
       agents: [
@@ -96,7 +96,7 @@ describe("loadAgents", () => {
     const { state, request } = createState();
     state.agentsSelectedId = null;
     request.mockResolvedValue({
-      defaultId: "main",
+      gatewayUiAgentId: "main",
       mainKey: "main",
       scope: "per-sender",
       agents: [
@@ -161,10 +161,10 @@ describe("saveAgentsConfig", () => {
         state.agentsSelectedId = null;
         return {
           hash: "hash-2",
-          raw: '{"agents":{"list":[{"id":"main"},{"id":"kimi"}]}}',
+          raw: '{"agents":{"members":[{"id":"main"},{"id":"kimi"}]}}',
           config: {
             agents: {
-              list: [{ id: "main" }, { id: "kimi" }],
+              members: [{ id: "main" }, { id: "kimi" }],
             },
           },
           valid: true,
@@ -174,7 +174,7 @@ describe("saveAgentsConfig", () => {
       .mockImplementationOnce(async () => {
         state.agentsSelectedId = null;
         return {
-          defaultId: "main",
+          gatewayUiAgentId: "main",
           mainKey: "main",
           scope: "per-sender",
           agents: [
@@ -192,10 +192,10 @@ describe("saveAgentsConfig", () => {
       expect.objectContaining({ baseHash: "hash-1" }),
     );
     expect(JSON.parse(request.mock.calls[0]?.[1]?.raw as string)).toEqual({
-      agents: { list: [{ id: "main" }] },
+      agents: { members: [{ id: "main" }] },
     });
     expect(request).toHaveBeenNthCalledWith(2, "config.get", {});
-    expect(request).toHaveBeenNthCalledWith(3, "agents.list", {});
+    expect(request).toHaveBeenNthCalledWith(3, "agents.members", {});
     expect(state.agentsSelectedId).toBe("kimi");
   });
 
@@ -206,17 +206,17 @@ describe("saveAgentsConfig", () => {
       .mockResolvedValueOnce(undefined)
       .mockResolvedValueOnce({
         hash: "hash-2",
-        raw: '{"agents":{"list":[{"id":"main"}]}}',
+        raw: '{"agents":{"members":[{"id":"main"}]}}',
         config: {
           agents: {
-            list: [{ id: "main" }],
+            members: [{ id: "main" }],
           },
         },
         valid: true,
         issues: [],
       })
       .mockResolvedValueOnce({
-        defaultId: "main",
+        gatewayUiAgentId: "main",
         mainKey: "main",
         scope: "per-sender",
         agents: [{ id: "main", name: "main" }],

@@ -35,7 +35,7 @@ Outbound sends were mirrored into the _current_ agent session (tool session key)
 - `runMessageAction` (send) derives target sessionKey and passes it to `executeSendAction` for mirroring.
 - `message-tool` no longer mirrors directly; it only resolves agentId from the current session key.
 - Plugin send path mirrors via `appendAssistantMessageToSessionTranscript` using the derived sessionKey.
-- Gateway send derives a target session key when none is provided (default agent), and ensures a session entry.
+- Gateway send derives a target session key when none is provided (using the resolved `gateway_ui` agent), and ensures a session entry.
 
 ## Thread/Topic Handling
 
@@ -55,7 +55,7 @@ Outbound sends were mirrored into the _current_ agent session (tool session key)
 
 ## Decisions
 
-- **Gateway send session derivation**: if `sessionKey` is provided, use it. If omitted, derive a sessionKey from target + default agent and mirror there.
+- **Gateway send session derivation**: if `sessionKey` is provided, use it. If omitted, derive a sessionKey from target + resolved `gateway_ui` agent and mirror there.
 - **Session entry creation**: always use `recordSessionMetaFromInbound` with `Provider/From/To/ChatType/AccountId/Originating*` aligned to inbound formats.
 - **Target normalization**: outbound routing uses resolved targets (post `resolveChannelTarget`) when available.
 - **Session key casing**: canonicalize session keys to lowercase on write and during migrations.

@@ -449,7 +449,7 @@ describe("gateway hot reload", () => {
   function buildGatewayEntrypointShape(cronAgentId: string) {
     return {
       agents: {
-        list: [{ id: "alpha" }, { id: cronAgentId }],
+        members: [{ id: "alpha" }, { id: cronAgentId }],
       },
       entrypoints: {
         cli: { agentId: "alpha" },
@@ -901,10 +901,10 @@ process.stdin.on("end", () => {
 });
 
 describe("gateway agents", () => {
-  it("lists configured agents via agents.list RPC", async () => {
+  it("lists configured agents via agents.members RPC", async () => {
     const { server, ws } = await startServerWithClient();
     await connectOk(ws);
-    const res = await rpcReq<{ agents: Array<{ id: string }> }>(ws, "agents.list", {});
+    const res = await rpcReq<{ agents: Array<{ id: string }> }>(ws, "agents.members", {});
     expect(res.ok).toBe(true);
     expect(res.payload?.agents.map((agent) => agent.id)).toContain("main");
     ws.close();

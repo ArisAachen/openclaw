@@ -11,8 +11,8 @@ status: active
 
 Each agent in a multi-agent setup can now have its own:
 
-- **Sandbox configuration** (`agents.list[].sandbox` overrides `agents.defaults.sandbox`)
-- **Tool restrictions** (`tools.allow` / `tools.deny`, plus `agents.list[].tools`)
+- **Sandbox configuration** (`agents.members[].sandbox` overrides `agents.defaults.sandbox`)
+- **Tool restrictions** (`tools.allow` / `tools.deny`, plus `agents.members[].tools`)
 
 This allows you to run multiple agents with different security profiles:
 
@@ -139,7 +139,7 @@ For debugging “why is this blocked?”, see [Sandbox vs Tool Policy vs Elevate
 
 **Result:**
 
-- default agents get coding tools
+- agents without per-agent overrides get coding tools
 - `support` agent is messaging-only (+ Slack tool)
 
 ---
@@ -184,42 +184,42 @@ For debugging “why is this blocked?”, see [Sandbox vs Tool Policy vs Elevate
 
 ## Configuration Precedence
 
-When both global (`agents.defaults.*`) and agent-specific (`agents.list[].*`) configs exist:
+When both global (`agents.defaults.*`) and agent-specific (`agents.members[].*`) configs exist:
 
 ### Sandbox Config
 
 Agent-specific settings override global:
 
 ```
-agents.list[].sandbox.mode > agents.defaults.sandbox.mode
-agents.list[].sandbox.scope > agents.defaults.sandbox.scope
-agents.list[].sandbox.workspaceRoot > agents.defaults.sandbox.workspaceRoot
-agents.list[].sandbox.workspaceAccess > agents.defaults.sandbox.workspaceAccess
-agents.list[].sandbox.docker.* > agents.defaults.sandbox.docker.*
-agents.list[].sandbox.browser.* > agents.defaults.sandbox.browser.*
-agents.list[].sandbox.prune.* > agents.defaults.sandbox.prune.*
+agents.members[].sandbox.mode > agents.defaults.sandbox.mode
+agents.members[].sandbox.scope > agents.defaults.sandbox.scope
+agents.members[].sandbox.workspaceRoot > agents.defaults.sandbox.workspaceRoot
+agents.members[].sandbox.workspaceAccess > agents.defaults.sandbox.workspaceAccess
+agents.members[].sandbox.docker.* > agents.defaults.sandbox.docker.*
+agents.members[].sandbox.browser.* > agents.defaults.sandbox.browser.*
+agents.members[].sandbox.prune.* > agents.defaults.sandbox.prune.*
 ```
 
 **Notes:**
 
-- `agents.list[].sandbox.{docker,browser,prune}.*` overrides `agents.defaults.sandbox.{docker,browser,prune}.*` for that agent (ignored when sandbox scope resolves to `"shared"`).
+- `agents.members[].sandbox.{docker,browser,prune}.*` overrides `agents.defaults.sandbox.{docker,browser,prune}.*` for that agent (ignored when sandbox scope resolves to `"shared"`).
 
 ### Tool Restrictions
 
 The filtering order is:
 
-1. **Tool profile** (`tools.profile` or `agents.list[].tools.profile`)
-2. **Provider tool profile** (`tools.byProvider[provider].profile` or `agents.list[].tools.byProvider[provider].profile`)
+1. **Tool profile** (`tools.profile` or `agents.members[].tools.profile`)
+2. **Provider tool profile** (`tools.byProvider[provider].profile` or `agents.members[].tools.byProvider[provider].profile`)
 3. **Global tool policy** (`tools.allow` / `tools.deny`)
 4. **Provider tool policy** (`tools.byProvider[provider].allow/deny`)
-5. **Agent-specific tool policy** (`agents.list[].tools.allow/deny`)
-6. **Agent provider policy** (`agents.list[].tools.byProvider[provider].allow/deny`)
-7. **Sandbox tool policy** (`tools.sandbox.tools` or `agents.list[].tools.sandbox.tools`)
+5. **Agent-specific tool policy** (`agents.members[].tools.allow/deny`)
+6. **Agent provider policy** (`agents.members[].tools.byProvider[provider].allow/deny`)
+7. **Sandbox tool policy** (`tools.sandbox.tools` or `agents.members[].tools.sandbox.tools`)
 8. **Subagent tool policy** (`tools.subagents.tools`, if applicable)
 
 Each level can further restrict tools, but cannot grant back denied tools from earlier levels.
-If `agents.list[].tools.sandbox.tools` is set, it replaces `tools.sandbox.tools` for that agent.
-If `agents.list[].tools.profile` is set, it overrides `tools.profile` for that agent.
+If `agents.members[].tools.sandbox.tools` is set, it replaces `tools.sandbox.tools` for that agent.
+If `agents.members[].tools.profile` is set, it overrides `tools.profile` for that agent.
 Provider tool keys accept either `provider` (e.g. `google-antigravity`) or `provider/model` (e.g. `openai/gpt-5.2`).
 
 ### Tool groups (shorthands)
@@ -238,14 +238,14 @@ Tool policies (global, agent, sandbox) support `group:*` entries that expand to 
 
 ### Elevated Mode
 
-`tools.elevated` is the global baseline (sender-based allowlist). `agents.list[].tools.elevated` can further restrict elevated for specific agents (both must allow).
+`tools.elevated` is the global baseline (sender-based allowlist). `agents.members[].tools.elevated` can further restrict elevated for specific agents (both must allow).
 
 Mitigation patterns:
 
-- Deny `exec` for untrusted agents (`agents.list[].tools.deny: ["exec"]`)
+- Deny `exec` for untrusted agents (`agents.members[].tools.deny: ["exec"]`)
 - Avoid allowlisting senders that route to restricted agents
 - Disable elevated globally (`tools.elevated.enabled: false`) if you only want sandboxed execution
-- Disable elevated per agent (`agents.list[].tools.elevated.enabled: false`) for sensitive profiles
+- Disable elevated per agent (`agents.members[].tools.elevated.enabled: false`) for sensitive profiles
 
 ---
 
@@ -291,7 +291,7 @@ Mitigation patterns:
 }
 ```
 
-Legacy `agent.*` configs are migrated by `openclaw doctor`; prefer `agents.defaults` + `agents.list` going forward.
+Legacy `agent.*` configs are migrated by `openclaw doctor`; prefer `agents.defaults` + `agents.members` going forward.
 
 ---
 
@@ -338,7 +338,7 @@ Legacy `agent.*` configs are migrated by `openclaw doctor`; prefer `agents.defau
 `agents.defaults.sandbox.mode: "non-main"` is based on `session.mainKey` (default `"main"`),
 not the agent id. Group/channel sessions always get their own keys, so they
 are treated as non-main and will be sandboxed. If you want an agent to never
-sandbox, set `agents.list[].sandbox.mode: "off"`.
+sandbox, set `agents.members[].sandbox.mode: "off"`.
 
 ---
 
@@ -375,7 +375,7 @@ After configuring multi-agent sandbox and tools:
 ### Agent not sandboxed despite `mode: "all"`
 
 - Check if there's a global `agents.defaults.sandbox.mode` that overrides it
-- Agent-specific config takes precedence, so set `agents.list[].sandbox.mode: "all"`
+- Agent-specific config takes precedence, so set `agents.members[].sandbox.mode: "all"`
 
 ### Tools still available despite deny list
 

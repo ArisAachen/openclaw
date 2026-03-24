@@ -112,7 +112,7 @@ export type GatewaySessionList = {
 };
 
 export type GatewayAgentsList = {
-  defaultId: string;
+  gatewayUiAgentId: string;
   mainKey: string;
   scope: SessionScope;
   agents: Array<{
@@ -243,7 +243,7 @@ export class GatewayChatClient {
   }
 
   async listAgents() {
-    return await this.client.request<GatewayAgentsList>("agents.list", {});
+    return await this.client.request<GatewayAgentsList>("agents.members", {});
   }
 
   async patchSession(opts: SessionsPatchParams): Promise<SessionsPatchResult> {

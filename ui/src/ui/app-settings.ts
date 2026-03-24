@@ -224,7 +224,9 @@ export async function refreshActiveTab(host: SettingsHost) {
       void loadAgentIdentities(host as unknown as OpenClawApp, agentIds);
     }
     const agentId =
-      host.agentsSelectedId ?? host.agentsList?.defaultId ?? host.agentsList?.agents?.[0]?.id;
+      host.agentsSelectedId ??
+      host.agentsList?.gatewayUiAgentId ??
+      host.agentsList?.agents?.[0]?.id;
     if (agentId) {
       void loadAgentIdentity(host as unknown as OpenClawApp, agentId);
       if (host.agentsPanel === "skills") {

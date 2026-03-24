@@ -31,7 +31,7 @@ vi.mock("../config/sessions.js", () => ({
 vi.mock("../gateway/session-utils.js", () => ({
   classifySessionKey: vi.fn(() => "direct"),
   listAgentsForGateway: vi.fn(() => ({
-    defaultId: "main",
+    gatewayUiAgentId: "main",
     agents: [{ id: "main" }],
   })),
   resolveSessionModelRef: vi.fn(() => ({
@@ -79,7 +79,14 @@ describe("getStatusSummary", () => {
     const summary = await getStatusSummary();
 
     expect(summary.runtimeVersion).toBe("2026.3.8");
-    expect(summary.heartbeat.defaultAgentId).toBe("main");
+    expect(summary.heartbeat.agents).toEqual([
+      {
+        agentId: "main",
+        enabled: true,
+        every: "5m",
+        everyMs: 300_000,
+      },
+    ]);
     expect(summary.channelSummary).toEqual(["ok"]);
   });
 });

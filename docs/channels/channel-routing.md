@@ -67,7 +67,7 @@ Routing picks **one agent** for each inbound message:
 6. **Account match** (`accountId` on the channel).
 7. **Channel match** (any account on that channel, `accountId: "*"`).
 8. **Entrypoint agent** (`entrypoints.<surface>.agentId`) when that surface defines one.
-9. **Built-in `main`** only when `agents.list` is empty.
+9. **Built-in `main`** only when `agents.members` is empty.
 10. Otherwise routing fails closed until you add a matching `binding` or explicit entrypoint agent.
 
 When a binding includes multiple match fields (`peer`, `guildId`, `teamId`, `roles`), **all provided fields must match** for that binding to apply.
@@ -94,15 +94,24 @@ See: [Broadcast Groups](/channels/broadcast-groups).
 
 ## Config overview
 
-- `agents.list`: named agent definitions (workspace, model, etc.).
+- `agents.members`: named agent definitions (workspace, model, etc.).
+- `entrypoints`: explicit surface defaults (`gateway_ui`, `cli`, `hooks`, `cron`, `heartbeat`, and similar non-message entrypoints).
 - `bindings`: map inbound channels/accounts/peers to agents.
+
+Keep `entrypoints` top-level. Do not embed entrypoint ownership inside
+`agents.members[]`; `agents.members` defines agents, `entrypoints` defines surface
+defaults, and `bindings` defines message routing.
 
 Example:
 
 ```json5
 {
   agents: {
-    list: [{ id: "support", name: "Support", workspace: "~/.openclaw/workspace-support" }],
+    members: [{ id: "support", name: "Support", workspace: "~/.openclaw/workspace-support" }],
+  },
+  entrypoints: {
+    gateway_ui: { agentId: "support" },
+    cli: { agentId: "support" },
   },
   bindings: [
     { match: { channel: "slack", teamId: "T123" }, agentId: "support" },

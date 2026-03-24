@@ -125,7 +125,10 @@ ${theme.muted("Docs:")} ${formatDocsLink("/cli/agent", "docs.openclaw.ai/cli/age
   agents
     .command("bind")
     .description("Add routing bindings for an agent")
-    .option("--agent <id>", "Agent id (defaults to current default agent)")
+    .option(
+      "--agent <id>",
+      "Agent id (defaults to entrypoints.cli.agentId or the sole configured agent)",
+    )
     .option(
       "--bind <channel[:accountId]>",
       "Binding to add (repeatable). If omitted, accountId is resolved by channel defaults/hooks.",
@@ -149,7 +152,10 @@ ${theme.muted("Docs:")} ${formatDocsLink("/cli/agent", "docs.openclaw.ai/cli/age
   agents
     .command("unbind")
     .description("Remove routing bindings for an agent")
-    .option("--agent <id>", "Agent id (defaults to current default agent)")
+    .option(
+      "--agent <id>",
+      "Agent id (defaults to entrypoints.cli.agentId or the sole configured agent)",
+    )
     .option("--bind <channel[:accountId]>", "Binding to remove (repeatable)", collectOption, [])
     .option("--all", "Remove all bindings for this agent", false)
     .option("--json", "Output JSON summary", false)

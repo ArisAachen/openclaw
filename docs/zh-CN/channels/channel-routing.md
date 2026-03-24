@@ -49,13 +49,15 @@ OpenClaw 将回复**路由回消息来源的渠道**。模型不会选择渠道�
 路由为每条入站消息选择**一个智能体**：
 
 1. **精确对端匹配**（`bindings` 中的 `peer.kind` + `peer.id`）。
-2. **Guild 匹配**（Discord）通过 `guildId`。
-3. **Team 匹配**（Slack）通过 `teamId`。
-4. **账户匹配**（渠道上的 `accountId`）。
-5. **渠道匹配**（该渠道上的任意账户）。
-6. **显式入口点智能体**（`entrypoints.<surface>.agentId`，如果该入口点定义）。
-7. **内建 `main`**，仅当 `agents.list` 为空时使用。
-8. 否则直接报错，直到补充匹配的 `binding` 或显式入口点。
+2. **父对端匹配**（线程继承）。
+3. **Guild + roles 匹配**（Discord）通过 `guildId` + `roles`。
+4. **Guild 匹配**（Discord）通过 `guildId`。
+5. **Team 匹配**（Slack）通过 `teamId`。
+6. **账户匹配**（渠道上的 `accountId`）。
+7. **渠道匹配**（该渠道上的任意账户，`accountId: "*"`）。
+8. **显式入口点智能体**（`entrypoints.<surface>.agentId`，如果该入口点定义）。
+9. **内建 `main`**，仅当 `agents.members` 为空时使用。
+10. 否则直接报错，直到补充匹配的 `binding` 或显式入口点。
 
 匹配到的智能体决定使用哪个工作区和会话存储。
 
@@ -79,15 +81,23 @@ OpenClaw 将回复**路由回消息来源的渠道**。模型不会选择渠道�
 
 ## 配置概览
 
-- `agents.list`：命名的智能体定义（工作区、模型等）。
+- `agents.members`：命名的智能体定义（工作区、模型等）。
+- `entrypoints`：显式入口面的默认智能体（如 `gateway_ui`、`cli`、`hooks`、`cron`、`heartbeat`）。
 - `bindings`：将入站渠道/账户/对端映射到智能体。
+
+保持 `entrypoints` 为顶级字段，不要把入口面归属塞进 `agents.members[]`。推荐分层是：
+`agents.members` 定义智能体，`entrypoints` 定义入口面默认路由，`bindings` 定义消息路由。
 
 示例：
 
 ```json5
 {
   agents: {
-    list: [{ id: "support", name: "Support", workspace: "~/.openclaw/workspace-support" }],
+    members: [{ id: "support", name: "Support", workspace: "~/.openclaw/workspace-support" }],
+  },
+  entrypoints: {
+    gateway_ui: { agentId: "support" },
+    cli: { agentId: "support" },
   },
   bindings: [
     { match: { channel: "slack", teamId: "T123" }, agentId: "support" },

@@ -660,7 +660,7 @@ Group messages default to **require mention** (metadata mention or regex pattern
 **Mention types:**
 
 - **Metadata mentions**: Native platform @-mentions. Ignored in WhatsApp self-chat mode.
-- **Text patterns**: Regex patterns in `agents.list[].groupChat.mentionPatterns`. Always checked.
+- **Text patterns**: Regex patterns in `agents.members[].groupChat.mentionPatterns`. Always checked.
 - Mention gating is enforced only when detection is possible (native mentions or at least one pattern).
 
 ```json5
@@ -669,7 +669,7 @@ Group messages default to **require mention** (metadata mention or regex pattern
     groupChat: { historyLimit: 50 },
   },
   agents: {
-    list: [{ id: "main", groupChat: { mentionPatterns: ["@openclaw", "openclaw"] } }],
+    members: [{ id: "main", groupChat: { mentionPatterns: ["@openclaw", "openclaw"] } }],
   },
 }
 ```
@@ -708,7 +708,7 @@ Include your own number in `allowFrom` to enable self-chat mode (ignores native 
     },
   },
   agents: {
-    list: [
+    members: [
       {
         id: "main",
         groupChat: { mentionPatterns: ["reisponde", "@openclaw"] },
@@ -906,7 +906,7 @@ Time format in system prompt. Default: `auto` (OS preference).
 - `pdfMaxPages`: default maximum pages considered by extraction fallback mode in the `pdf` tool.
 - `model.primary`: format `provider/model` (e.g. `anthropic/claude-opus-4-6`). If you omit the provider, OpenClaw assumes `anthropic` (deprecated).
 - `models`: the configured model catalog and allowlist for `/model`. Each entry can include `alias` (shortcut) and `params` (provider-specific, for example `temperature`, `maxTokens`, `cacheRetention`, `context1m`).
-- `params` merge precedence (config): `agents.defaults.models["provider/model"].params` is the base, then `agents.list[].params` (matching agent id) overrides by key.
+- `params` merge precedence (config): `agents.defaults.models["provider/model"].params` is the base, then `agents.members[].params` (matching agent id) overrides by key.
 - Config writers that mutate these fields (for example `/models set`, `/models set-image`, and fallback add/remove commands) save canonical object form and preserve existing fallback lists when possible.
 - `maxConcurrent`: max parallel agent runs across sessions (each session still serialized). Default: 1.
 
@@ -993,7 +993,7 @@ Periodic heartbeat runs.
 - `directPolicy`: direct/DM delivery policy. `allow` (default) permits direct-target delivery. `block` suppresses direct-target delivery and emits `reason=dm-blocked`.
 - `lightContext`: when true, heartbeat runs use lightweight bootstrap context and keep only `HEARTBEAT.md` from workspace bootstrap files.
 - `entrypoints.heartbeat.agentId`: selects the agent used for heartbeat runs that do not provide an explicit `agentId` or `sessionKey`.
-- Per-agent: set `agents.list[].heartbeat` to override a specific agent. `agents.defaults.heartbeat` is the shared baseline for all configured agents. If you want only one agent to run heartbeats, omit defaults and define `heartbeat` only on that agent.
+- Per-agent: set `agents.members[].heartbeat` to override a specific agent. `agents.defaults.heartbeat` is the shared baseline for all configured agents. If you want only one agent to run heartbeats, omit defaults and define `heartbeat` only on that agent.
 - Heartbeats run full agent turns — shorter intervals burn more tokens.
 
 ### `agents.defaults.compaction`
@@ -1090,7 +1090,7 @@ See [Session Pruning](/concepts/session-pruning) for behavior details.
 
 - Non-Telegram channels require explicit `*.blockStreaming: true` to enable block replies.
 - Channel overrides: `channels.<channel>.blockStreamingCoalesce` (and per-account variants). Signal/Slack/Discord/Google Chat default `minChars: 1500`.
-- `humanDelay`: randomized pause between block replies. `natural` = 800–2500ms. Per-agent override: `agents.list[].humanDelay`.
+- `humanDelay`: randomized pause between block replies. `natural` = 800–2500ms. Per-agent override: `agents.members[].humanDelay`.
 
 See [Streaming](/concepts/streaming) for behavior + chunking details.
 
@@ -1264,15 +1264,14 @@ scripts/sandbox-setup.sh           # main sandbox image
 scripts/sandbox-browser-setup.sh   # optional browser image
 ```
 
-### `agents.list` (per-agent overrides)
+### `agents.members` (per-agent overrides)
 
 ```json5
 {
   agents: {
-    list: [
+    members: [
       {
         id: "main",
-        default: true,
         name: "Main Agent",
         workspace: "~/.openclaw/workspace",
         agentDir: "~/.openclaw/agents/main/agent",
@@ -1324,16 +1323,44 @@ scripts/sandbox-browser-setup.sh   # optional browser image
 
 Run multiple isolated agents inside one Gateway. See [Multi-Agent](/concepts/multi-agent).
 
+Recommended canonical layout:
+
+- `agents.members`: define the agents themselves.
+- Top-level `entrypoints`: map explicit entrypoint surfaces to agents.
+- Top-level `bindings`: map inbound channel/account/peer traffic to agents.
+
+Keep `entrypoints` top-level instead of nesting surface ownership inside
+`agents.members[]`. This keeps surface-to-agent lookup explicit, prevents duplicate
+ownership, and leaves room for future per-entrypoint options.
+
+Minimal explicit `entrypoints` block:
+
+```json5
+{
+  entrypoints: {
+    gateway_ui: { agentId: "home" },
+    cli: { agentId: "home" },
+    hooks: { agentId: "work" },
+    cron: { agentId: "work" },
+    heartbeat: { agentId: "work" },
+  },
+}
+```
+
 ```json5
 {
   agents: {
-    list: [
+    members: [
       { id: "home", workspace: "~/.openclaw/workspace-home" },
       { id: "work", workspace: "~/.openclaw/workspace-work" },
     ],
   },
   entrypoints: {
     gateway_ui: { agentId: "home" },
+    cli: { agentId: "home" },
+    hooks: { agentId: "work" },
+    cron: { agentId: "work" },
+    heartbeat: { agentId: "work" },
   },
   bindings: [
     { agentId: "home", match: { channel: "whatsapp", accountId: "personal" } },
@@ -1361,7 +1388,7 @@ Run multiple isolated agents inside one Gateway. See [Multi-Agent](/concepts/mul
 6. `match.accountId` (exact, no peer/guild/team)
 7. `match.accountId: "*"` (channel-wide)
 8. `entrypoints.<surface>.agentId` when present
-9. built-in `main` only when `agents.list` is empty
+9. built-in `main` only when `agents.members` is empty
 10. otherwise route resolution fails closed
 
 Within each tier, the first matching `bindings` entry wins.
@@ -1375,7 +1402,7 @@ For `type: "acp"` entries, OpenClaw resolves by exact conversation identity (`ma
 ```json5
 {
   agents: {
-    list: [
+    members: [
       {
         id: "personal",
         workspace: "~/.openclaw/workspace-personal",
@@ -1393,7 +1420,7 @@ For `type: "acp"` entries, OpenClaw resolves by exact conversation identity (`ma
 ```json5
 {
   agents: {
-    list: [
+    members: [
       {
         id: "family",
         workspace: "~/.openclaw/workspace-family",
@@ -1422,7 +1449,7 @@ For `type: "acp"` entries, OpenClaw resolves by exact conversation identity (`ma
 ```json5
 {
   agents: {
-    list: [
+    members: [
       {
         id: "public",
         workspace: "~/.openclaw/workspace-public",
@@ -1759,7 +1786,7 @@ Controls elevated (host) exec access:
 }
 ```
 
-- Per-agent override (`agents.list[].tools.elevated`) can only further restrict.
+- Per-agent override (`agents.members[].tools.elevated`) can only further restrict.
 - `/elevated on|off|ask|full` stores state per session; inline directives apply to single message.
 - Elevated `exec` runs on the host, bypasses sandboxing.
 
@@ -1786,7 +1813,7 @@ Controls elevated (host) exec access:
 ### `tools.loopDetection`
 
 Tool-loop safety checks are **disabled by default**. Set `enabled: true` to activate detection.
-Settings can be defined globally in `tools.loopDetection` and overridden per-agent at `agents.list[].tools.loopDetection`.
+Settings can be defined globally in `tools.loopDetection` and overridden per-agent at `agents.members[].tools.loopDetection`.
 
 ```json5
 {
@@ -2875,7 +2902,7 @@ Metadata written by CLI wizards (`onboard`, `configure`, `doctor`):
 ```json5
 {
   agents: {
-    list: [
+    members: [
       {
         id: "main",
         identity: {

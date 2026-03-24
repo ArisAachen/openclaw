@@ -62,7 +62,7 @@ export async function getAgentLocalStatuses(cfg: OpenClawConfig) {
   const totalSessions = agents.reduce((sum, a) => sum + a.sessionsCount, 0);
   const bootstrapPendingCount = agents.reduce((sum, a) => sum + (a.bootstrapPending ? 1 : 0), 0);
   return {
-    defaultId: agentList.defaultId,
+    gatewayUiAgentId: agentList.gatewayUiAgentId,
     agents,
     totalSessions,
     bootstrapPendingCount,

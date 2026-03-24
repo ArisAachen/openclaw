@@ -323,7 +323,7 @@ export type GatewaySessionsDefaults = {
 export type GatewayAgentRow = SharedGatewayAgentRow;
 
 export type AgentsListResult = {
-  defaultId: string;
+  gatewayUiAgentId: string;
   mainKey: string;
   scope: string;
   agents: GatewayAgentRow[];
@@ -609,7 +609,7 @@ export type HealthSummary = {
   ts: number;
   durationMs: number;
   heartbeatSeconds: number;
-  defaultAgentId: string;
+  cliAgentId: string;
   agents: Array<{ id: string; name?: string }>;
   sessions: {
     path: string;

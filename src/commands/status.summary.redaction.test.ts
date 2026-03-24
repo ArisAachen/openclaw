@@ -24,7 +24,6 @@ describe("redactSensitiveStatusSummary", () => {
     const input: StatusSummary = {
       runtimeVersion: "2026.3.8",
       heartbeat: {
-        defaultAgentId: "main",
         agents: [{ agentId: "main", enabled: true, every: "5m", everyMs: 300_000 }],
       },
       channelSummary: ["ok"],

@@ -166,7 +166,7 @@ async function resolveMemoryStatusSnapshot(params: {
   if (memoryPlugin.slot !== "memory-core") {
     return null;
   }
-  const agentId = agentStatus.defaultId ?? "main";
+  const agentId = agentStatus.gatewayUiAgentId ?? "main";
   const { manager } = await getMemorySearchManager({ cfg, agentId, purpose: "status" });
   if (!manager) {
     return null;

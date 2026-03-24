@@ -38,7 +38,7 @@ x-i18n:
 - `runMessageAction`（发送）派生目标 sessionKey 并将其传递给 `executeSendAction` 进行镜像。
 - `message-tool` 不再直接镜像；它只从当前会话键解析 agentId。
 - 插件发送路径使用派生的 sessionKey 通过 `appendAssistantMessageToSessionTranscript` 进行镜像。
-- Gateway 网关发送在未提供时派生目标会话键（默认智能体），并确保会话条目。
+- Gateway 网关发送在未提供时派生目标会话键（使用解析后的 `gateway_ui` 智能体），并确保会话条目。
 
 ## 线程/话题处理
 
@@ -58,7 +58,7 @@ x-i18n:
 
 ## 决策
 
-- **Gateway 网关发送会话派生**：如果提供了 `sessionKey`，则使用它。如果省略，从目标 + 默认智能体派生 sessionKey 并镜像到那里。
+- **Gateway 网关发送会话派生**：如果提供了 `sessionKey`，则使用它。如果省略，从目标 + 解析后的 `gateway_ui` 智能体派生 sessionKey 并镜像到那里。
 - **会话条目创建**：始终使用 `recordSessionMetaFromInbound`，`Provider/From/To/ChatType/AccountId/Originating*` 与入站格式对齐。
 - **目标规范化**：出站路由在可用时使用解析后的目标（`resolveChannelTarget` 之后）。
 - **会话键大小写**：在写入和迁移期间将会话键规范化为小写。

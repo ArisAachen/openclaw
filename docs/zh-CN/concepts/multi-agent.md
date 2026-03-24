@@ -43,7 +43,7 @@ Gateway 网关可以托管**一个智能体**（默认）或**多个智能体**�
 - 配置：`~/.openclaw/openclaw.json`（或 `OPENCLAW_CONFIG_PATH`）
 - 状态目录：`~/.openclaw`（或 `OPENCLAW_STATE_DIR`）
 - 工作区：`~/.openclaw/workspace`（或 `~/.openclaw/workspace-<agentId>`）
-- 智能体目录：`~/.openclaw/agents/<agentId>/agent`（或 `agents.list[].agentDir`）
+- 智能体目录：`~/.openclaw/agents/<agentId>/agent`（或 `agents.members[].agentDir`）
 - 会话：`~/.openclaw/agents/<agentId>/sessions`
 
 ### 单智能体模式（默认）
@@ -63,12 +63,63 @@ Gateway 网关可以托管**一个智能体**（默认）或**多个智能体**�
 openclaw agents add work
 ```
 
-然后添加 `bindings`（或让向导完成）来路由入站消息。
+然后配置顶级 `entrypoints`（用于非消息入口面）以及 `bindings`（或让向导完成）来路由入站消息。
 
 验证：
 
 ```bash
 openclaw agents list --bindings
+```
+
+## 推荐配置结构
+
+建议将 canonical 配置拆成三个顶级职责：
+
+- `agents.members`：定义每个智能体是什么（工作区、模型、工具、沙箱、身份、运行时）。
+- `entrypoints`：定义每个显式入口面的默认智能体（如 `gateway_ui`、`cli`、`hooks`、`cron`、`heartbeat`、`voice_call`、`telegram`）。
+- `bindings`：定义入站渠道/账户/对端流量如何路由到智能体。
+
+推荐示例：
+
+```json5
+{
+  agents: {
+    members: [
+      { id: "home", workspace: "~/.openclaw/workspace-home" },
+      { id: "ops", workspace: "~/.openclaw/workspace-ops" },
+    ],
+  },
+  entrypoints: {
+    gateway_ui: { agentId: "home" },
+    cli: { agentId: "home" },
+    voice_call: { agentId: "home" },
+    telegram: { agentId: "home" },
+    hooks: { agentId: "ops" },
+    cron: { agentId: "ops" },
+    heartbeat: { agentId: "ops" },
+  },
+  bindings: [
+    { agentId: "home", match: { channel: "whatsapp", accountId: "personal" } },
+    { agentId: "ops", match: { channel: "whatsapp", accountId: "biz" } },
+  ],
+}
+```
+
+请保持 `entrypoints` 作为顶级字段，而不是把入口面归属塞进
+`agents.members[]`。这样可以让 “surface -> agent” 查询保持显式，避免重复归属冲突，并为未来的每入口点扩展字段预留空间。
+
+最小显式 `entrypoints` 示例：
+
+```json5
+{
+  entrypoints: {
+    gateway_ui: { agentId: "home" },
+    cli: { agentId: "home" },
+    hooks: { agentId: "work" },
+    cron: { agentId: "work" },
+    heartbeat: { agentId: "work" },
+  },
+}
 ```
 
 ## 多个智能体 = 多个人、多种人格
@@ -83,7 +134,7 @@ openclaw agents list --bindings
 
 ## 一个 WhatsApp 号码，多个人（私信分割）
 
-你可以将**不同的 WhatsApp 私信**路由到不同的智能体，同时保持**一个 WhatsApp 账户**。使用 `peer.kind: "dm"` 匹配发送者 E.164（如 `+15551234567`）。回复仍然来自同一个 WhatsApp 号码（无每智能体发送者身份）。
+你可以将**不同的 WhatsApp 私信**路由到不同的智能体，同时保持**一个 WhatsApp 账户**。使用 `peer.kind: "direct"` 匹配发送者 E.164（如 `+15551234567`）。回复仍然来自同一个 WhatsApp 号码（无每智能体发送者身份）。
 
 重要细节：直接聊天折叠到智能体的**主会话键**，因此真正的隔离需要**每人一个智能体**。
 
@@ -92,14 +143,20 @@ openclaw agents list --bindings
 ```json5
 {
   agents: {
-    list: [
+    members: [
       { id: "alex", workspace: "~/.openclaw/workspace-alex" },
       { id: "mia", workspace: "~/.openclaw/workspace-mia" },
     ],
   },
   bindings: [
-    { agentId: "alex", match: { channel: "whatsapp", peer: { kind: "dm", id: "+15551230001" } } },
-    { agentId: "mia", match: { channel: "whatsapp", peer: { kind: "dm", id: "+15551230002" } } },
+    {
+      agentId: "alex",
+      match: { channel: "whatsapp", peer: { kind: "direct", id: "+15551230001" } },
+    },
+    {
+      agentId: "mia",
+      match: { channel: "whatsapp", peer: { kind: "direct", id: "+15551230002" } },
+    },
   ],
   channels: {
     whatsapp: {
@@ -120,13 +177,18 @@ openclaw agents list --bindings
 绑定是**确定性的**，**最具体的优先**：
 
 1. `peer` 匹配（精确私信/群组/频道 id）
-2. `guildId`（Discord）
-3. `teamId`（Slack）
-4. 渠道的 `accountId` 匹配
-5. 渠道级匹配（`accountId: "*"`）
-6. 显式入口点智能体（`entrypoints.<surface>.agentId`，当该入口点定义时）
-7. 仅当 `agents.list` 为空时回退到内建 `main`
-8. 否则直接失败，要求补充匹配的 `binding` 或显式入口点
+2. `parentPeer` 匹配（线程继承）
+3. `guildId + roles`（Discord 角色路由）
+4. `guildId`（Discord）
+5. `teamId`（Slack）
+6. 渠道的 `accountId` 匹配
+7. 渠道级匹配（`accountId: "*"`）
+8. 显式入口点智能体（`entrypoints.<surface>.agentId`，当该入口点定义时）
+9. 仅当 `agents.members` 为空时回退到内建 `main`
+10. 否则直接失败，要求补充匹配的 `binding` 或显式入口点
+
+如果同一层级有多个匹配项，则按配置顺序取第一个。
+如果一个 binding 同时设置了多个匹配字段（例如 `peer` + `guildId`），则这些字段必须全部匹配（`AND` 语义）。
 
 ## 多账户/电话号码
 
@@ -146,10 +208,9 @@ openclaw agents list --bindings
 ```js
 {
   agents: {
-    list: [
+    members: [
       {
         id: "home",
-        default: true,
         name: "Home",
         workspace: "~/.openclaw/workspace-home",
         agentDir: "~/.openclaw/agents/home/agent",
@@ -161,6 +222,13 @@ openclaw agents list --bindings
         agentDir: "~/.openclaw/agents/work/agent",
       },
     ],
+  },
+  entrypoints: {
+    gateway_ui: { agentId: "home" },
+    cli: { agentId: "home" },
+    hooks: { agentId: "work" },
+    cron: { agentId: "work" },
+    heartbeat: { agentId: "work" },
   },
 
   // 确定性路由：第一个匹配获胜（最具体的优先）。
@@ -211,7 +279,7 @@ openclaw agents list --bindings
 ```json5
 {
   agents: {
-    list: [
+    members: [
       {
         id: "chat",
         name: "Everyday",
@@ -245,7 +313,7 @@ openclaw agents list --bindings
 ```json5
 {
   agents: {
-    list: [
+    members: [
       {
         id: "chat",
         name: "Everyday",
@@ -276,7 +344,7 @@ openclaw agents list --bindings
 ```json5
 {
   agents: {
-    list: [
+    members: [
       {
         id: "family",
         name: "Family",
@@ -319,7 +387,7 @@ openclaw agents list --bindings
 注意事项：
 
 - 工具允许/拒绝列表是**工具**，不是 Skills。如果 skill 需要运行二进制文件，请确保 `exec` 被允许且二进制文件存在于沙箱中。
-- 对于更严格的限制，设置 `agents.list[].groupChat.mentionPatterns` 并为渠道保持群组允许列表启用。
+- 对于更严格的限制，设置 `agents.members[].groupChat.mentionPatterns` 并为渠道保持群组允许列表启用。
 
 ## 每智能体沙箱和工具配置
 
@@ -328,7 +396,7 @@ openclaw agents list --bindings
 ```js
 {
   agents: {
-    list: [
+    members: [
       {
         id: "personal",
         workspace: "~/.openclaw/workspace-personal",
@@ -368,7 +436,7 @@ openclaw agents list --bindings
 - **灵活策略**：每智能体不同的权限
 
 注意：`tools.elevated` 是**全局的**且基于发送者；不能按智能体配置。
-如果你需要每智能体边界，使用 `agents.list[].tools` 拒绝 `exec`。
-对于群组定向，使用 `agents.list[].groupChat.mentionPatterns` 使 @提及清晰地映射到目标智能体。
+如果你需要每智能体边界，使用 `agents.members[].tools` 拒绝 `exec`。
+对于群组定向，使用 `agents.members[].groupChat.mentionPatterns` 使 @提及清晰地映射到目标智能体。
 
 参见 [多智能体沙箱和工具](/tools/multi-agent-sandbox-tools) 了解详细示例。

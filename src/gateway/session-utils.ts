@@ -350,7 +350,7 @@ function resolveGatewayFallbackAgentId(cfg: OpenClawConfig, fallbackAgentId?: st
   if (entrypointAgentId) {
     return normalizeAgentId(entrypointAgentId);
   }
-  const configuredAgents = (cfg.agents?.list ?? [])
+  const configuredAgents = (cfg.agents?.members ?? [])
     .map((entry) => entry?.id?.trim())
     .filter((id): id is string => Boolean(id));
   if (configuredAgents.length === 0) {
@@ -369,7 +369,7 @@ function listConfiguredAgentIds(cfg: OpenClawConfig, fallbackAgentId?: string): 
   const defaultId = resolveGatewayFallbackAgentId(cfg, fallbackAgentId);
   ids.add(defaultId);
 
-  for (const entry of cfg.agents?.list ?? []) {
+  for (const entry of cfg.agents?.members ?? []) {
     if (entry?.id) {
       ids.add(normalizeAgentId(entry.id));
     }
@@ -390,19 +390,19 @@ export function listAgentsForGateway(
   cfg: OpenClawConfig,
   params: { fallbackAgentId?: string } = {},
 ): {
-  defaultId: string;
+  gatewayUiAgentId: string;
   mainKey: string;
   scope: SessionScope;
   agents: GatewayAgentRow[];
 } {
-  const defaultId = resolveGatewayFallbackAgentId(cfg, params.fallbackAgentId);
+  const gatewayUiAgentId = resolveGatewayFallbackAgentId(cfg, params.fallbackAgentId);
   const mainKey = normalizeMainKey(cfg.session?.mainKey);
   const scope = cfg.session?.scope ?? "per-sender";
   const configuredById = new Map<
     string,
     { name?: string; identity?: GatewayAgentRow["identity"] }
   >();
-  for (const entry of cfg.agents?.list ?? []) {
+  for (const entry of cfg.agents?.members ?? []) {
     if (!entry?.id) {
       continue;
     }
@@ -425,11 +425,11 @@ export function listAgentsForGateway(
     });
   }
   const explicitIds = new Set(
-    (cfg.agents?.list ?? [])
+    (cfg.agents?.members ?? [])
       .map((entry) => (entry?.id ? normalizeAgentId(entry.id) : ""))
       .filter(Boolean),
   );
-  const allowedIds = explicitIds.size > 0 ? new Set([...explicitIds, defaultId]) : null;
+  const allowedIds = explicitIds.size > 0 ? new Set([...explicitIds, gatewayUiAgentId]) : null;
   let agentIds = listConfiguredAgentIds(cfg, params.fallbackAgentId).filter((id) =>
     allowedIds ? allowedIds.has(id) : true,
   );
@@ -444,7 +444,7 @@ export function listAgentsForGateway(
       identity: meta?.identity,
     };
   });
-  return { defaultId, mainKey, scope, agents };
+  return { gatewayUiAgentId, mainKey, scope, agents };
 }
 
 function canonicalizeSessionKeyForAgent(agentId: string, key: string): string {

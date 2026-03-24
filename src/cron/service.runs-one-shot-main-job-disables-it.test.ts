@@ -560,7 +560,7 @@ describe("CronService", () => {
     await stopCronAndCleanup(cron, store);
   });
 
-  it("rejects sessionTarget main for non-default agents at creation time", async () => {
+  it('rejects sessionTarget "main" for non-entrypoint agents at creation time', async () => {
     const runHeartbeatOnce = vi.fn(async () => ({ status: "ran" as const, durationMs: 1 }));
 
     const { store, cron } = await createWakeModeNowMainHarness({
@@ -574,7 +574,7 @@ describe("CronService", () => {
         name: "wakeMode now with agent",
         agentId: "ops",
       }),
-    ).rejects.toThrow('cron: sessionTarget "main" is only valid for the default agent');
+    ).rejects.toThrow('cron: sessionTarget "main" is only valid for entrypoints.cron.agentId');
 
     await stopCronAndCleanup(cron, store);
   });

@@ -47,8 +47,8 @@ function renderAgentContextCard(context: AgentContext, subtitle: string) {
           <div>${context.skillsLabel}</div>
         </div>
         <div class="agent-kv">
-          <div class="label">Default</div>
-          <div>${context.isDefault ? "yes" : "no"}</div>
+          <div class="label">Gateway UI Agent</div>
+          <div>${context.isGatewayUiAgent ? "yes" : "no"}</div>
         </div>
       </div>
     </section>
