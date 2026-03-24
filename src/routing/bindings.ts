@@ -105,6 +105,19 @@ export function buildChannelAccountBindings(cfg: OpenClawConfig) {
   return map;
 }
 
+export function resolveBoundAccountIdForAgent(
+  cfg: OpenClawConfig,
+  channelId: string,
+  agentId: string,
+): string | undefined {
+  const normalizedChannel = normalizeBindingChannelId(channelId);
+  if (!normalizedChannel) {
+    return undefined;
+  }
+  const byAgent = buildChannelAccountBindings(cfg).get(normalizedChannel);
+  return byAgent?.get(normalizeAgentId(agentId))?.[0];
+}
+
 export function resolvePreferredAccountId(params: {
   accountIds: string[];
   defaultAccountId: string;

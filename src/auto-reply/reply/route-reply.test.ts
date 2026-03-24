@@ -55,6 +55,9 @@ vi.mock("../../infra/outbound/deliver.js", async () => {
     deliverOutboundPayloads: mocks.deliverOutboundPayloads,
   };
 });
+vi.mock("../../infra/outbound/deliver-runtime.js", () => ({
+  deliverOutboundPayloads: mocks.deliverOutboundPayloads,
+}));
 const actualDeliver = await vi.importActual<typeof import("../../infra/outbound/deliver.js")>(
   "../../infra/outbound/deliver.js",
 );
@@ -191,6 +194,52 @@ describe("routeReply", () => {
       "channel:C123",
       "[openclaw] hi",
       expect.any(Object),
+    );
+  });
+
+  it("uses collaboration speaker metadata for routed account and identity selection", async () => {
+    mocks.sendMessageSlack.mockClear();
+    mocks.deliverOutboundPayloads.mockClear();
+    const cfg = {
+      agents: {
+        defaults: {
+          workspace: "/tmp/openclaw-route-reply",
+        },
+        list: [
+          {
+            id: "architect",
+            identity: { name: "Architect Bot" },
+          },
+        ],
+      },
+      messages: { responsePrefix: "auto" },
+    } as unknown as OpenClawConfig;
+    await routeReply({
+      payload: {
+        text: "hi",
+        channelData: {
+          collaborationDelivery: {
+            visibleSpeaker: "architect",
+            speakerAccountId: "ops",
+          },
+        },
+      },
+      channel: "slack",
+      to: "channel:C123",
+      cfg,
+    });
+    expect(mocks.deliverOutboundPayloads).toHaveBeenCalledWith(
+      expect.objectContaining({
+        accountId: "ops",
+        identity: expect.objectContaining({
+          name: "Architect Bot",
+        }),
+        payloads: [
+          expect.objectContaining({
+            text: "[Architect Bot] hi",
+          }),
+        ],
+      }),
     );
   });
 

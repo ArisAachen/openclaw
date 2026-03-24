@@ -1,10 +1,16 @@
+import { normalizeChatChannelId } from "../../channels/registry.js";
 import { executeActionPlan } from "../../collaboration/action-executor.js";
+import {
+  applyCollaborationDeliveryChannelData,
+  type CollaborationDeliveryChannelData,
+} from "../../collaboration/delivery-channel-data.js";
 import { buildSurfaceDeliveryPlan } from "../../collaboration/delivery-plan-builder.js";
 import {
   routeCollaboration,
   type CollaborationRoutingDecision,
 } from "../../collaboration/router.js";
 import type { OpenClawConfig } from "../../config/config.js";
+import { resolveBoundAccountIdForAgent } from "../../routing/bindings.js";
 import type { FinalizedMsgContext } from "../templating.js";
 import type { ReplyPayload } from "../types.js";
 
@@ -72,6 +78,28 @@ function applyPublicMentions(text: string, mentions: string[]): string {
   return `${missingMentions.join(" ")}\n${text}`.trim();
 }
 
+function resolveCollaborationDeliveryChannelDataForSpeaker(params: {
+  cfg: OpenClawConfig;
+  ctx: FinalizedMsgContext;
+  visibleSpeaker?: string;
+}): CollaborationDeliveryChannelData | undefined {
+  const visibleSpeaker = params.visibleSpeaker?.trim();
+  if (!visibleSpeaker) {
+    return undefined;
+  }
+
+  const rawChannelId = params.ctx.Surface ?? params.ctx.Provider ?? undefined;
+  const channelId = normalizeChatChannelId(rawChannelId) ?? rawChannelId?.trim().toLowerCase();
+  const speakerAccountId = channelId
+    ? resolveBoundAccountIdForAgent(params.cfg, channelId, visibleSpeaker)
+    : undefined;
+
+  return {
+    visibleSpeaker,
+    speakerAccountId,
+  };
+}
+
 export function resolveCollaborationDispatchState(params: {
   cfg: OpenClawConfig;
   ctx: FinalizedMsgContext;
@@ -131,17 +159,31 @@ export function applyCollaborationDeliveryToReplyPayload(params: {
   }
 
   if (delivery.deliverAs === "public_mention") {
-    return {
-      ...strippedPayload,
-      text: applyPublicMentions(
-        delivery.text ?? text,
-        resolvePublicMentionTokens(params.ctx, delivery.publicMentions ?? []),
-      ),
-    };
+    return applyCollaborationDeliveryChannelData(
+      {
+        ...strippedPayload,
+        text: applyPublicMentions(
+          delivery.text ?? text,
+          resolvePublicMentionTokens(params.ctx, delivery.publicMentions ?? []),
+        ),
+      },
+      resolveCollaborationDeliveryChannelDataForSpeaker({
+        cfg: params.cfg,
+        ctx: params.ctx,
+        visibleSpeaker: delivery.visibleSpeaker,
+      }),
+    );
   }
 
-  return {
-    ...strippedPayload,
-    text: delivery.text ?? text,
-  };
+  return applyCollaborationDeliveryChannelData(
+    {
+      ...strippedPayload,
+      text: delivery.text ?? text,
+    },
+    resolveCollaborationDeliveryChannelDataForSpeaker({
+      cfg: params.cfg,
+      ctx: params.ctx,
+      visibleSpeaker: delivery.visibleSpeaker,
+    }),
+  );
 }

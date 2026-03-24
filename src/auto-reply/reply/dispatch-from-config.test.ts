@@ -1999,6 +1999,56 @@ describe("dispatchReplyFromConfig", () => {
 
     expect(dispatcher.sendFinalReply).toHaveBeenCalledWith({
       text: "@架构师\n请看一下这个方案",
+      channelData: {
+        collaborationDelivery: {
+          visibleSpeaker: "product_manager",
+        },
+      },
+    });
+  });
+
+  it("attaches visible speaker delivery metadata for handoff replies", async () => {
+    setNoAbort();
+    const dispatcher = createDispatcher();
+    const cfg = {
+      bindings: [
+        { agentId: "product_manager", match: { channel: "mattermost", accountId: "home" } },
+        { agentId: "architect", match: { channel: "mattermost", accountId: "ops" } },
+      ],
+    } as OpenClawConfig;
+    const ctx = buildTestCtx({
+      ChatType: "group",
+      Provider: "mattermost",
+      Surface: "mattermost",
+      AccountId: "home",
+      From: "mattermost:channel:proj",
+      To: "channel:proj",
+      ...buildCollaborationContextOverrides(),
+    });
+    const replyResolver = async () =>
+      ({
+        text: "请由架构师接手",
+        channelData: {
+          collaboration: {
+            actionPlan: {
+              type: "handoff",
+              owner: "product_manager",
+              targetAgentId: "architect",
+            },
+          },
+        },
+      }) satisfies ReplyPayload;
+
+    await dispatchReplyFromConfig({ ctx, cfg, dispatcher, replyResolver });
+
+    expect(dispatcher.sendFinalReply).toHaveBeenCalledWith({
+      text: "请由架构师接手",
+      channelData: {
+        collaborationDelivery: {
+          visibleSpeaker: "architect",
+          speakerAccountId: "ops",
+        },
+      },
     });
   });
 

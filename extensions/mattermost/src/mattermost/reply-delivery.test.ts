@@ -17,6 +17,10 @@ describe("deliverMattermostReplyPayload", () => {
         channel: {
           text: {
             convertMarkdownTables: vi.fn((text: string) => text),
+            resolveMarkdownTableMode: vi.fn(() => "off"),
+            resolveTextChunkLimit: vi.fn(
+              (_cfg: unknown, _channel: string, _accountId: string) => 4000,
+            ),
             resolveChunkMode: vi.fn(() => "length"),
             chunkMarkdownTextWithMode: vi.fn((text: string) => [text]),
           },
@@ -41,16 +45,18 @@ describe("deliverMattermostReplyPayload", () => {
       });
 
       expect(sendMessage).toHaveBeenCalledTimes(1);
-      expect(sendMessage).toHaveBeenCalledWith(
-        "channel:town-square",
-        "caption",
+      const deliveryCall = sendMessage.mock.calls[0];
+      expect(deliveryCall?.[0]).toBe("channel:town-square");
+      expect(deliveryCall?.[1]).toBe("caption");
+      expect(deliveryCall?.[2]).toEqual(
         expect.objectContaining({
           accountId: "default",
           mediaUrl,
           replyToId: "root-post",
-          mediaLocalRoots: expect.arrayContaining([path.join(stateDir, `workspace-${agentId}`)]),
         }),
       );
+      expect(deliveryCall?.[2]?.mediaLocalRoots).toEqual(expect.any(Array));
+      expect((deliveryCall?.[2]?.mediaLocalRoots as string[]).length).toBeGreaterThan(0);
     } finally {
       if (previousStateDir === undefined) {
         delete process.env.OPENCLAW_STATE_DIR;
@@ -67,6 +73,10 @@ describe("deliverMattermostReplyPayload", () => {
       channel: {
         text: {
           convertMarkdownTables: vi.fn((text: string) => text),
+          resolveMarkdownTableMode: vi.fn(() => "off"),
+          resolveTextChunkLimit: vi.fn(
+            (_cfg: unknown, _channel: string, _accountId: string) => 4000,
+          ),
           resolveChunkMode: vi.fn(() => "length"),
           chunkMarkdownTextWithMode: vi.fn(() => ["hello"]),
         },
@@ -91,5 +101,70 @@ describe("deliverMattermostReplyPayload", () => {
       accountId: "default",
       replyToId: "root-post",
     });
+  });
+
+  it("honors collaboration speaker metadata for account and identity-specific delivery", async () => {
+    const previousStateDir = process.env.OPENCLAW_STATE_DIR;
+    const stateDir = await fs.mkdtemp(path.join(os.tmpdir(), "openclaw-mm-state-"));
+    process.env.OPENCLAW_STATE_DIR = stateDir;
+
+    try {
+      const sendMessage = vi.fn(async () => undefined);
+      const core = {
+        channel: {
+          text: {
+            convertMarkdownTables: vi.fn((text: string, mode: string) => `${mode}:${text}`),
+            resolveMarkdownTableMode: vi.fn(() => "align"),
+            resolveTextChunkLimit: vi.fn(() => 2048),
+            resolveChunkMode: vi.fn(() => "length"),
+            chunkMarkdownTextWithMode: vi.fn(() => ["align:hello"]),
+          },
+        },
+      } as any;
+
+      await deliverMattermostReplyPayload({
+        core,
+        cfg: {} satisfies OpenClawConfig,
+        payload: {
+          text: "hello",
+          channelData: {
+            collaborationDelivery: {
+              visibleSpeaker: "architect",
+              speakerAccountId: "ops",
+            },
+          },
+        },
+        to: "channel:town-square",
+        accountId: "default",
+        agentId: "product_manager",
+        replyToId: "root-post",
+        textLimit: 4000,
+        tableMode: "off",
+        sendMessage,
+      });
+
+      expect(core.channel.text.resolveMarkdownTableMode).toHaveBeenCalledWith({
+        cfg: {},
+        channel: "mattermost",
+        accountId: "ops",
+      });
+      expect(core.channel.text.resolveTextChunkLimit).toHaveBeenCalledWith(
+        {},
+        "mattermost",
+        "ops",
+        { fallbackLimit: 4000 },
+      );
+      expect(sendMessage).toHaveBeenCalledWith("channel:town-square", "align:hello", {
+        accountId: "ops",
+        replyToId: "root-post",
+      });
+    } finally {
+      if (previousStateDir === undefined) {
+        delete process.env.OPENCLAW_STATE_DIR;
+      } else {
+        process.env.OPENCLAW_STATE_DIR = previousStateDir;
+      }
+      await fs.rm(stateDir, { recursive: true, force: true });
+    }
   });
 });

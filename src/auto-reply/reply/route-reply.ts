@@ -10,7 +10,9 @@
 import { resolveSessionAgentId } from "../../agents/agent-scope.js";
 import { resolveEffectiveMessagesConfig } from "../../agents/identity.js";
 import { normalizeChannelId } from "../../channels/plugins/index.js";
+import { readCollaborationDeliveryChannelData } from "../../collaboration/delivery-channel-data.js";
 import type { OpenClawConfig } from "../../config/config.js";
+import { resolveAgentOutboundIdentity } from "../../infra/outbound/identity.js";
 import { buildOutboundSessionContext } from "../../infra/outbound/session-context.js";
 import { parseSlackBlocksInput } from "../../slack/blocks-input.js";
 import { isSlackInteractiveRepliesEnabled } from "../../slack/interactive-replies.js";
@@ -27,6 +29,17 @@ let deliverRuntimePromise: Promise<
 function loadDeliverRuntime() {
   deliverRuntimePromise ??= import("../../infra/outbound/deliver-runtime.js");
   return deliverRuntimePromise;
+}
+
+function resolveVisibleSpeakerOutboundIdentity(cfg: OpenClawConfig, visibleSpeaker?: string) {
+  if (!visibleSpeaker) {
+    return undefined;
+  }
+  try {
+    return resolveAgentOutboundIdentity(cfg, visibleSpeaker);
+  } catch {
+    return undefined;
+  }
 }
 
 export type RouteReplyParams = {
@@ -83,20 +96,26 @@ export async function routeReply(params: RouteReplyParams): Promise<RouteReplyRe
         config: cfg,
       })
     : undefined;
+  const collaborationDelivery = readCollaborationDeliveryChannelData(payload);
+  const visibleSpeaker = collaborationDelivery?.visibleSpeaker;
+  const effectiveAccountId = collaborationDelivery?.speakerAccountId ?? accountId;
 
   // Debug: `pnpm test src/auto-reply/reply/route-reply.test.ts`
-  const responsePrefix = params.sessionKey
-    ? resolveEffectiveMessagesConfig(cfg, resolvedAgentId, {
-        channel: normalizedChannel,
-        accountId,
-      }).responsePrefix
-    : cfg.messages?.responsePrefix === "auto"
-      ? undefined
-      : cfg.messages?.responsePrefix;
+  const responsePrefix =
+    visibleSpeaker || resolvedAgentId
+      ? resolveEffectiveMessagesConfig(cfg, visibleSpeaker ?? resolvedAgentId!, {
+          channel: normalizedChannel,
+          accountId: effectiveAccountId,
+        }).responsePrefix
+      : cfg.messages?.responsePrefix === "auto"
+        ? undefined
+        : cfg.messages?.responsePrefix;
   const normalized = normalizeReplyPayload(payload, {
     responsePrefix,
     enableSlackInteractiveReplies:
-      channel === "slack" ? isSlackInteractiveRepliesEnabled({ cfg, accountId }) : false,
+      channel === "slack"
+        ? isSlackInteractiveRepliesEnabled({ cfg, accountId: effectiveAccountId })
+        : false,
   });
   if (!normalized) {
     return { ok: true };
@@ -164,7 +183,8 @@ export async function routeReply(params: RouteReplyParams): Promise<RouteReplyRe
       cfg,
       channel: channelId,
       to,
-      accountId: accountId ?? undefined,
+      accountId: effectiveAccountId ?? undefined,
+      identity: resolveVisibleSpeakerOutboundIdentity(cfg, visibleSpeaker),
       payloads: [normalized],
       replyToId: resolvedReplyToId ?? null,
       threadId: resolvedThreadId,
