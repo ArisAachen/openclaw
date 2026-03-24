@@ -56,7 +56,6 @@ function createReplyConfig(home: string, streamMode?: "block"): OpenClawConfig {
       },
     },
     channels: { telegram: { allowFrom: ["*"], streamMode } },
-    session: { store: path.join(home, "sessions.json") },
   };
 }
 
@@ -81,7 +80,9 @@ async function runTelegramReply(params: {
 
 async function withTempHome<T>(fn: (home: string) => Promise<T>): Promise<T> {
   return withTempHomeHarness("openclaw-stream-", async (home) => {
-    await fs.mkdir(path.join(home, ".openclaw", "agents", "main", "sessions"), { recursive: true });
+    await fs.mkdir(path.join(home, ".openclaw", "agents", "state", "main", "sessions"), {
+      recursive: true,
+    });
     return fn(home);
   });
 }

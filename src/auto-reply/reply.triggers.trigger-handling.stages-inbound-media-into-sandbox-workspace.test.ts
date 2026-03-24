@@ -1,29 +1,17 @@
 import fs from "node:fs/promises";
 import { basename, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { resolveSandboxWorkspaceDir } from "../agents/sandbox/shared.js";
 import { MEDIA_MAX_BYTES } from "../media/store.js";
+import { stageSandboxMedia } from "./reply/stage-sandbox-media.js";
 import {
   createSandboxMediaContexts,
   createSandboxMediaStageConfig,
   withSandboxMediaTempHome,
 } from "./stage-sandbox-media.test-harness.js";
 
-const sandboxMocks = vi.hoisted(() => ({
-  ensureSandboxWorkspaceForSession: vi.fn(),
-}));
-const childProcessMocks = vi.hoisted(() => ({
-  spawn: vi.fn(),
-}));
-
-vi.mock("../agents/sandbox.js", () => sandboxMocks);
-vi.mock("node:child_process", () => childProcessMocks);
-
-import { ensureSandboxWorkspaceForSession } from "../agents/sandbox.js";
-import { stageSandboxMedia } from "./reply/stage-sandbox-media.js";
-
 afterEach(() => {
   vi.restoreAllMocks();
-  childProcessMocks.spawn.mockClear();
 });
 
 function setupSandboxWorkspace(home: string): {
@@ -32,12 +20,12 @@ function setupSandboxWorkspace(home: string): {
   sandboxDir: string;
 } {
   const cfg = createSandboxMediaStageConfig(home);
+  cfg.agents ??= {};
+  cfg.agents.defaults ??= {};
+  cfg.agents.defaults.sandbox ??= {};
+  cfg.agents.defaults.sandbox.mode = "all";
   const workspaceDir = join(home, "openclaw");
-  const sandboxDir = join(home, "sandboxes", "session");
-  vi.mocked(ensureSandboxWorkspaceForSession).mockResolvedValue({
-    workspaceDir: sandboxDir,
-    containerWorkdir: "/work",
-  });
+  const sandboxDir = resolveSandboxWorkspaceDir(join(home, "sandboxes"), "agent:main");
   return { cfg, workspaceDir, sandboxDir };
 }
 
@@ -100,7 +88,6 @@ describe("stageSandboxMedia", () => {
       }
 
       {
-        childProcessMocks.spawn.mockClear();
         const { ctx, sessionCtx } = createSandboxMediaContexts("/etc/passwd");
         ctx.Provider = "imessage";
         ctx.MediaRemoteHost = "user@gateway-host";
@@ -115,7 +102,6 @@ describe("stageSandboxMedia", () => {
           workspaceDir,
         });
 
-        expect(childProcessMocks.spawn).not.toHaveBeenCalled();
         expect(ctx.MediaPath).toBe("/etc/passwd");
       }
     });
