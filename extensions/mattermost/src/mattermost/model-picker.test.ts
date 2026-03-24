@@ -130,16 +130,14 @@ describe("Mattermost model picker", () => {
     const testDir = fs.mkdtempSync(path.join(os.tmpdir(), "mm-model-picker-"));
     try {
       const cfg: OpenClawConfig = {
-        session: {
-          store: path.join(testDir, "{agentId}.json"),
-        },
         agents: {
           defaults: {
             model: "anthropic/claude-opus-4-5",
           },
-          list: [
+          members: [
             {
               id: "support",
+              state: path.join(testDir, "support-state"),
               model: "openai/gpt-5",
             },
           ],

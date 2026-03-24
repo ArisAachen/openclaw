@@ -6,7 +6,7 @@ describe("resolveCollaborationIdentity", () => {
   it("uses structured identity fields and deduplicates aliases", () => {
     const cfg: OpenClawConfig = {
       agents: {
-        list: [
+        members: [
           {
             id: "product_manager",
             identity: {
@@ -34,7 +34,7 @@ describe("resolveCollaborationIdentity", () => {
   it("falls back to legacy identity.name for displayName", () => {
     const cfg: OpenClawConfig = {
       agents: {
-        list: [
+        members: [
           {
             id: "main",
             identity: {
@@ -53,7 +53,7 @@ describe("listCollaborationIdentities", () => {
   it("keeps available agent order and filters duplicates", () => {
     const cfg: OpenClawConfig = {
       agents: {
-        list: [
+        members: [
           { id: "home", identity: { displayName: "Home" } },
           { id: "ops", identity: { displayName: "Ops" } },
         ],

@@ -188,4 +188,59 @@ describe("buildMattermostCollaborationFields", () => {
     expect(result.CollaborationContext.explicitMentions).toEqual(["product_manager"]);
     expect(result.CollaborationContext.semanticReferences).toEqual(["architect"]);
   });
+
+  it("keeps channel sessions isolated when the same bot account is reused", () => {
+    const cfg: OpenClawConfig = {
+      agents: {
+        members: [
+          {
+            id: "product_manager",
+            identity: {
+              displayName: "产品经理",
+              publicMention: "@产品经理",
+            },
+          },
+        ],
+      },
+      bindings: [
+        {
+          agentId: "product_manager",
+          match: {
+            channel: "mattermost",
+            accountId: "home",
+            teamId: "team-1",
+          },
+        },
+      ],
+    };
+
+    const alpha = buildMattermostCollaborationFields({
+      cfg,
+      currentAgent: "product_manager",
+      accountId: "home",
+      kind: "channel",
+      senderId: "u_123",
+      senderDisplayName: "Aris",
+      text: "@产品经理 先看 alpha",
+      channelId: "chan-alpha",
+      postId: "post-1",
+      teamId: "team-1",
+    });
+    const beta = buildMattermostCollaborationFields({
+      cfg,
+      currentAgent: "product_manager",
+      accountId: "home",
+      kind: "channel",
+      senderId: "u_123",
+      senderDisplayName: "Aris",
+      text: "@产品经理 再看 beta",
+      channelId: "chan-beta",
+      postId: "post-2",
+      teamId: "team-1",
+    });
+
+    expect(alpha.SurfaceInboundEvent.sessionId).toBe("mattermost:team:team-1:channel:chan-alpha");
+    expect(beta.SurfaceInboundEvent.sessionId).toBe("mattermost:team:team-1:channel:chan-beta");
+    expect(alpha.SurfaceInboundEvent.sessionId).not.toBe(beta.SurfaceInboundEvent.sessionId);
+  });
 });

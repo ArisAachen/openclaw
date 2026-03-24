@@ -205,7 +205,7 @@ describe("routeReply", () => {
         defaults: {
           workspace: "/tmp/openclaw-route-reply",
         },
-        list: [
+        members: [
           {
             id: "architect",
             identity: { name: "Architect Bot" },
@@ -231,6 +231,52 @@ describe("routeReply", () => {
     expect(mocks.deliverOutboundPayloads).toHaveBeenCalledWith(
       expect.objectContaining({
         accountId: "ops",
+        identity: expect.objectContaining({
+          name: "Architect Bot",
+        }),
+        payloads: [
+          expect.objectContaining({
+            text: "[Architect Bot] hi",
+          }),
+        ],
+      }),
+    );
+  });
+
+  it("preserves the routed account when collaboration speaker metadata omits speakerAccountId", async () => {
+    mocks.sendMessageSlack.mockClear();
+    mocks.deliverOutboundPayloads.mockClear();
+    const cfg = {
+      agents: {
+        defaults: {
+          workspace: "/tmp/openclaw-route-reply",
+        },
+        members: [
+          {
+            id: "architect",
+            identity: { name: "Architect Bot" },
+          },
+        ],
+      },
+      messages: { responsePrefix: "auto" },
+    } as unknown as OpenClawConfig;
+    await routeReply({
+      payload: {
+        text: "hi",
+        channelData: {
+          collaborationDelivery: {
+            visibleSpeaker: "architect",
+          },
+        },
+      },
+      channel: "slack",
+      to: "channel:C123",
+      accountId: "home",
+      cfg,
+    });
+    expect(mocks.deliverOutboundPayloads).toHaveBeenCalledWith(
+      expect.objectContaining({
+        accountId: "home",
         identity: expect.objectContaining({
           name: "Architect Bot",
         }),
@@ -287,7 +333,7 @@ describe("routeReply", () => {
     mocks.sendMessageSlack.mockClear();
     const cfg = {
       agents: {
-        list: [
+        members: [
           {
             id: "rich",
             identity: { name: "Richbot", theme: "lion bot", emoji: "🦁" },

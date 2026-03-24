@@ -175,7 +175,7 @@ async function createAgentStateConfig(prefix: string): Promise<{
   const root = await fs.mkdtemp(path.join(os.tmpdir(), prefix));
   const cfg = {
     agents: {
-      list: [
+      members: [
         {
           id: "product_manager",
           state: path.join(root, "product_manager"),

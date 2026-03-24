@@ -7,7 +7,7 @@ describe("buildCollaborationContext", () => {
   it("derives mentions and visible agent mentions from inbound events", () => {
     const cfg: OpenClawConfig = {
       agents: {
-        list: [
+        members: [
           {
             id: "product_manager",
             identity: {
@@ -78,7 +78,7 @@ describe("buildCollaborationContext", () => {
   it("supports overriding parse text for synthetic inbound events", () => {
     const cfg: OpenClawConfig = {
       agents: {
-        list: [
+        members: [
           {
             id: "product_manager",
             identity: {
