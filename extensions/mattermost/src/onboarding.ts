@@ -14,6 +14,11 @@ import {
   resolveMattermostAccount,
 } from "./mattermost/accounts.js";
 import { resolveAccountIdForConfigure } from "./onboarding-helpers.js";
+import {
+  applyMattermostSurfaceAccountConfig,
+  disableMattermostSurface,
+  enableMattermostSurfaceEnvAccount,
+} from "./surface-config.js";
 
 const channel = "mattermost" as const;
 
@@ -122,18 +127,7 @@ export const mattermostOnboardingAdapter: ChannelOnboardingAdapter = {
     }
 
     if (botTokenResult.action === "use-env") {
-      if (accountId === DEFAULT_ACCOUNT_ID) {
-        next = {
-          ...next,
-          channels: {
-            ...next.channels,
-            mattermost: {
-              ...next.channels?.mattermost,
-              enabled: true,
-            },
-          },
-        };
-      }
+      next = enableMattermostSurfaceEnvAccount({ cfg: next, accountId });
       return { cfg: next, accountId };
     }
 
@@ -143,48 +137,14 @@ export const mattermostOnboardingAdapter: ChannelOnboardingAdapter = {
       initialValue: resolvedAccount.baseUrl ?? process.env.MATTERMOST_URL?.trim(),
     });
 
-    if (accountId === DEFAULT_ACCOUNT_ID) {
-      next = {
-        ...next,
-        channels: {
-          ...next.channels,
-          mattermost: {
-            ...next.channels?.mattermost,
-            enabled: true,
-            botToken,
-            baseUrl,
-          },
-        },
-      };
-    } else {
-      next = {
-        ...next,
-        channels: {
-          ...next.channels,
-          mattermost: {
-            ...next.channels?.mattermost,
-            enabled: true,
-            accounts: {
-              ...next.channels?.mattermost?.accounts,
-              [accountId]: {
-                ...next.channels?.mattermost?.accounts?.[accountId],
-                enabled: next.channels?.mattermost?.accounts?.[accountId]?.enabled ?? true,
-                botToken,
-                baseUrl,
-              },
-            },
-          },
-        },
-      };
-    }
+    next = applyMattermostSurfaceAccountConfig({
+      cfg: next,
+      accountId,
+      botToken,
+      baseUrl,
+    });
 
     return { cfg: next, accountId };
   },
-  disable: (cfg: OpenClawConfig) => ({
-    ...cfg,
-    channels: {
-      ...cfg.channels,
-      mattermost: { ...cfg.channels?.mattermost, enabled: false },
-    },
-  }),
+  disable: (cfg: OpenClawConfig) => disableMattermostSurface(cfg),
 };

@@ -390,4 +390,77 @@ describe("mattermostPlugin", () => {
       expect(prefixContext.responsePrefix).toBe("[Account]");
     });
   });
+
+  describe("surface config writes", () => {
+    it("writes setup account config into surfaces.mattermost.accounts and strips legacy channels.mattermost", () => {
+      const applyAccountConfig = mattermostPlugin.setup?.applyAccountConfig;
+      if (!applyAccountConfig) {
+        return;
+      }
+
+      const next = applyAccountConfig({
+        cfg: {
+          channels: {
+            mattermost: {
+              enabled: true,
+              botToken: "legacy-token",
+              baseUrl: "https://legacy.example.com",
+            },
+          },
+        },
+        accountId: "home",
+        input: {
+          name: "Home Bot",
+          botToken: "tok-home",
+          httpUrl: "https://chat.example.com",
+        },
+      } as any);
+
+      expect(next.channels?.mattermost).toBeUndefined();
+      expect(next.surfaces?.mattermost?.accounts?.home).toMatchObject({
+        enabled: true,
+        name: "Home Bot",
+        botToken: "tok-home",
+        baseUrl: "https://chat.example.com",
+      });
+    });
+
+    it("deleting a surfaces account disables agents that were mapped to that account", () => {
+      const deleteAccount = mattermostPlugin.config.deleteAccount;
+      if (!deleteAccount) {
+        return;
+      }
+
+      const next = deleteAccount({
+        cfg: {
+          agents: {
+            members: [
+              {
+                id: "product_manager",
+                surfaces: {
+                  mattermost: {
+                    enabled: true,
+                  },
+                },
+              },
+            ],
+          },
+          surfaces: {
+            mattermost: {
+              accounts: {
+                product_manager: {
+                  botToken: "tok-home",
+                  baseUrl: "https://chat.example.com",
+                },
+              },
+            },
+          },
+        },
+        accountId: "product_manager",
+      });
+
+      expect(next.surfaces?.mattermost?.accounts?.product_manager).toBeUndefined();
+      expect(next.agents?.members?.[0]?.surfaces?.mattermost?.enabled).toBe(false);
+    });
+  });
 });

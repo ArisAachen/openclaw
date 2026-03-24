@@ -5,18 +5,12 @@ import {
   formatNormalizedAllowFromEntries,
 } from "openclaw/plugin-sdk/compat";
 import {
-  applyAccountNameToChannelSection,
-  applySetupAccountConfigPatch,
   buildComputedAccountStatusSnapshot,
   buildChannelConfigSchema,
   createAccountStatusSink,
   DEFAULT_ACCOUNT_ID,
-  deleteAccountFromConfigSection,
-  migrateBaseNameToDefaultAccount,
-  normalizeAccountId,
   resolveAllowlistProviderRuntimeGroupPolicy,
   resolveDefaultGroupPolicy,
-  setAccountEnabledInConfigSection,
   type ChannelMessageActionAdapter,
   type ChannelMessageActionName,
   type ChannelPlugin,
@@ -48,6 +42,13 @@ import { resolveMattermostOpaqueTarget } from "./mattermost/target-resolution.js
 import { looksLikeMattermostTargetId, normalizeMattermostMessagingTarget } from "./normalize.js";
 import { mattermostOnboardingAdapter } from "./onboarding.js";
 import { getMattermostRuntime } from "./runtime.js";
+import {
+  applyMattermostSurfaceAccountConfig,
+  applyMattermostSurfaceAccountName,
+  deleteMattermostSurfaceAccount,
+  resolveMattermostSetupInputAccountId,
+  setMattermostSurfaceAccountEnabled,
+} from "./surface-config.js";
 
 const mattermostMessageActions: ChannelMessageActionAdapter = {
   listActions: ({ cfg }) => {
@@ -297,20 +298,8 @@ export const mattermostPlugin: ChannelPlugin<ResolvedMattermostAccount> = {
     resolveAccount: (cfg, accountId) => resolveMattermostAccount({ cfg, accountId }),
     defaultAccountId: (cfg) => resolveDefaultMattermostAccountId(cfg),
     setAccountEnabled: ({ cfg, accountId, enabled }) =>
-      setAccountEnabledInConfigSection({
-        cfg,
-        sectionKey: "mattermost",
-        accountId,
-        enabled,
-        allowTopLevel: true,
-      }),
-    deleteAccount: ({ cfg, accountId }) =>
-      deleteAccountFromConfigSection({
-        cfg,
-        sectionKey: "mattermost",
-        accountId,
-        clearBaseFields: ["botToken", "baseUrl", "name"],
-      }),
+      setMattermostSurfaceAccountEnabled({ cfg, accountId, enabled }),
+    deleteAccount: ({ cfg, accountId }) => deleteMattermostSurfaceAccount({ cfg, accountId }),
     isConfigured: (account) => Boolean(account.botToken && account.baseUrl),
     describeAccount: (account) => ({
       accountId: account.accountId,
@@ -460,14 +449,9 @@ export const mattermostPlugin: ChannelPlugin<ResolvedMattermostAccount> = {
     },
   },
   setup: {
-    resolveAccountId: ({ accountId }) => normalizeAccountId(accountId),
+    resolveAccountId: ({ accountId }) => resolveMattermostSetupInputAccountId(accountId),
     applyAccountName: ({ cfg, accountId, name }) =>
-      applyAccountNameToChannelSection({
-        cfg,
-        channelKey: "mattermost",
-        accountId,
-        name,
-      }),
+      applyMattermostSurfaceAccountName({ cfg, accountId, name }),
     validateInput: ({ accountId, input }) => {
       if (input.useEnv && accountId !== DEFAULT_ACCOUNT_ID) {
         return "Mattermost env vars can only be used for the default account.";
@@ -484,31 +468,13 @@ export const mattermostPlugin: ChannelPlugin<ResolvedMattermostAccount> = {
     },
     applyAccountConfig: ({ cfg, accountId, input }) => {
       const token = input.botToken ?? input.token;
-      const baseUrl = input.httpUrl?.trim();
-      const namedConfig = applyAccountNameToChannelSection({
+      return applyMattermostSurfaceAccountConfig({
         cfg,
-        channelKey: "mattermost",
         accountId,
         name: input.name,
-      });
-      const next =
-        accountId !== DEFAULT_ACCOUNT_ID
-          ? migrateBaseNameToDefaultAccount({
-              cfg: namedConfig,
-              channelKey: "mattermost",
-            })
-          : namedConfig;
-      const patch = input.useEnv
-        ? {}
-        : {
-            ...(token ? { botToken: token } : {}),
-            ...(baseUrl ? { baseUrl } : {}),
-          };
-      return applySetupAccountConfigPatch({
-        cfg: next,
-        channelKey: "mattermost",
-        accountId,
-        patch,
+        botToken: token,
+        baseUrl: input.httpUrl,
+        useEnv: input.useEnv,
       });
     },
   },
