@@ -66,6 +66,8 @@ export type AcpSessionRuntimeOptions = {
 };
 
 export type SessionEntry = {
+  /** Stable owner override for collaboration-enabled routed sessions. */
+  collaborationOwnerAgentId?: string;
   /**
    * Last delivered heartbeat payload (used to suppress duplicate heartbeat notifications).
    * Stored on the main session entry.

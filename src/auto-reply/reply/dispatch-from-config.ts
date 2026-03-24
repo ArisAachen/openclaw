@@ -31,6 +31,7 @@ import type { FinalizedMsgContext } from "../templating.js";
 import type { GetReplyOptions, ReplyPayload } from "../types.js";
 import { formatAbortReplyText, tryFastAbortFromMessage } from "./abort.js";
 import {
+  applyPersistedCollaborationOwnerToContext,
   applyCollaborationDeliveryToReplyPayload,
   resolveCollaborationDispatchState,
 } from "./collaboration-dispatch.js";
@@ -116,6 +117,17 @@ export async function dispatchReplyFromConfig(params: {
   replyResolver?: typeof getReplyFromConfig;
 }): Promise<DispatchFromConfigResult> {
   const { ctx, cfg, dispatcher } = params;
+  const routeSessionStoreEntry = resolveSessionStoreLookup(ctx, cfg);
+  const collaborationRoute = applyPersistedCollaborationOwnerToContext({
+    cfg,
+    ctx,
+    routeSessionLookup: routeSessionStoreEntry,
+  });
+  const sessionStoreEntry =
+    collaborationRoute.effectiveSessionKey &&
+    collaborationRoute.effectiveSessionKey !== routeSessionStoreEntry.sessionKey
+      ? resolveSessionStoreLookup(ctx, cfg)
+      : routeSessionStoreEntry;
   const diagnosticsEnabled = isDiagnosticsEnabled(cfg);
   const channel = String(ctx.Surface ?? ctx.Provider ?? "unknown").toLowerCase();
   const chatId = ctx.To ?? ctx.From;
@@ -174,7 +186,6 @@ export async function dispatchReplyFromConfig(params: {
     return { queuedFinal: false, counts: dispatcher.getQueuedCounts() };
   }
 
-  const sessionStoreEntry = resolveSessionStoreLookup(ctx, cfg);
   const acpDispatchSessionKey = sessionStoreEntry.sessionKey ?? sessionKey;
   const inboundAudio = isInboundAudioContext(ctx);
   const sessionTtsAuto = normalizeTtsAutoMode(sessionStoreEntry.entry?.ttsAuto);
@@ -190,8 +201,22 @@ export async function dispatchReplyFromConfig(params: {
   const collaborationState = resolveCollaborationDispatchState({
     cfg,
     ctx,
-    hasActiveOwner: Boolean(sessionStoreEntry.entry),
+    hasActiveOwner: Boolean(collaborationRoute.routeSessionEntry ?? sessionStoreEntry.entry),
   });
+  const invokeNestedCollaborationAgent = async (nestedCtx: FinalizedMsgContext) =>
+    await (params.replyResolver ?? getReplyFromConfig)(
+      nestedCtx,
+      {
+        abortSignal: params.replyOptions?.abortSignal,
+        bootstrapContextMode: params.replyOptions?.bootstrapContextMode,
+        skillFilter: params.replyOptions?.skillFilter,
+        timeoutOverrideSeconds: params.replyOptions?.timeoutOverrideSeconds,
+        suppressTyping: true,
+        suppressToolErrorWarnings: true,
+        disableBlockStreaming: true,
+      },
+      cfg,
+    );
 
   // Trigger plugin hooks (fire-and-forget)
   if (hookRunner?.hasHooks("message_received")) {
@@ -513,11 +538,13 @@ export async function dispatchReplyFromConfig(params: {
     let routedFinalCount = 0;
     for (const reply of replies) {
       const collaborationReply = collaborationState
-        ? applyCollaborationDeliveryToReplyPayload({
+        ? await applyCollaborationDeliveryToReplyPayload({
             cfg,
             ctx,
             payload: reply,
             state: collaborationState,
+            route: collaborationRoute,
+            invokeAgent: invokeNestedCollaborationAgent,
           })
         : reply;
       if (!collaborationReply) {

@@ -1,6 +1,10 @@
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AcpRuntimeError } from "../../acp/runtime/errors.js";
 import type { OpenClawConfig } from "../../config/config.js";
+import { resolveStorePath } from "../../config/sessions.js";
 import type { SessionBindingRecord } from "../../infra/outbound/session-binding-service.js";
 import { createInternalHookEventPayload } from "../../test-utils/internal-hook-event-payload.js";
 import type { MsgContext } from "../templating.js";
@@ -162,6 +166,56 @@ function createDispatcher(): ReplyDispatcher {
     getQueuedCounts: vi.fn(() => ({ tool: 0, block: 0, final: 0 })),
     markComplete: vi.fn(),
   };
+}
+
+async function createAgentStateConfig(prefix: string): Promise<{
+  cfg: OpenClawConfig;
+  storePath: string;
+}> {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), prefix));
+  const cfg = {
+    agents: {
+      list: [
+        {
+          id: "product_manager",
+          state: path.join(root, "product_manager"),
+        },
+        {
+          id: "architect",
+          state: path.join(root, "architect"),
+        },
+      ],
+    },
+    collaboration: {
+      groupWakePolicy: "current_owner_or_explicit_mention",
+    },
+  } as OpenClawConfig;
+  const storePath = resolveStorePath({
+    config: cfg,
+    agentId: "product_manager",
+  });
+  await fs.mkdir(path.dirname(storePath), { recursive: true });
+  await fs.writeFile(storePath, "{}\n", "utf8");
+  return {
+    cfg,
+    storePath,
+  };
+}
+
+async function writeSessionStore(
+  storePath: string,
+  store: Record<string, Record<string, unknown>>,
+): Promise<void> {
+  await fs.writeFile(storePath, JSON.stringify(store, null, 2) + "\n", "utf8");
+}
+
+async function readSessionStore(
+  storePath: string,
+): Promise<Record<string, Record<string, unknown>>> {
+  return JSON.parse(await fs.readFile(storePath, "utf8")) as Record<
+    string,
+    Record<string, unknown>
+  >;
 }
 
 function buildCollaborationContextOverrides(
@@ -2080,5 +2134,201 @@ describe("dispatchReplyFromConfig", () => {
     await dispatchReplyFromConfig({ ctx, cfg: emptyConfig, dispatcher, replyResolver });
 
     expect(dispatcher.sendFinalReply).not.toHaveBeenCalled();
+  });
+
+  it("invokes the target agent and emits target replies for internal collaboration", async () => {
+    setNoAbort();
+    const dispatcher = createDispatcher();
+    const ownerSessionKey = "agent:product_manager:mattermost:group:proj";
+    const targetSessionKey = "agent:architect:mattermost:group:proj";
+    const ctx = buildTestCtx({
+      ChatType: "group",
+      Provider: "mattermost",
+      Surface: "mattermost",
+      SessionKey: ownerSessionKey,
+      From: "mattermost:channel:proj",
+      To: "channel:proj",
+      ...buildCollaborationContextOverrides(),
+    });
+    const replyResolver = vi.fn(async (nestedCtx: MsgContext) => {
+      if (nestedCtx.SessionKey === targetSessionKey) {
+        return { text: "架构师结论" } satisfies ReplyPayload;
+      }
+      return {
+        text: "请架构师分析",
+        channelData: {
+          collaboration: {
+            actionPlan: {
+              type: "collaborate",
+              owner: "product_manager",
+              targetAgentId: "architect",
+              replyMode: "target_reply",
+            },
+          },
+        },
+      } satisfies ReplyPayload;
+    });
+
+    await dispatchReplyFromConfig({ ctx, cfg: emptyConfig, dispatcher, replyResolver });
+
+    expect(replyResolver).toHaveBeenCalledTimes(2);
+    const nestedCtx = replyResolver.mock.calls[1]?.[0];
+    expect(nestedCtx.SessionKey).toBe(targetSessionKey);
+    expect(nestedCtx.OriginatingChannel).toBe("sessions_send");
+    expect(nestedCtx.CollaborationContext?.currentAgent).toBe("architect");
+    expect(dispatcher.sendFinalReply).toHaveBeenCalledWith({
+      text: "架构师结论",
+      channelData: {
+        collaborationDelivery: {
+          visibleSpeaker: "architect",
+        },
+      },
+    });
+  });
+
+  it("runs owner summary after internal collaboration when replyMode is owner_summary", async () => {
+    setNoAbort();
+    const dispatcher = createDispatcher();
+    const ownerSessionKey = "agent:product_manager:mattermost:group:proj";
+    const targetSessionKey = "agent:architect:mattermost:group:proj";
+    const ctx = buildTestCtx({
+      ChatType: "group",
+      Provider: "mattermost",
+      Surface: "mattermost",
+      SessionKey: ownerSessionKey,
+      From: "mattermost:channel:proj",
+      To: "channel:proj",
+      ...buildCollaborationContextOverrides(),
+    });
+    const replyResolver = vi.fn(async (nestedCtx: MsgContext) => {
+      if (nestedCtx.SessionKey === targetSessionKey) {
+        return { text: "这是架构师的内部结果" } satisfies ReplyPayload;
+      }
+      if (
+        nestedCtx.SessionKey === ownerSessionKey &&
+        nestedCtx.Body?.includes("[Internal collaboration summary]")
+      ) {
+        return { text: "产品经理总结后的对外回复" } satisfies ReplyPayload;
+      }
+      return {
+        text: "请架构师给出内部建议",
+        channelData: {
+          collaboration: {
+            actionPlan: {
+              type: "collaborate",
+              owner: "product_manager",
+              targetAgentId: "architect",
+              replyMode: "owner_summary",
+            },
+          },
+        },
+      } satisfies ReplyPayload;
+    });
+
+    await dispatchReplyFromConfig({ ctx, cfg: emptyConfig, dispatcher, replyResolver });
+
+    expect(replyResolver).toHaveBeenCalledTimes(3);
+    const summaryCtx = replyResolver.mock.calls[2]?.[0];
+    expect(summaryCtx.SessionKey).toBe(ownerSessionKey);
+    expect(summaryCtx.CollaborationContext?.currentAgent).toBe("product_manager");
+    expect(summaryCtx.Body).toContain("Collaborator result");
+    expect(dispatcher.sendFinalReply).toHaveBeenCalledWith({
+      text: "产品经理总结后的对外回复",
+      channelData: {
+        collaborationDelivery: {
+          visibleSpeaker: "product_manager",
+        },
+      },
+    });
+  });
+
+  it("persists handoff owner and routes later turns through the handed-off agent", async () => {
+    setNoAbort();
+    const dispatcher = createDispatcher();
+    const routeSessionKey = "agent:product_manager:mattermost:group:proj";
+    const targetSessionKey = "agent:architect:mattermost:group:proj";
+    const { cfg, storePath } = await createAgentStateConfig("dispatch-collaboration-handoff-");
+    await writeSessionStore(storePath, {
+      [routeSessionKey]: {
+        sessionId: "route-session",
+        updatedAt: Date.now(),
+      },
+    });
+
+    const handoffResolver = vi.fn(async (nestedCtx: MsgContext) => {
+      if (nestedCtx.SessionKey === targetSessionKey) {
+        return { text: "我来接手后续处理" } satisfies ReplyPayload;
+      }
+      return {
+        text: "请由架构师接手",
+        channelData: {
+          collaboration: {
+            actionPlan: {
+              type: "handoff",
+              owner: "product_manager",
+              targetAgentId: "architect",
+            },
+          },
+        },
+      } satisfies ReplyPayload;
+    });
+
+    await dispatchReplyFromConfig({
+      ctx: buildTestCtx({
+        ChatType: "group",
+        Provider: "mattermost",
+        Surface: "mattermost",
+        SessionKey: routeSessionKey,
+        From: "mattermost:channel:proj",
+        To: "channel:proj",
+        ...buildCollaborationContextOverrides(),
+      }),
+      cfg,
+      dispatcher,
+      replyResolver: handoffResolver,
+    });
+
+    const persisted = await readSessionStore(storePath);
+    expect(persisted[routeSessionKey]?.collaborationOwnerAgentId).toBe("architect");
+    expect(dispatcher.sendFinalReply).toHaveBeenCalledWith({
+      text: "我来接手后续处理",
+      channelData: {
+        collaborationDelivery: {
+          visibleSpeaker: "architect",
+        },
+      },
+    });
+
+    const nextTurnDispatcher = createDispatcher();
+    const continuedResolver = vi.fn(async (nestedCtx: MsgContext) => {
+      expect(nestedCtx.SessionKey).toBe(targetSessionKey);
+      expect(nestedCtx.CollaborationContext?.currentAgent).toBe("architect");
+      return { text: "后续继续由架构师处理" } satisfies ReplyPayload;
+    });
+
+    await dispatchReplyFromConfig({
+      ctx: buildTestCtx({
+        ChatType: "group",
+        Provider: "mattermost",
+        Surface: "mattermost",
+        SessionKey: routeSessionKey,
+        From: "mattermost:channel:proj",
+        To: "channel:proj",
+        ...buildCollaborationContextOverrides(),
+      }),
+      cfg,
+      dispatcher: nextTurnDispatcher,
+      replyResolver: continuedResolver,
+    });
+
+    expect(continuedResolver).toHaveBeenCalledTimes(1);
+    expect(nextTurnDispatcher.sendFinalReply).toHaveBeenCalledWith({
+      text: "后续继续由架构师处理",
+      channelData: {
+        collaborationDelivery: {
+          visibleSpeaker: "architect",
+        },
+      },
+    });
   });
 });
