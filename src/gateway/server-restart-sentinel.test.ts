@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   resolveSessionAgentId: vi.fn(() => "agent-from-key"),
@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   })),
   formatRestartSentinelMessage: vi.fn(() => "restart message"),
   summarizeRestartSentinel: vi.fn(() => "restart summary"),
-  resolveMainSessionKeyFromConfig: vi.fn(() => "agent:main:main"),
+  resolveEntrypointMainSessionKeyFromConfig: vi.fn(() => "agent:ops:main"),
   parseSessionThreadInfo: vi.fn(() => ({ baseSessionKey: null, threadId: undefined })),
   loadSessionEntry: vi.fn(() => ({ cfg: {}, entry: {} })),
   resolveAnnounceTargetFromKey: vi.fn(() => null),
@@ -40,7 +40,7 @@ vi.mock("../infra/restart-sentinel.js", () => ({
 }));
 
 vi.mock("../config/sessions.js", () => ({
-  resolveMainSessionKeyFromConfig: mocks.resolveMainSessionKeyFromConfig,
+  resolveEntrypointMainSessionKeyFromConfig: mocks.resolveEntrypointMainSessionKeyFromConfig,
 }));
 
 vi.mock("../config/sessions/delivery-info.js", () => ({
@@ -79,6 +79,30 @@ vi.mock("../infra/system-events.js", () => ({
 const { scheduleRestartSentinelWake } = await import("./server-restart-sentinel.js");
 
 describe("scheduleRestartSentinelWake", () => {
+  beforeEach(() => {
+    mocks.consumeRestartSentinel.mockClear();
+    mocks.consumeRestartSentinel.mockResolvedValue({
+      payload: {
+        sessionKey: "agent:main:main",
+        deliveryContext: {
+          channel: "whatsapp",
+          to: "+15550002",
+          accountId: "acct-2",
+        },
+      },
+    });
+    mocks.resolveEntrypointMainSessionKeyFromConfig.mockClear();
+    mocks.parseSessionThreadInfo.mockClear();
+    mocks.loadSessionEntry.mockClear();
+    mocks.resolveAnnounceTargetFromKey.mockClear();
+    mocks.deliveryContextFromSession.mockClear();
+    mocks.mergeDeliveryContext.mockClear();
+    mocks.normalizeChannelId.mockClear();
+    mocks.resolveOutboundTarget.mockClear();
+    mocks.deliverOutboundPayloads.mockClear();
+    mocks.enqueueSystemEvent.mockClear();
+  });
+
   it("forwards session context to outbound delivery", async () => {
     await scheduleRestartSentinelWake({ deps: {} as never });
 
@@ -90,5 +114,21 @@ describe("scheduleRestartSentinelWake", () => {
       }),
     );
     expect(mocks.enqueueSystemEvent).not.toHaveBeenCalled();
+  });
+
+  it("falls back to cron entrypoint main session when the sentinel has no session key", async () => {
+    mocks.consumeRestartSentinel.mockResolvedValueOnce({
+      payload: {
+        sessionKey: "",
+      },
+    });
+
+    await scheduleRestartSentinelWake({ deps: {} as never });
+
+    expect(mocks.resolveEntrypointMainSessionKeyFromConfig).toHaveBeenCalledWith("cron");
+    expect(mocks.enqueueSystemEvent).toHaveBeenCalledWith("restart message", {
+      sessionKey: "agent:ops:main",
+    });
+    expect(mocks.deliverOutboundPayloads).not.toHaveBeenCalled();
   });
 });

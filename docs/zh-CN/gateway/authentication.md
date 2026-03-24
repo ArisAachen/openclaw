@@ -120,7 +120,7 @@ openclaw models auth order set --provider anthropic anthropic:default
 openclaw models auth order clear --provider anthropic
 ```
 
-使用 `--agent <id>` 指定特定智能体；省略它则使用配置的默认智能体。
+使用 `--agent <id>` 指定特定智能体；省略它则使用解析后的 CLI 智能体。
 
 ## 故障排除
 

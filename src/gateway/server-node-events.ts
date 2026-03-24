@@ -14,6 +14,7 @@ import { enqueueSystemEvent } from "../infra/system-events.js";
 import { normalizeMainKey, scopedHeartbeatWakeOptions } from "../routing/session-key.js";
 import { defaultRuntime } from "../runtime.js";
 import { parseMessageWithAttachments } from "./chat-attachments.js";
+import { requireGatewayUiAgentId } from "./entrypoint-agent.js";
 import { normalizeRpcAttachmentsToChatAttachments } from "./server-methods/attachment-normalize.js";
 import type { NodeEvent, NodeEventContext } from "./server-node-events-types.js";
 import { loadSessionEntry, migrateAndPruneGatewaySessionStoreKey } from "./session-utils.js";
@@ -152,6 +153,7 @@ async function touchSessionStore(params: {
       cfg: params.cfg,
       key: params.sessionKey,
       store,
+      fallbackAgentId: requireGatewayUiAgentId(params.cfg),
     });
     store[primaryKey] = {
       sessionId: params.sessionId,
@@ -271,7 +273,9 @@ export const handleNodeEvent = async (ctx: NodeEventContext, nodeId: string, evt
       const cfg = loadConfig();
       const rawMainKey = normalizeMainKey(cfg.session?.mainKey);
       const sessionKey = sessionKeyRaw.length > 0 ? sessionKeyRaw : rawMainKey;
-      const { storePath, entry, canonicalKey } = loadSessionEntry(sessionKey);
+      const { storePath, entry, canonicalKey } = loadSessionEntry(sessionKey, {
+        fallbackAgentId: requireGatewayUiAgentId(cfg),
+      });
       const now = Date.now();
       const fingerprint = resolveVoiceTranscriptFingerprint(obj, text);
       if (shouldDropDuplicateVoiceTranscript({ sessionKey: canonicalKey, fingerprint, now })) {
@@ -382,7 +386,9 @@ export const handleNodeEvent = async (ctx: NodeEventContext, nodeId: string, evt
       const sessionKeyRaw = (link?.sessionKey ?? "").trim();
       const sessionKey = sessionKeyRaw.length > 0 ? sessionKeyRaw : `node-${nodeId}`;
       const cfg = loadConfig();
-      const { storePath, entry, canonicalKey } = loadSessionEntry(sessionKey);
+      const { storePath, entry, canonicalKey } = loadSessionEntry(sessionKey, {
+        fallbackAgentId: requireGatewayUiAgentId(cfg),
+      });
       const now = Date.now();
       const sessionId = entry?.sessionId ?? randomUUID();
       await touchSessionStore({ cfg, sessionKey, storePath, canonicalKey, entry, sessionId, now });
@@ -463,7 +469,10 @@ export const handleNodeEvent = async (ctx: NodeEventContext, nodeId: string, evt
         return;
       }
       const sessionKeyRaw = normalizeNonEmptyString(obj.sessionKey) ?? `node-${nodeId}`;
-      const { canonicalKey: sessionKey } = loadSessionEntry(sessionKeyRaw);
+      const cfg = loadConfig();
+      const { canonicalKey: sessionKey } = loadSessionEntry(sessionKeyRaw, {
+        fallbackAgentId: requireGatewayUiAgentId(cfg),
+      });
       const packageName = normalizeNonEmptyString(obj.packageName);
       const title = compactNotificationEventText(normalizeNonEmptyString(obj.title) ?? "");
       const text = compactNotificationEventText(normalizeNonEmptyString(obj.text) ?? "");

@@ -1,4 +1,4 @@
-import { resolveDefaultAgentId } from "../agents/agent-scope.js";
+import { listAgentIds, requireEntrypointAgentId } from "../agents/agent-scope.js";
 import type { CliDeps } from "../cli/deps.js";
 import { createOutboundSendDeps } from "../cli/outbound-send-deps.js";
 import { loadConfig } from "../config/config.js";
@@ -27,7 +27,11 @@ import { SsrFBlockedError } from "../infra/net/ssrf.js";
 import { deliverOutboundPayloads } from "../infra/outbound/deliver.js";
 import { enqueueSystemEvent } from "../infra/system-events.js";
 import { getChildLogger } from "../logging.js";
-import { normalizeAgentId, toAgentStoreSessionKey } from "../routing/session-key.js";
+import {
+  normalizeAgentId,
+  parseAgentSessionKey,
+  toAgentStoreSessionKey,
+} from "../routing/session-key.js";
 import { defaultRuntime } from "../runtime.js";
 
 export type GatewayCronState = {
@@ -150,18 +154,25 @@ export function buildGatewayCronService(params: {
   const storePath = resolveCronStorePath(params.cfg.cron?.store);
   const cronEnabled = process.env.OPENCLAW_SKIP_CRON !== "1" && params.cfg.cron?.enabled !== false;
 
-  const resolveCronAgent = (requested?: string | null) => {
-    const runtimeConfig = loadConfig();
+  const resolveConfiguredCronAgentId = (
+    runtimeConfig: ReturnType<typeof loadConfig>,
+    requested?: string | null,
+  ) => {
+    const entrypointAgentId = requireEntrypointAgentId(runtimeConfig, "cron");
     const normalized =
       typeof requested === "string" && requested.trim() ? normalizeAgentId(requested) : undefined;
-    const hasAgent =
-      normalized !== undefined &&
-      Array.isArray(runtimeConfig.agents?.list) &&
-      runtimeConfig.agents.list.some(
-        (entry) =>
-          entry && typeof entry.id === "string" && normalizeAgentId(entry.id) === normalized,
-      );
-    const agentId = hasAgent ? normalized : resolveDefaultAgentId(runtimeConfig);
+    if (!normalized) {
+      return entrypointAgentId;
+    }
+    if (!listAgentIds(runtimeConfig).includes(normalized)) {
+      throw new Error(`Unknown cron agentId "${requested}".`);
+    }
+    return normalized;
+  };
+
+  const resolveCronAgent = (requested?: string | null) => {
+    const runtimeConfig = loadConfig();
+    const agentId = resolveConfiguredCronAgentId(runtimeConfig, requested);
     return { agentId, cfg: runtimeConfig };
   };
 
@@ -202,11 +213,13 @@ export function buildGatewayCronService(params: {
   const resolveCronWakeTarget = (opts?: { agentId?: string; sessionKey?: string | null }) => {
     const runtimeConfig = loadConfig();
     const requestedAgentId = opts?.agentId ? resolveCronAgent(opts.agentId).agentId : undefined;
+    const sessionAgentId = opts?.sessionKey
+      ? parseAgentSessionKey(opts.sessionKey)?.agentId
+      : undefined;
     const derivedAgentId =
       requestedAgentId ??
-      (opts?.sessionKey
-        ? normalizeAgentId(resolveAgentIdFromSessionKey(opts.sessionKey))
-        : undefined);
+      (sessionAgentId ? resolveConfiguredCronAgentId(runtimeConfig, sessionAgentId) : undefined) ??
+      resolveConfiguredCronAgentId(runtimeConfig);
     const agentId = derivedAgentId || undefined;
     const sessionKey =
       opts?.sessionKey && agentId
@@ -219,12 +232,10 @@ export function buildGatewayCronService(params: {
     return { runtimeConfig, agentId, sessionKey };
   };
 
-  const defaultAgentId = resolveDefaultAgentId(params.cfg);
+  const defaultAgentId = requireEntrypointAgentId(params.cfg, "cron");
   const runLogPrune = resolveCronRunLogPruneOptions(params.cfg.cron?.runLog);
   const resolveSessionStorePath = (agentId?: string) =>
-    resolveStorePath(params.cfg.session?.store, {
-      agentId: agentId ?? defaultAgentId,
-    });
+    resolveStorePath({ config: params.cfg, agentId: agentId ?? defaultAgentId });
   const sessionStorePath = resolveSessionStorePath(defaultAgentId);
   const warnedLegacyWebhookJobs = new Set<string>();
 

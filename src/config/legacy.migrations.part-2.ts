@@ -3,7 +3,6 @@ import {
   ensureRecord,
   getAgentsList,
   getRecord,
-  isRecord,
   type LegacyConfigMigration,
   mapLegacyAudioTranscription,
   mergeMissing,
@@ -274,18 +273,10 @@ export const LEGACY_CONFIG_MIGRATIONS_PART_2: LegacyConfigMigration[] = [
       const defaultAgentId =
         typeof routing.defaultAgentId === "string" ? routing.defaultAgentId.trim() : "";
       if (defaultAgentId) {
-        const hasDefault = list.some(
-          (entry): entry is Record<string, unknown> => isRecord(entry) && entry.default === true,
+        ensureAgentEntry(list, defaultAgentId);
+        changes.push(
+          "Removed routing.defaultAgentId; configure bindings or entrypoints explicitly for agent selection.",
         );
-        if (!hasDefault) {
-          const entry = ensureAgentEntry(list, defaultAgentId);
-          entry.default = true;
-          changes.push(
-            `Moved routing.defaultAgentId → agents.list (id "${defaultAgentId}").default.`,
-          );
-        } else {
-          changes.push("Removed routing.defaultAgentId (agents.list default already set).");
-        }
         delete routing.defaultAgentId;
       }
 

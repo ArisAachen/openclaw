@@ -24,9 +24,7 @@ export function updateLastRouteInBackground(params: {
   ctx?: MsgContext;
   warn: (obj: unknown, msg: string) => void;
 }) {
-  const storePath = resolveStorePath(params.cfg.session?.store, {
-    agentId: params.storeAgentId,
-  });
+  const storePath = resolveStorePath({ config: params.cfg, agentId: params.storeAgentId });
   const task = updateLastRoute({
     storePath,
     sessionKey: params.sessionKey,

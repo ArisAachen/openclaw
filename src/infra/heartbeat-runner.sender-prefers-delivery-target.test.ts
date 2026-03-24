@@ -16,6 +16,7 @@ describe("runHeartbeatOnce", () => {
         const cfg: OpenClawConfig = {
           agents: {
             defaults: {
+              state: tmpDir,
               workspace: tmpDir,
               heartbeat: {
                 every: "5m",
@@ -23,6 +24,9 @@ describe("runHeartbeatOnce", () => {
                 to: "C0A9P2N8QHY",
               },
             },
+          },
+          entrypoints: {
+            heartbeat: { agentId: "main" },
           },
           session: { store: storePath },
         };

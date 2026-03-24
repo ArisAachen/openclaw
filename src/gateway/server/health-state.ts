@@ -1,11 +1,11 @@
-import { resolveDefaultAgentId } from "../../agents/agent-scope.js";
 import { getHealthSnapshot, type HealthSummary } from "../../commands/health.js";
 import { STATE_DIR, createConfigIO, loadConfig } from "../../config/config.js";
-import { resolveMainSessionKey } from "../../config/sessions.js";
+import { resolveAgentMainSessionKey } from "../../config/sessions.js";
 import { listSystemPresence } from "../../infra/system-presence.js";
 import { getUpdateAvailable } from "../../infra/update-startup.js";
 import { normalizeMainKey } from "../../routing/session-key.js";
 import { resolveGatewayAuth } from "../auth.js";
+import { requireGatewayUiAgentId } from "../entrypoint-agent.js";
 import type { Snapshot } from "../protocol/index.js";
 
 let presenceVersion = 1;
@@ -17,9 +17,12 @@ let broadcastHealthUpdate: ((snap: HealthSummary) => void) | null = null;
 export function buildGatewaySnapshot(): Snapshot {
   const cfg = loadConfig();
   const configPath = createConfigIO().configPath;
-  const defaultAgentId = resolveDefaultAgentId(cfg);
+  const defaultAgentId = requireGatewayUiAgentId(cfg);
   const mainKey = normalizeMainKey(cfg.session?.mainKey);
-  const mainSessionKey = resolveMainSessionKey(cfg);
+  const mainSessionKey =
+    cfg.session?.scope === "global"
+      ? "global"
+      : resolveAgentMainSessionKey({ cfg, agentId: defaultAgentId });
   const scope = cfg.session?.scope ?? "per-sender";
   const presence = listSystemPresence();
   const uptimeMs = Math.round(process.uptime() * 1000);

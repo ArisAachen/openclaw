@@ -2,8 +2,7 @@ import { Command } from "commander";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const loadConfigMock = vi.fn();
-const resolveAgentWorkspaceDirMock = vi.fn();
-const resolveDefaultAgentIdMock = vi.fn();
+const resolveCliWorkspaceDirMock = vi.fn();
 const buildWorkspaceSkillStatusMock = vi.fn();
 const formatSkillsListMock = vi.fn();
 const formatSkillInfoMock = vi.fn();
@@ -19,9 +18,8 @@ vi.mock("../config/config.js", () => ({
   loadConfig: loadConfigMock,
 }));
 
-vi.mock("../agents/agent-scope.js", () => ({
-  resolveAgentWorkspaceDir: resolveAgentWorkspaceDirMock,
-  resolveDefaultAgentId: resolveDefaultAgentIdMock,
+vi.mock("../agents/agent-paths.js", () => ({
+  resolveCliWorkspaceDir: resolveCliWorkspaceDirMock,
 }));
 
 vi.mock("../agents/skills-status.js", () => ({
@@ -60,8 +58,7 @@ describe("registerSkillsCli", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     loadConfigMock.mockReturnValue({ gateway: {} });
-    resolveDefaultAgentIdMock.mockReturnValue("main");
-    resolveAgentWorkspaceDirMock.mockReturnValue("/tmp/workspace");
+    resolveCliWorkspaceDirMock.mockReturnValue("/tmp/workspace");
     buildWorkspaceSkillStatusMock.mockReturnValue(report);
     formatSkillsListMock.mockReturnValue("skills-list-output");
     formatSkillInfoMock.mockReturnValue("skills-info-output");

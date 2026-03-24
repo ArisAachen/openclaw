@@ -526,8 +526,9 @@ export function createMatrixRoomMessageHandler(params: MatrixMonitorHandlerParam
 
       if (threadRootId) {
         const existingSession = core.channel.session.readSessionUpdatedAt({
-          storePath: core.channel.session.resolveStorePath(cfg.session?.store, {
+          storePath: core.channel.session.resolveStorePath({
             agentId: baseRoute.agentId,
+            config: cfg,
           }),
           sessionKey: route.sessionKey,
         });

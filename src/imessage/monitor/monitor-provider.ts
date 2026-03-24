@@ -325,9 +325,7 @@ export async function monitorIMessageProvider(opts: MonitorIMessageOpts = {}): P
       return;
     }
 
-    const storePath = resolveStorePath(cfg.session?.store, {
-      agentId: decision.route.agentId,
-    });
+    const storePath = resolveStorePath({ config: cfg, agentId: decision.route.agentId });
     const previousTimestamp = readSessionUpdatedAt({
       storePath,
       sessionKey: decision.route.sessionKey,

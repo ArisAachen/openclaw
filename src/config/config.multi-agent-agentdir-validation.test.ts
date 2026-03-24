@@ -4,39 +4,39 @@ import { describe, expect, it, vi } from "vitest";
 import { loadConfig, validateConfigObject } from "./config.js";
 import { withTempHomeConfig } from "./test-helpers.js";
 
-describe("multi-agent agentDir validation", () => {
-  it("rejects shared agents.list agentDir", async () => {
-    const shared = path.join(tmpdir(), "openclaw-shared-agentdir");
+describe("multi-agent state validation", () => {
+  it("rejects shared agents.list state", async () => {
+    const shared = path.join(tmpdir(), "openclaw-shared-state");
     const res = validateConfigObject({
       agents: {
         list: [
-          { id: "a", agentDir: shared },
-          { id: "b", agentDir: shared },
+          { id: "a", state: shared },
+          { id: "b", state: shared },
         ],
       },
     });
     expect(res.ok).toBe(false);
     if (!res.ok) {
       expect(res.issues.some((i) => i.path === "agents.list")).toBe(true);
-      expect(res.issues[0]?.message).toContain("Duplicate agentDir");
+      expect(res.issues[0]?.message).toContain("Duplicate state");
     }
   });
 
-  it("throws on shared agentDir during loadConfig()", async () => {
+  it("throws on shared state during loadConfig()", async () => {
     await withTempHomeConfig(
       {
         agents: {
           list: [
-            { id: "a", agentDir: "~/.openclaw/agents/shared/agent" },
-            { id: "b", agentDir: "~/.openclaw/agents/shared/agent" },
+            { id: "a", state: "~/.openclaw/agents/state/shared" },
+            { id: "b", state: "~/.openclaw/agents/state/shared" },
           ],
         },
         bindings: [{ agentId: "a", match: { channel: "telegram" } }],
       },
       async () => {
         const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-        expect(() => loadConfig()).toThrow(/duplicate agentDir/i);
-        expect(spy.mock.calls.flat().join(" ")).toMatch(/Duplicate agentDir/i);
+        expect(() => loadConfig()).toThrow(/duplicate state/i);
+        expect(spy.mock.calls.flat().join(" ")).toMatch(/Duplicate state/i);
         spy.mockRestore();
       },
     );

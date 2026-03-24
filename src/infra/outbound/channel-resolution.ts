@@ -1,4 +1,5 @@
-import { resolveAgentWorkspaceDir, resolveDefaultAgentId } from "../../agents/agent-scope.js";
+import { resolveEntrypointOrImplicitSingleAgentId } from "../../agents/agent-paths.js";
+import { resolveAgentWorkspaceDir } from "../../agents/agent-scope.js";
 import { getChannelPlugin } from "../../channels/plugins/index.js";
 import type { ChannelPlugin } from "../../channels/plugins/types.js";
 import type { OpenClawConfig } from "../../config/config.js";
@@ -45,7 +46,11 @@ function maybeBootstrapChannelPlugin(params: {
   bootstrapAttempts.add(attemptKey);
 
   const autoEnabled = applyPluginAutoEnable({ config: cfg }).config;
-  const defaultAgentId = resolveDefaultAgentId(autoEnabled);
+  const defaultAgentId = resolveEntrypointOrImplicitSingleAgentId(autoEnabled, params.channel);
+  if (!defaultAgentId) {
+    bootstrapAttempts.delete(attemptKey);
+    return;
+  }
   const workspaceDir = resolveAgentWorkspaceDir(autoEnabled, defaultAgentId);
   try {
     loadOpenClawPlugins({

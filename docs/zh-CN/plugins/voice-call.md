@@ -214,6 +214,11 @@ Voice Call 使用核心 `messages.tts` 配置（OpenAI 或 ElevenLabs）进行�
 - `responseModel`
 - `responseSystemPrompt`
 - `responseTimeoutMs`
+- 使用 `entrypoints.voice_call.agentId` 固定入站自动响应所使用的 agent
+
+如果没有配置 `entrypoints.voice_call.agentId`，voice-call 只会在“恰好只有一个
+agent”时隐式解析目标 agent。若完全未配置 agent，则使用内建 `main`。若配置了
+多个 agent，则直接报配置错误，而不是猜一个默认值。
 
 ## CLI
 

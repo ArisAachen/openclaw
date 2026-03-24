@@ -299,7 +299,7 @@ const saveSessionToMemory: HookHandler = async (event) => {
       if (sessionContent && cfg && allowLlmSlug) {
         log.debug("Calling generateSlugViaLLM...");
         // Use LLM to generate a descriptive slug
-        slug = await generateSlugViaLLM({ sessionContent, cfg });
+        slug = await generateSlugViaLLM({ sessionContent, cfg, agentId });
         log.debug("Generated slug", { slug });
       }
     }

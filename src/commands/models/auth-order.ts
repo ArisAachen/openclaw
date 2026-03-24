@@ -1,4 +1,5 @@
-import { resolveAgentDir, resolveDefaultAgentId } from "../../agents/agent-scope.js";
+import { resolveCliAgentId } from "../../agents/agent-paths.js";
+import { resolveAgentDir } from "../../agents/agent-scope.js";
 import {
   type AuthProfileStore,
   ensureAuthProfileStore,
@@ -18,7 +19,7 @@ function resolveTargetAgent(
   agentId: string;
   agentDir: string;
 } {
-  const agentId = resolveKnownAgentId({ cfg, rawAgentId: raw }) ?? resolveDefaultAgentId(cfg);
+  const agentId = resolveKnownAgentId({ cfg, rawAgentId: raw }) ?? resolveCliAgentId(cfg);
   const agentDir = resolveAgentDir(cfg, agentId);
   return { agentId, agentDir };
 }

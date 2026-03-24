@@ -363,10 +363,14 @@ export const registerTelegramNativeCommands = ({
   shouldSkipUpdate,
   opts,
 }: RegisterTelegramNativeCommandsParams) => {
-  const boundRoute =
-    nativeEnabled && nativeSkillsEnabled
-      ? resolveAgentRoute({ cfg, channel: "telegram", accountId })
-      : null;
+  let boundRoute = null;
+  if (nativeEnabled && nativeSkillsEnabled) {
+    try {
+      boundRoute = resolveAgentRoute({ cfg, channel: "telegram", accountId });
+    } catch {
+      boundRoute = null;
+    }
+  }
   if (nativeEnabled && nativeSkillsEnabled && !boundRoute) {
     runtime.log?.(
       "nativeSkillsEnabled is true but no agent route is bound for this Telegram account; skill commands will not appear in the native menu.",

@@ -35,8 +35,9 @@ export const AgentDefaultsSchema = z
           .strict(),
       )
       .optional(),
+    state: z.string().optional(),
+    profile: z.string().optional(),
     workspace: z.string().optional(),
-    repoRoot: z.string().optional(),
     skipBootstrap: z.boolean().optional(),
     bootstrapMaxChars: z.number().int().positive().optional(),
     bootstrapTotalMaxChars: z.number().int().positive().optional(),

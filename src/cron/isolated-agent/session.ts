@@ -17,8 +17,9 @@ export function resolveCronSession(params: {
   forceNew?: boolean;
 }) {
   const sessionCfg = params.cfg.session;
-  const storePath = resolveStorePath(sessionCfg?.store, {
+  const storePath = resolveStorePath({
     agentId: params.agentId,
+    config: params.cfg,
   });
   const store = loadSessionStore(storePath);
   const entry = store[params.sessionKey];

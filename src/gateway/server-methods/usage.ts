@@ -30,6 +30,7 @@ import type {
   SessionsUsageAggregates,
   SessionsUsageResult,
 } from "../../shared/usage-types.js";
+import { requireGatewayUiAgentId } from "../entrypoint-agent.js";
 import {
   ErrorCodes,
   errorShape,
@@ -265,7 +266,9 @@ async function discoverAllSessionsForUsage(params: {
   startMs: number;
   endMs: number;
 }): Promise<DiscoveredSessionWithAgent[]> {
-  const agents = listAgentsForGateway(params.config).agents;
+  const agents = listAgentsForGateway(params.config, {
+    fallbackAgentId: requireGatewayUiAgentId(params.config),
+  }).agents;
   const results = await Promise.all(
     agents.map(async (agent) => {
       const sessions = await discoverAllSessions({
@@ -390,7 +393,9 @@ export const usageHandlers: GatewayRequestHandlers = {
     const specificKey = typeof p.key === "string" ? p.key.trim() : null;
 
     // Load session store for named sessions
-    const { storePath, store } = loadCombinedSessionStoreForGateway(config);
+    const { storePath, store } = loadCombinedSessionStoreForGateway(config, {
+      fallbackAgentId: requireGatewayUiAgentId(config),
+    });
     const now = Date.now();
 
     // Merge discovered sessions with store entries

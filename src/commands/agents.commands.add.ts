@@ -1,10 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import {
-  resolveAgentDir,
-  resolveAgentWorkspaceDir,
-  resolveDefaultAgentId,
-} from "../agents/agent-scope.js";
+import { resolveCliAgentIdOrUndefined } from "../agents/agent-paths.js";
+import { resolveAgentDir, resolveAgentWorkspaceDir } from "../agents/agent-scope.js";
 import { ensureAuthProfileStore } from "../agents/auth-profiles.js";
 import { resolveAuthStorePath } from "../agents/auth-profiles/paths.js";
 import { writeConfigFile } from "../config/config.js";
@@ -231,9 +228,9 @@ export async function agentsAddCommand(
       agentDir,
     });
 
-    const defaultAgentId = resolveDefaultAgentId(cfg);
-    if (defaultAgentId !== agentId) {
-      const sourceAuthPath = resolveAuthStorePath(resolveAgentDir(cfg, defaultAgentId));
+    const sourceAgentId = resolveCliAgentIdOrUndefined(cfg);
+    if (sourceAgentId && sourceAgentId !== agentId) {
+      const sourceAuthPath = resolveAuthStorePath(resolveAgentDir(cfg, sourceAgentId));
       const destAuthPath = resolveAuthStorePath(agentDir);
       const sameAuthPath =
         path.resolve(sourceAuthPath).toLowerCase() === path.resolve(destAuthPath).toLowerCase();
@@ -243,13 +240,13 @@ export async function agentsAddCommand(
         !(await fileExists(destAuthPath))
       ) {
         const shouldCopy = await prompter.confirm({
-          message: `Copy auth profiles from "${defaultAgentId}"?`,
+          message: `Copy auth profiles from "${sourceAgentId}"?`,
           initialValue: false,
         });
         if (shouldCopy) {
           await fs.mkdir(path.dirname(destAuthPath), { recursive: true });
           await fs.copyFile(sourceAuthPath, destAuthPath);
-          await prompter.note(`Copied auth profiles from "${defaultAgentId}".`, "Auth profiles");
+          await prompter.note(`Copied auth profiles from "${sourceAgentId}".`, "Auth profiles");
         }
       }
     }

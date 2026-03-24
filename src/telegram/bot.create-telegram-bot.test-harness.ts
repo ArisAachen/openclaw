@@ -20,6 +20,10 @@ export function getLoadWebMediaMock(): AnyMock {
   return loadWebMedia;
 }
 
+export function getSessionStorePath(): string {
+  return sessionStorePath;
+}
+
 vi.mock("../web/media.js", () => ({
   loadWebMedia,
 }));
@@ -43,7 +47,9 @@ vi.mock("../config/sessions.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../config/sessions.js")>();
   return {
     ...actual,
-    resolveStorePath: vi.fn((storePath) => storePath ?? sessionStorePath),
+    resolveStorePath: vi.fn((opts?: string | { storePath?: string }) =>
+      typeof opts === "string" ? opts : (opts?.storePath ?? sessionStorePath),
+    ),
   };
 });
 

@@ -120,15 +120,15 @@ function resolveSiblingAgentDirs(primaryAgentDir: string): string[] {
   const normalized = path.resolve(primaryAgentDir);
 
   // Derive agentsRoot from primaryAgentDir when it matches the standard
-  // layout (.../agents/<name>/agent). Falls back to global state dir.
-  const parentOfAgent = path.dirname(normalized);
-  const candidateAgentsRoot = path.dirname(parentOfAgent);
+  // layout (.../agents/state/<name>). Falls back to the configured state tree.
+  const candidateAgentsRoot = path.dirname(normalized);
   const looksLikeStandardLayout =
-    path.basename(normalized) === "agent" && path.basename(candidateAgentsRoot) === "agents";
+    path.basename(path.dirname(candidateAgentsRoot)) === "agents" &&
+    path.basename(candidateAgentsRoot) === "state";
 
   const agentsRoot = looksLikeStandardLayout
     ? candidateAgentsRoot
-    : path.join(resolveStateDir(), "agents");
+    : path.join(resolveStateDir(), "agents", "state");
 
   const entries = (() => {
     try {
@@ -140,7 +140,7 @@ function resolveSiblingAgentDirs(primaryAgentDir: string): string[] {
   // Include both directories and symlinks-to-directories.
   const discovered = entries
     .filter((entry) => entry.isDirectory() || entry.isSymbolicLink())
-    .map((entry) => path.join(agentsRoot, entry.name, "agent"));
+    .map((entry) => path.join(agentsRoot, entry.name));
 
   // Deduplicate via realpath to handle symlinks and path normalization.
   const seen = new Set<string>();

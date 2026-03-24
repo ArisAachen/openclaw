@@ -85,7 +85,7 @@ const resolveSessionStoreLookup = (
     return {};
   }
   const agentId = resolveSessionAgentId({ sessionKey, config: cfg });
-  const storePath = resolveStorePath(cfg.session?.store, { agentId });
+  const storePath = resolveStorePath({ config: cfg, agentId });
   try {
     const store = loadSessionStore(storePath);
     return {

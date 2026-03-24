@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { OpenClawConfig } from "../config/config.js";
 import type { SessionScope } from "../config/sessions/types.js";
 
 const agentCommand = vi.fn();
@@ -24,14 +25,14 @@ describe("runBootOnce", () => {
   };
 
   const resolveMainStore = (
-    cfg: {
-      session?: { store?: string; scope?: SessionScope; mainKey?: string };
-      agents?: { list?: Array<{ id?: string; default?: boolean }> };
+    cfg: Pick<OpenClawConfig, "session" | "agents"> & {
+      session?: { scope?: SessionScope; mainKey?: string };
+      agents?: { list?: Array<{ id?: string }> };
     } = {},
   ) => {
     const sessionKey = resolveMainSessionKey(cfg);
     const agentId = resolveAgentIdFromSessionKey(sessionKey);
-    const storePath = resolveStorePath(cfg.session?.store, { agentId });
+    const storePath = resolveStorePath({ agentId, config: cfg });
     return { sessionKey, storePath };
   };
 

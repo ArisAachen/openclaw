@@ -44,6 +44,31 @@ const createCaseDir = async (prefix: string) => {
   return dir;
 };
 
+function withHeartbeatEntrypoint<T extends OpenClawConfig>(cfg: T, agentId = "main"): T {
+  return {
+    ...cfg,
+    entrypoints: {
+      ...cfg.entrypoints,
+      heartbeat: { agentId },
+    },
+  };
+}
+
+function resolveHeartbeatMainSessionKey(cfg: OpenClawConfig): string {
+  if (cfg.session?.scope === "global") {
+    return resolveMainSessionKey(cfg);
+  }
+  const agentId = cfg.entrypoints?.heartbeat?.agentId?.trim() || "main";
+  return resolveAgentMainSessionKey({ cfg, agentId });
+}
+
+function resolveHeartbeatStorePath(cfg: OpenClawConfig, agentId?: string): string {
+  return resolveStorePath({
+    agentId: agentId ?? cfg.entrypoints?.heartbeat?.agentId?.trim() ?? "main",
+    config: cfg,
+  });
+}
+
 beforeAll(async () => {
   previousRegistry = getActivePluginRegistry();
 
@@ -184,26 +209,25 @@ describe("resolveHeartbeatPrompt", () => {
 });
 
 describe("isHeartbeatEnabledForAgent", () => {
-  it("enables only explicit heartbeat agents when configured", () => {
+  it("enables all agents when defaults heartbeat is configured", () => {
     const cfg: OpenClawConfig = {
       agents: {
         defaults: { heartbeat: { every: "30m" } },
         list: [{ id: "main" }, { id: "ops", heartbeat: { every: "1h" } }],
       },
     };
-    expect(isHeartbeatEnabledForAgent(cfg, "main")).toBe(false);
+    expect(isHeartbeatEnabledForAgent(cfg, "main")).toBe(true);
     expect(isHeartbeatEnabledForAgent(cfg, "ops")).toBe(true);
   });
 
-  it("falls back to default agent when no explicit heartbeat entries", () => {
+  it("enables only explicit heartbeat agents when defaults heartbeat is absent", () => {
     const cfg: OpenClawConfig = {
       agents: {
-        defaults: { heartbeat: { every: "30m" } },
-        list: [{ id: "main" }, { id: "ops" }],
+        list: [{ id: "main" }, { id: "ops", heartbeat: { every: "30m" } }],
       },
     };
-    expect(isHeartbeatEnabledForAgent(cfg, "main")).toBe(true);
-    expect(isHeartbeatEnabledForAgent(cfg, "ops")).toBe(false);
+    expect(isHeartbeatEnabledForAgent(cfg, "main")).toBe(false);
+    expect(isHeartbeatEnabledForAgent(cfg, "ops")).toBe(true);
   });
 });
 
@@ -481,7 +505,6 @@ describe("runHeartbeatOnce", () => {
   it("skips when agent heartbeat is not enabled", async () => {
     const cfg: OpenClawConfig = {
       agents: {
-        defaults: { heartbeat: { every: "30m" } },
         list: [{ id: "main" }, { id: "ops", heartbeat: { every: "1h" } }],
       },
     };
@@ -494,7 +517,7 @@ describe("runHeartbeatOnce", () => {
   });
 
   it("skips outside active hours", async () => {
-    const cfg: OpenClawConfig = {
+    const cfg: OpenClawConfig = withHeartbeatEntrypoint({
       agents: {
         defaults: {
           userTimezone: "UTC",
@@ -504,7 +527,7 @@ describe("runHeartbeatOnce", () => {
           },
         },
       },
-    };
+    });
 
     const res = await runHeartbeatOnce({
       cfg,
@@ -519,20 +542,21 @@ describe("runHeartbeatOnce", () => {
 
   it("uses the last non-empty payload for delivery", async () => {
     const tmpDir = await createCaseDir("hb-last-payload");
-    const storePath = path.join(tmpDir, "sessions.json");
     const replySpy = vi.spyOn(replyModule, "getReplyFromConfig");
     try {
-      const cfg: OpenClawConfig = {
+      const cfg: OpenClawConfig = withHeartbeatEntrypoint({
         agents: {
           defaults: {
+            state: tmpDir,
             workspace: tmpDir,
             heartbeat: { every: "5m", target: "whatsapp" },
           },
         },
         channels: { whatsapp: { allowFrom: ["*"] } },
-        session: { store: storePath },
-      };
-      const sessionKey = resolveMainSessionKey(cfg);
+      });
+      const storePath = resolveHeartbeatStorePath(cfg);
+      const sessionKey = resolveHeartbeatMainSessionKey(cfg);
+      await fs.mkdir(path.dirname(storePath), { recursive: true });
 
       await fs.writeFile(
         storePath,
@@ -570,12 +594,12 @@ describe("runHeartbeatOnce", () => {
 
   it("uses per-agent heartbeat overrides and session keys", async () => {
     const tmpDir = await createCaseDir("hb-agent-overrides");
-    const storePath = path.join(tmpDir, "sessions.json");
     const replySpy = vi.spyOn(replyModule, "getReplyFromConfig");
     try {
       const cfg: OpenClawConfig = {
         agents: {
           defaults: {
+            state: tmpDir,
             heartbeat: { every: "30m", prompt: "Default prompt" },
           },
           list: [
@@ -588,9 +612,10 @@ describe("runHeartbeatOnce", () => {
           ],
         },
         channels: { whatsapp: { allowFrom: ["*"] } },
-        session: { store: storePath },
       };
+      const storePath = resolveHeartbeatStorePath(cfg, "ops");
       const sessionKey = resolveAgentMainSessionKey({ cfg, agentId: "ops" });
+      await fs.mkdir(path.dirname(storePath), { recursive: true });
 
       await fs.writeFile(
         storePath,
@@ -639,13 +664,13 @@ describe("runHeartbeatOnce", () => {
 
   it("reuses non-default agent sessionFile from templated stores", async () => {
     const tmpDir = await createCaseDir("hb-templated-store");
-    const storeTemplate = path.join(tmpDir, "agents", "{agentId}", "sessions", "sessions.json");
     const replySpy = vi.spyOn(replyModule, "getReplyFromConfig");
     const agentId = "ops";
     try {
       const cfg: OpenClawConfig = {
         agents: {
           defaults: {
+            state: tmpDir,
             heartbeat: { every: "30m", prompt: "Default prompt" },
           },
           list: [
@@ -658,10 +683,9 @@ describe("runHeartbeatOnce", () => {
           ],
         },
         channels: { whatsapp: { allowFrom: ["*"] } },
-        session: { store: storeTemplate },
       };
       const sessionKey = resolveAgentMainSessionKey({ cfg, agentId });
-      const storePath = resolveStorePath(storeTemplate, { agentId });
+      const storePath = resolveHeartbeatStorePath(cfg, agentId);
       const sessionsDir = path.dirname(storePath);
       const sessionId = "sid-ops";
       const sessionFile = path.join(sessionsDir, `${sessionId}.jsonl`);
@@ -754,10 +778,10 @@ describe("runHeartbeatOnce", () => {
 
       for (const testCase of cases) {
         const tmpDir = await createCaseDir(testCase.caseDir);
-        const storePath = path.join(tmpDir, "sessions.json");
-        const cfg: OpenClawConfig = {
+        const cfg: OpenClawConfig = withHeartbeatEntrypoint({
           agents: {
             defaults: {
+              state: tmpDir,
               workspace: tmpDir,
               heartbeat: {
                 every: "5m",
@@ -766,9 +790,9 @@ describe("runHeartbeatOnce", () => {
             },
           },
           channels: { whatsapp: { allowFrom: ["*"] } },
-          session: { store: storePath },
-        };
-        const mainSessionKey = resolveMainSessionKey(cfg);
+        });
+        const storePath = resolveHeartbeatStorePath(cfg);
+        const mainSessionKey = resolveHeartbeatMainSessionKey(cfg);
         const agentId = resolveAgentIdFromSessionKey(mainSessionKey);
         const overrideSessionKey = buildAgentPeerSessionKey({
           agentId,
@@ -777,6 +801,7 @@ describe("runHeartbeatOnce", () => {
           peerId: testCase.peerId,
         });
         testCase.applyOverride({ cfg, sessionKey: overrideSessionKey });
+        await fs.mkdir(path.dirname(storePath), { recursive: true });
 
         await fs.writeFile(
           storePath,
@@ -832,20 +857,21 @@ describe("runHeartbeatOnce", () => {
 
   it("suppresses duplicate heartbeat payloads within 24h", async () => {
     const tmpDir = await createCaseDir("hb-dup-suppress");
-    const storePath = path.join(tmpDir, "sessions.json");
     const replySpy = vi.spyOn(replyModule, "getReplyFromConfig");
     try {
-      const cfg: OpenClawConfig = {
+      const cfg: OpenClawConfig = withHeartbeatEntrypoint({
         agents: {
           defaults: {
+            state: tmpDir,
             workspace: tmpDir,
             heartbeat: { every: "5m", target: "whatsapp" },
           },
         },
         channels: { whatsapp: { allowFrom: ["*"] } },
-        session: { store: storePath },
-      };
-      const sessionKey = resolveMainSessionKey(cfg);
+      });
+      const storePath = resolveHeartbeatStorePath(cfg);
+      const sessionKey = resolveHeartbeatMainSessionKey(cfg);
+      await fs.mkdir(path.dirname(storePath), { recursive: true });
 
       await fs.writeFile(
         storePath,
@@ -902,10 +928,10 @@ describe("runHeartbeatOnce", () => {
 
       for (const testCase of cases) {
         const tmpDir = await createCaseDir(testCase.caseDir);
-        const storePath = path.join(tmpDir, "sessions.json");
-        const cfg: OpenClawConfig = {
+        const cfg: OpenClawConfig = withHeartbeatEntrypoint({
           agents: {
             defaults: {
+              state: tmpDir,
               workspace: tmpDir,
               heartbeat: {
                 every: "5m",
@@ -915,9 +941,10 @@ describe("runHeartbeatOnce", () => {
             },
           },
           channels: { whatsapp: { allowFrom: ["*"] } },
-          session: { store: storePath },
-        };
-        const sessionKey = resolveMainSessionKey(cfg);
+        });
+        const storePath = resolveHeartbeatStorePath(cfg);
+        const sessionKey = resolveHeartbeatMainSessionKey(cfg);
+        await fs.mkdir(path.dirname(storePath), { recursive: true });
 
         await fs.writeFile(
           storePath,
@@ -960,20 +987,25 @@ describe("runHeartbeatOnce", () => {
 
   it("loads the default agent session from templated stores", async () => {
     const tmpDir = await createCaseDir("openclaw-hb");
-    const storeTemplate = path.join(tmpDir, "agents", "{agentId}", "sessions.json");
     const replySpy = vi.spyOn(replyModule, "getReplyFromConfig");
     try {
-      const cfg: OpenClawConfig = {
-        agents: {
-          defaults: { workspace: tmpDir, heartbeat: { every: "5m", target: "whatsapp" } },
-          list: [{ id: "work", default: true }],
+      const cfg: OpenClawConfig = withHeartbeatEntrypoint(
+        {
+          agents: {
+            defaults: {
+              state: tmpDir,
+              workspace: tmpDir,
+              heartbeat: { every: "5m", target: "whatsapp" },
+            },
+            list: [{ id: "work", default: true }],
+          },
+          channels: { whatsapp: { allowFrom: ["*"] } },
         },
-        channels: { whatsapp: { allowFrom: ["*"] } },
-        session: { store: storeTemplate },
-      };
-      const sessionKey = resolveMainSessionKey(cfg);
+        "work",
+      );
+      const sessionKey = resolveHeartbeatMainSessionKey(cfg);
       const agentId = resolveAgentIdFromSessionKey(sessionKey);
-      const storePath = resolveStorePath(storeTemplate, { agentId });
+      const storePath = resolveHeartbeatStorePath(cfg, agentId);
 
       await fs.mkdir(path.dirname(storePath), { recursive: true });
       await fs.writeFile(
@@ -1020,7 +1052,6 @@ describe("runHeartbeatOnce", () => {
     replyText?: string;
   }) {
     const tmpDir = await createCaseDir("openclaw-hb");
-    const storePath = path.join(tmpDir, "sessions.json");
     const workspaceDir = path.join(tmpDir, "workspace");
     await fs.mkdir(workspaceDir, { recursive: true });
 
@@ -1041,17 +1072,19 @@ describe("runHeartbeatOnce", () => {
       await fs.mkdir(path.join(workspaceDir, "HEARTBEAT.md"), { recursive: true });
     }
 
-    const cfg: OpenClawConfig = {
+    const cfg: OpenClawConfig = withHeartbeatEntrypoint({
       agents: {
         defaults: {
+          state: tmpDir,
           workspace: workspaceDir,
           heartbeat: { every: "5m", target: "whatsapp" },
         },
       },
       channels: { whatsapp: { allowFrom: ["*"] } },
-      session: { store: storePath },
-    };
-    const sessionKey = resolveMainSessionKey(cfg);
+    });
+    const storePath = resolveHeartbeatStorePath(cfg);
+    const sessionKey = resolveHeartbeatMainSessionKey(cfg);
+    await fs.mkdir(path.dirname(storePath), { recursive: true });
     await fs.writeFile(
       storePath,
       JSON.stringify({
@@ -1208,18 +1241,19 @@ describe("runHeartbeatOnce", () => {
 
   it("uses an internal-only cron prompt when heartbeat delivery target is none", async () => {
     const tmpDir = await createCaseDir("hb-cron-target-none");
-    const storePath = path.join(tmpDir, "sessions.json");
-    const cfg: OpenClawConfig = {
+    const cfg: OpenClawConfig = withHeartbeatEntrypoint({
       agents: {
         defaults: {
+          state: tmpDir,
           workspace: tmpDir,
           heartbeat: { every: "5m", target: "none" },
         },
       },
       channels: { whatsapp: { allowFrom: ["*"] } },
-      session: { store: storePath },
-    };
-    const sessionKey = resolveMainSessionKey(cfg);
+    });
+    const storePath = resolveHeartbeatStorePath(cfg);
+    const sessionKey = resolveHeartbeatMainSessionKey(cfg);
+    await fs.mkdir(path.dirname(storePath), { recursive: true });
     await fs.writeFile(
       storePath,
       JSON.stringify({
@@ -1261,18 +1295,19 @@ describe("runHeartbeatOnce", () => {
 
   it("uses an internal-only exec prompt when heartbeat delivery target is none", async () => {
     const tmpDir = await createCaseDir("hb-exec-target-none");
-    const storePath = path.join(tmpDir, "sessions.json");
-    const cfg: OpenClawConfig = {
+    const cfg: OpenClawConfig = withHeartbeatEntrypoint({
       agents: {
         defaults: {
+          state: tmpDir,
           workspace: tmpDir,
           heartbeat: { every: "5m", target: "none" },
         },
       },
       channels: { whatsapp: { allowFrom: ["*"] } },
-      session: { store: storePath },
-    };
-    const sessionKey = resolveMainSessionKey(cfg);
+    });
+    const storePath = resolveHeartbeatStorePath(cfg);
+    const sessionKey = resolveHeartbeatMainSessionKey(cfg);
+    await fs.mkdir(path.dirname(storePath), { recursive: true });
     await fs.writeFile(
       storePath,
       JSON.stringify({

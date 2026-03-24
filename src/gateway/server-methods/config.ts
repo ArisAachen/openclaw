@@ -1,5 +1,5 @@
 import { exec } from "node:child_process";
-import { resolveAgentWorkspaceDir, resolveDefaultAgentId } from "../../agents/agent-scope.js";
+import { resolveAgentWorkspaceDir } from "../../agents/agent-scope.js";
 import { listChannelPlugins } from "../../channels/plugins/index.js";
 import {
   createConfigIO,
@@ -39,6 +39,7 @@ import {
   resolveControlPlaneActor,
   summarizeChangedPaths,
 } from "../control-plane-audit.js";
+import { requireGatewayUiAgentId } from "../entrypoint-agent.js";
 import {
   ErrorCodes,
   errorShape,
@@ -244,7 +245,7 @@ async function tryWriteRestartSentinelPayload(
 
 function loadSchemaWithPlugins(): ConfigSchemaResponse {
   const cfg = loadConfig();
-  const workspaceDir = resolveAgentWorkspaceDir(cfg, resolveDefaultAgentId(cfg));
+  const workspaceDir = resolveAgentWorkspaceDir(cfg, requireGatewayUiAgentId(cfg));
   const pluginRegistry = loadOpenClawPlugins({
     config: cfg,
     cache: true,

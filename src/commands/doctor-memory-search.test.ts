@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenClawConfig } from "../config/config.js";
 
 const note = vi.hoisted(() => vi.fn());
-const resolveDefaultAgentId = vi.hoisted(() => vi.fn(() => "agent-default"));
+const resolveCliAgentId = vi.hoisted(() => vi.fn(() => "agent-default"));
 const resolveAgentDir = vi.hoisted(() => vi.fn(() => "/tmp/agent-default"));
 const resolveMemorySearchConfig = vi.hoisted(() => vi.fn());
 const resolveApiKeyForProvider = vi.hoisted(() => vi.fn());
@@ -13,8 +13,11 @@ vi.mock("../terminal/note.js", () => ({
   note,
 }));
 
+vi.mock("../agents/agent-paths.js", () => ({
+  resolveCliAgentId,
+}));
+
 vi.mock("../agents/agent-scope.js", () => ({
-  resolveDefaultAgentId,
   resolveAgentDir,
 }));
 
@@ -51,7 +54,7 @@ describe("noteMemorySearchHealth", () => {
 
   beforeEach(() => {
     note.mockClear();
-    resolveDefaultAgentId.mockClear();
+    resolveCliAgentId.mockClear();
     resolveAgentDir.mockClear();
     resolveMemorySearchConfig.mockReset();
     resolveApiKeyForProvider.mockReset();

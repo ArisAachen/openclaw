@@ -1,6 +1,6 @@
-import { resolveDefaultAgentId } from "../../agents/agent-scope.js";
 import { loadConfig } from "../../config/config.js";
 import { getMemorySearchManager } from "../../memory/index.js";
+import { requireGatewayUiAgentId } from "../entrypoint-agent.js";
 import { formatError } from "../server-utils.js";
 import type { GatewayRequestHandlers } from "./types.js";
 
@@ -16,7 +16,7 @@ export type DoctorMemoryStatusPayload = {
 export const doctorHandlers: GatewayRequestHandlers = {
   "doctor.memory.status": async ({ respond }) => {
     const cfg = loadConfig();
-    const agentId = resolveDefaultAgentId(cfg);
+    const agentId = requireGatewayUiAgentId(cfg);
     const { manager, error } = await getMemorySearchManager({
       cfg,
       agentId,

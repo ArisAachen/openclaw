@@ -462,9 +462,7 @@ export function loadSubagentSessionEntry(
   storeCache?: SessionStoreCache,
 ) {
   const parsed = parseAgentSessionKey(childKey);
-  const storePath = loaders.resolveStorePath(params.cfg.session?.store, {
-    agentId: parsed?.agentId,
-  });
+  const storePath = loaders.resolveStorePath({ config: params.cfg, agentId: parsed?.agentId });
   let store = storeCache?.get(storePath);
   if (!store) {
     store = loaders.loadSessionStore(storePath);

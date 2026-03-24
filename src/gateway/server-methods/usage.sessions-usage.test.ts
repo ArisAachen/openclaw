@@ -10,6 +10,9 @@ vi.mock("../../config/config.js", () => {
       agents: {
         list: [{ id: "main" }, { id: "opus" }],
       },
+      entrypoints: {
+        gateway_ui: { agentId: "main" },
+      },
       session: {},
     })),
   };
@@ -34,7 +37,7 @@ vi.mock("../../infra/session-cost-usage.js", async () => {
         return [
           {
             sessionId: "s-main",
-            sessionFile: "/tmp/agents/main/sessions/s-main.jsonl",
+            sessionFile: "/tmp/agents/state/main/sessions/s-main.jsonl",
             mtime: 100,
             firstUserMessage: "hello",
           },
@@ -44,7 +47,7 @@ vi.mock("../../infra/session-cost-usage.js", async () => {
         return [
           {
             sessionId: "s-opus",
-            sessionFile: "/tmp/agents/opus/sessions/s-opus.jsonl",
+            sessionFile: "/tmp/agents/state/opus/sessions/s-opus.jsonl",
             mtime: 200,
             firstUserMessage: "hi",
           },
@@ -155,7 +158,7 @@ describe("sessions.usage", () => {
 
     try {
       await withEnvAsync({ OPENCLAW_STATE_DIR: stateDir }, async () => {
-        const agentSessionsDir = path.join(stateDir, "agents", "opus", "sessions");
+        const agentSessionsDir = path.join(stateDir, "agents", "state", "opus", "sessions");
         fs.mkdirSync(agentSessionsDir, { recursive: true });
         const sessionFile = path.join(agentSessionsDir, "s-opus.jsonl");
         fs.writeFileSync(sessionFile, "", "utf-8");

@@ -896,7 +896,7 @@ async function dispatchDiscordComponentEvent(params: {
     guildInfo,
     allowNameMatching,
   });
-  const storePath = resolveStorePath(ctx.cfg.session?.store, { agentId });
+  const storePath = resolveStorePath({ config: ctx.cfg, agentId });
   const envelopeOptions = resolveEnvelopeFormatOptions(ctx.cfg);
   const previousTimestamp = readSessionUpdatedAt({
     storePath,

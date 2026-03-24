@@ -19,8 +19,9 @@ export type SessionsResolveResult = { ok: true; key: string } | { ok: false; err
 export async function resolveSessionKeyFromResolveParams(params: {
   cfg: OpenClawConfig;
   p: SessionsResolveParams;
+  fallbackAgentId?: string;
 }): Promise<SessionsResolveResult> {
-  const { cfg, p } = params;
+  const { cfg, p, fallbackAgentId } = params;
 
   const key = typeof p.key === "string" ? p.key.trim() : "";
   const hasKey = key.length > 0;
@@ -45,7 +46,7 @@ export async function resolveSessionKeyFromResolveParams(params: {
   }
 
   if (hasKey) {
-    const target = resolveGatewaySessionStoreTarget({ cfg, key });
+    const target = resolveGatewaySessionStoreTarget({ cfg, key, fallbackAgentId });
     const store = loadSessionStore(target.storePath);
     if (store[target.canonicalKey]) {
       return { ok: true, key: target.canonicalKey };
@@ -58,7 +59,12 @@ export async function resolveSessionKeyFromResolveParams(params: {
       };
     }
     await updateSessionStore(target.storePath, (s) => {
-      const { primaryKey } = migrateAndPruneGatewaySessionStoreKey({ cfg, key, store: s });
+      const { primaryKey } = migrateAndPruneGatewaySessionStoreKey({
+        cfg,
+        key,
+        store: s,
+        fallbackAgentId,
+      });
       if (!s[primaryKey] && s[legacyKey]) {
         s[primaryKey] = s[legacyKey];
       }
@@ -67,7 +73,7 @@ export async function resolveSessionKeyFromResolveParams(params: {
   }
 
   if (hasSessionId) {
-    const { storePath, store } = loadCombinedSessionStoreForGateway(cfg);
+    const { storePath, store } = loadCombinedSessionStoreForGateway(cfg, { fallbackAgentId });
     const list = listSessionsFromStore({
       cfg,
       storePath,
@@ -80,6 +86,7 @@ export async function resolveSessionKeyFromResolveParams(params: {
         search: sessionId,
         limit: 8,
       },
+      fallbackAgentId,
     });
     const matches = list.sessions.filter(
       (session) => session.sessionId === sessionId || session.key === sessionId,
@@ -111,7 +118,7 @@ export async function resolveSessionKeyFromResolveParams(params: {
     };
   }
 
-  const { storePath, store } = loadCombinedSessionStoreForGateway(cfg);
+  const { storePath, store } = loadCombinedSessionStoreForGateway(cfg, { fallbackAgentId });
   const list = listSessionsFromStore({
     cfg,
     storePath,
@@ -124,6 +131,7 @@ export async function resolveSessionKeyFromResolveParams(params: {
       spawnedBy: p.spawnedBy,
       limit: 2,
     },
+    fallbackAgentId,
   });
   if (list.sessions.length === 0) {
     return {

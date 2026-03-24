@@ -31,7 +31,7 @@ Add `--probe` to run live auth probes against each configured provider profile.
 Probes are real requests (may consume tokens and trigger rate limits).
 Use `--agent <id>` to inspect a configured agent’s model/auth state. When omitted,
 the command uses `OPENCLAW_AGENT_DIR`/`PI_CODING_AGENT_DIR` if set, otherwise the
-configured default agent.
+resolved CLI agent (`entrypoints.cli.agentId`, or the only configured agent).
 
 Notes:
 

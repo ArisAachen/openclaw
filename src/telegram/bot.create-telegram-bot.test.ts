@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { escapeRegExp, formatEnvelopeTimestamp } from "../../test/helpers/envelope-timestamp.js";
@@ -10,6 +9,7 @@ import {
   botCtorSpy,
   commandSpy,
   getLoadConfigMock,
+  getSessionStorePath,
   getLoadWebMediaMock,
   getOnHandler,
   getReadChannelAllowFromStoreMock,
@@ -813,7 +813,7 @@ describe("createTelegramBot", () => {
     expect(payload.SessionKey).toBe("agent:opie:main");
   });
 
-  it("drops non-default account DMs without explicit bindings", async () => {
+  it("isolates non-default account DMs without explicit bindings", async () => {
     loadConfig.mockReturnValue({
       channels: {
         telegram: {
@@ -842,7 +842,10 @@ describe("createTelegramBot", () => {
       getFile: async () => ({ download: async () => new Uint8Array() }),
     });
 
-    expect(replySpy).not.toHaveBeenCalled();
+    expect(replySpy).toHaveBeenCalledTimes(1);
+    const payload = replySpy.mock.calls[0][0];
+    expect(payload.AccountId).toBe("opie");
+    expect(payload.SessionKey).toBe("agent:main:telegram:opie:direct:999");
   });
 
   it("applies group mention overrides and fallback behavior", async () => {
@@ -1688,8 +1691,8 @@ describe("createTelegramBot", () => {
     }
   });
   it("honors routed group activation from session store", async () => {
-    const storeDir = fs.mkdtempSync(path.join(os.tmpdir(), "openclaw-telegram-"));
-    const storePath = path.join(storeDir, "sessions.json");
+    const storePath = getSessionStorePath();
+    fs.mkdirSync(path.dirname(storePath), { recursive: true });
     fs.writeFileSync(
       storePath,
       JSON.stringify({
@@ -1713,7 +1716,6 @@ describe("createTelegramBot", () => {
           },
         },
       ],
-      session: { store: storePath },
     });
 
     createTelegramBot({ token: "tok" });
@@ -1849,14 +1851,30 @@ describe("createTelegramBot", () => {
       },
     });
 
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(
-      async () =>
-        new Response(new Uint8Array([0x89, 0x50, 0x4e, 0x47]), {
-          status: 200,
-          headers: { "content-type": "image/png" },
-        }),
-    );
-
+    const mediaFetchModule = await import("../media/fetch.js");
+    const mediaStoreModule = await import("../media/store.js");
+    const fetchRemoteMediaSpy = vi
+      .spyOn(mediaFetchModule, "fetchRemoteMedia")
+      .mockResolvedValueOnce({
+        buffer: Buffer.from("image-1"),
+        contentType: "image/png",
+        fileName: "p1.png",
+      })
+      .mockResolvedValueOnce({
+        buffer: Buffer.from("image-2"),
+        contentType: "image/png",
+        fileName: "p2.png",
+      });
+    const saveMediaBufferSpy = vi
+      .spyOn(mediaStoreModule, "saveMediaBuffer")
+      .mockResolvedValueOnce({
+        path: "/tmp/openclaw-media-p1.png",
+        contentType: "image/png",
+      })
+      .mockResolvedValueOnce({
+        path: "/tmp/openclaw-media-p2.png",
+        contentType: "image/png",
+      });
     const setTimeoutSpy = vi.spyOn(globalThis, "setTimeout");
     try {
       createTelegramBot({ token: "tok", testTimings: TELEGRAM_TEST_TIMINGS });
@@ -1914,7 +1932,8 @@ describe("createTelegramBot", () => {
       expect(payload.MediaPaths).toHaveLength(2);
     } finally {
       setTimeoutSpy.mockRestore();
-      fetchSpy.mockRestore();
+      fetchRemoteMediaSpy.mockRestore();
+      saveMediaBufferSpy.mockRestore();
     }
   });
   it("coalesces channel_post near-limit text fragments into one message", async () => {
@@ -2073,18 +2092,22 @@ describe("createTelegramBot", () => {
       },
     });
 
-    let fetchCallIndex = 0;
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
-      fetchCallIndex++;
-      if (fetchCallIndex === 2) {
-        throw new Error("MediaFetchError: Failed to fetch media");
-      }
-      return new Response(new Uint8Array([0x89, 0x50, 0x4e, 0x47]), {
-        status: 200,
-        headers: { "content-type": "image/png" },
-      });
+    const mediaFetchModule = await import("../media/fetch.js");
+    const mediaStoreModule = await import("../media/store.js");
+    const fetchRemoteMediaSpy = vi
+      .spyOn(mediaFetchModule, "fetchRemoteMedia")
+      .mockResolvedValueOnce({
+        buffer: Buffer.from("image-1"),
+        contentType: "image/png",
+        fileName: "p1.png",
+      })
+      .mockRejectedValueOnce(
+        new mediaFetchModule.MediaFetchError("fetch_failed", "Failed to fetch media"),
+      );
+    const saveMediaBufferSpy = vi.spyOn(mediaStoreModule, "saveMediaBuffer").mockResolvedValueOnce({
+      path: "/tmp/openclaw-media-p1.png",
+      contentType: "image/png",
     });
-
     const setTimeoutSpy = vi.spyOn(globalThis, "setTimeout");
     try {
       createTelegramBot({ token: "tok", testTimings: TELEGRAM_TEST_TIMINGS });
@@ -2142,7 +2165,8 @@ describe("createTelegramBot", () => {
       expect(payload.MediaPaths).toHaveLength(1);
     } finally {
       setTimeoutSpy.mockRestore();
-      fetchSpy.mockRestore();
+      fetchRemoteMediaSpy.mockRestore();
+      saveMediaBufferSpy.mockRestore();
     }
   });
   it("drops the media group when a non-recoverable media error occurs", async () => {

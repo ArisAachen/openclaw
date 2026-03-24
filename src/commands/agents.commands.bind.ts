@@ -1,4 +1,4 @@
-import { resolveDefaultAgentId } from "../agents/agent-scope.js";
+import { resolveCliAgentId } from "../agents/agent-paths.js";
 import { isRouteBinding, listRouteBindings } from "../config/bindings.js";
 import { writeConfigFile } from "../config/config.js";
 import { logConfigUpdated } from "../config/logging.js";
@@ -45,7 +45,7 @@ function resolveAgentId(
     return normalizeAgentId(agentInput);
   }
   if (params?.fallbackToDefault) {
-    return resolveDefaultAgentId(cfg);
+    return resolveCliAgentId(cfg);
   }
   return null;
 }

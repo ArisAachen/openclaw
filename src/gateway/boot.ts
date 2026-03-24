@@ -78,7 +78,7 @@ function snapshotMainSessionMapping(params: {
   sessionKey: string;
 }): SessionMappingSnapshot {
   const agentId = resolveAgentIdFromSessionKey(params.sessionKey);
-  const storePath = resolveStorePath(params.cfg.session?.store, { agentId });
+  const storePath = resolveStorePath({ config: params.cfg, agentId });
   try {
     const store = loadSessionStore(storePath, { skipCache: true });
     const entry = store[params.sessionKey];

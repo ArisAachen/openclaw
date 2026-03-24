@@ -52,9 +52,7 @@ export function resolveGroupActivationFor(params: {
   sessionKey: string;
   conversationId: string;
 }) {
-  const storePath = resolveStorePath(params.cfg.session?.store, {
-    agentId: params.agentId,
-  });
+  const storePath = resolveStorePath({ config: params.cfg, agentId: params.agentId });
   const store = loadSessionStore(storePath);
   const entry = store[params.sessionKey];
   const requireMention = resolveGroupRequireMentionFor(params.cfg, params.conversationId);

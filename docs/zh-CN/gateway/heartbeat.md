@@ -92,20 +92,31 @@ x-i18n:
 
 ### 作用域和优先级
 
-- `agents.defaults.heartbeat` 设置全局心跳行为。
-- `agents.list[].heartbeat` 在其之上合并；如果任何智能体有 `heartbeat` 块，**只有这些智能体**运行心跳。
+- `agents.defaults.heartbeat` 为所有已配置智能体设置共享的心跳基线。
+- `agents.list[].heartbeat` 只为对应智能体在其之上做覆盖。
+- `entrypoints.heartbeat.agentId` 用于选择未显式提供 `agentId` 或 `sessionKey` 的心跳运行所使用的智能体。
 - `channels.defaults.heartbeat` 为所有渠道设置可见性默认值。
 - `channels.<channel>.heartbeat` 覆盖渠道默认值。
 - `channels.<channel>.accounts.<id>.heartbeat`（多账户渠道）覆盖单渠道设置。
 
 ### 单智能体心跳
 
-如果任何 `agents.list[]` 条目包含 `heartbeat` 块，**只有这些智能体**运行心跳。单智能体块在 `agents.defaults.heartbeat` 之上合并（因此你可以设置一次共享默认值，然后按智能体覆盖）。
+`agents.defaults.heartbeat` 会作用到所有已配置智能体。使用
+`agents.list[].heartbeat` 可以为某个智能体覆盖频率、提示词、投递方式等设置。
 
-示例：两个智能体，只有第二个智能体运行心跳。
+如果你只想让一个智能体运行心跳，就不要设置
+`agents.defaults.heartbeat`，而只在目标智能体上定义 `heartbeat`。
+
+`entrypoints.heartbeat.agentId` 决定了在没有显式 `agentId` 或
+`sessionKey` 时，一次性心跳唤醒会落到哪个智能体。
+
+示例：两个智能体都继承默认心跳；第二个智能体覆盖其中一部分设置。
 
 ```json5
 {
+  entrypoints: {
+    heartbeat: { agentId: "assistant" },
+  },
   agents: {
     defaults: {
       heartbeat: {
@@ -114,7 +125,7 @@ x-i18n:
       },
     },
     list: [
-      { id: "main", default: true },
+      { id: "assistant" },
       {
         id: "ops",
         heartbeat: {
@@ -255,7 +266,11 @@ channels:
 openclaw system event --text "Check for urgent follow-ups" --mode now
 ```
 
-如果多个智能体配置了 `heartbeat`，手动唤醒会立即运行每个智能体的心跳。
+`openclaw system event` 会把系统事件排入 `entrypoints.cron.agentId`
+对应智能体的主会话。使用 `--mode now` 时，还会为同一个智能体立即请求一次心跳。
+
+它不会对所有已启用心跳的智能体做扇出。未携带 `agentId` 或 `sessionKey`
+的内部心跳唤醒，会使用 `entrypoints.heartbeat.agentId`。
 
 使用 `--mode next-heartbeat` 等待下一个计划的时钟周期。
 

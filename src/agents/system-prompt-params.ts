@@ -1,4 +1,3 @@
-import fs from "node:fs";
 import path from "node:path";
 import type { OpenClawConfig } from "../config/config.js";
 import { findGitRoot } from "../infra/git-root.js";
@@ -64,18 +63,6 @@ function resolveRepoRoot(params: {
   workspaceDir?: string;
   cwd?: string;
 }): string | undefined {
-  const configured = params.config?.agents?.defaults?.repoRoot?.trim();
-  if (configured) {
-    try {
-      const resolved = path.resolve(configured);
-      const stat = fs.statSync(resolved);
-      if (stat.isDirectory()) {
-        return resolved;
-      }
-    } catch {
-      // ignore invalid config path
-    }
-  }
   const candidates = [params.workspaceDir, params.cwd]
     .map((value) => value?.trim())
     .filter(Boolean) as string[];

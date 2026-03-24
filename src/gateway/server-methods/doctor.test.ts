@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenClawConfig } from "../../config/config.js";
 
 const loadConfig = vi.hoisted(() => vi.fn(() => ({}) as OpenClawConfig));
-const resolveDefaultAgentId = vi.hoisted(() => vi.fn(() => "main"));
+const listAgentIds = vi.hoisted(() => vi.fn(() => ["main"]));
+const resolveEntrypointAgentId = vi.hoisted(() => vi.fn(() => "main"));
 const getMemorySearchManager = vi.hoisted(() => vi.fn());
 
 vi.mock("../../config/config.js", () => ({
@@ -10,7 +11,8 @@ vi.mock("../../config/config.js", () => ({
 }));
 
 vi.mock("../../agents/agent-scope.js", () => ({
-  resolveDefaultAgentId,
+  listAgentIds,
+  resolveEntrypointAgentId,
 }));
 
 vi.mock("../../memory/index.js", () => ({
@@ -47,7 +49,8 @@ const expectEmbeddingErrorResponse = (respond: ReturnType<typeof vi.fn>, error: 
 describe("doctor.memory.status", () => {
   beforeEach(() => {
     loadConfig.mockClear();
-    resolveDefaultAgentId.mockClear();
+    listAgentIds.mockClear();
+    resolveEntrypointAgentId.mockClear();
     getMemorySearchManager.mockReset();
   });
 

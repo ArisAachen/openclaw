@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage } from "node:http";
-import { listAgentIds, resolveDefaultAgentId } from "../agents/agent-scope.js";
+import { listAgentIds, requireEntrypointAgentId } from "../agents/agent-scope.js";
 import { listChannelPlugins } from "../channels/plugins/index.js";
 import type { ChannelId } from "../channels/plugins/types.js";
 import type { OpenClawConfig } from "../config/config.js";
@@ -23,7 +23,7 @@ export type HooksConfigResolved = {
 };
 
 export type HookAgentPolicyResolved = {
-  defaultAgentId: string;
+  entrypointAgentId: string;
   knownAgentIds: Set<string>;
   allowedAgentIds?: Set<string>;
 };
@@ -53,8 +53,8 @@ export function resolveHooksConfig(cfg: OpenClawConfig): HooksConfigResolved | n
       ? cfg.hooks.maxBodyBytes
       : DEFAULT_HOOKS_MAX_BODY_BYTES;
   const mappings = resolveHookMappings(cfg.hooks);
-  const defaultAgentId = resolveDefaultAgentId(cfg);
-  const knownAgentIds = resolveKnownAgentIds(cfg, defaultAgentId);
+  const entrypointAgentId = requireEntrypointAgentId(cfg, "hooks");
+  const knownAgentIds = resolveKnownAgentIds(cfg);
   const allowedAgentIds = resolveAllowedAgentIds(cfg.hooks?.allowedAgentIds);
   const defaultSessionKey = resolveSessionKey(cfg.hooks?.defaultSessionKey);
   const allowedSessionKeyPrefixes = resolveAllowedSessionKeyPrefixes(
@@ -82,7 +82,7 @@ export function resolveHooksConfig(cfg: OpenClawConfig): HooksConfigResolved | n
     maxBodyBytes,
     mappings,
     agentPolicy: {
-      defaultAgentId,
+      entrypointAgentId,
       knownAgentIds,
       allowedAgentIds,
     },
@@ -94,10 +94,8 @@ export function resolveHooksConfig(cfg: OpenClawConfig): HooksConfigResolved | n
   };
 }
 
-function resolveKnownAgentIds(cfg: OpenClawConfig, defaultAgentId: string): Set<string> {
-  const known = new Set(listAgentIds(cfg));
-  known.add(defaultAgentId);
-  return known;
+function resolveKnownAgentIds(cfg: OpenClawConfig): Set<string> {
+  return new Set(listAgentIds(cfg));
 }
 
 export function resolveAllowedAgentIds(raw: string[] | undefined): Set<string> | undefined {
@@ -287,7 +285,7 @@ export function resolveHookIdempotencyKey(params: {
   );
 }
 
-export function resolveHookTargetAgentId(
+function resolveKnownHookAgentId(
   hooksConfig: HooksConfigResolved,
   agentId: string | undefined,
 ): string | undefined {
@@ -296,30 +294,49 @@ export function resolveHookTargetAgentId(
     return undefined;
   }
   const normalized = normalizeAgentId(raw);
-  if (hooksConfig.agentPolicy.knownAgentIds.has(normalized)) {
-    return normalized;
-  }
-  return hooksConfig.agentPolicy.defaultAgentId;
+  return hooksConfig.agentPolicy.knownAgentIds.has(normalized) ? normalized : undefined;
 }
 
-export function isHookAgentAllowed(
-  hooksConfig: HooksConfigResolved,
-  agentId: string | undefined,
-): boolean {
-  // Keep backwards compatibility for callers that omit agentId.
-  const raw = agentId?.trim();
-  if (!raw) {
-    return true;
+export function resolveHookTargetAgentId(params: {
+  hooksConfig: HooksConfigResolved;
+  agentId?: string;
+  sessionKey?: string;
+}): string | undefined {
+  const explicitAgentIdRaw = params.agentId?.trim();
+  if (explicitAgentIdRaw) {
+    return resolveKnownHookAgentId(params.hooksConfig, explicitAgentIdRaw);
   }
+  const parsed = params.sessionKey?.trim() ? parseAgentSessionKey(params.sessionKey) : null;
+  if (parsed?.agentId) {
+    return resolveKnownHookAgentId(params.hooksConfig, parsed.agentId);
+  }
+  return params.hooksConfig.agentPolicy.entrypointAgentId;
+}
+
+export function isHookAgentAllowed(hooksConfig: HooksConfigResolved, agentId: string): boolean {
   const allowed = hooksConfig.agentPolicy.allowedAgentIds;
   if (allowed === undefined) {
     return true;
   }
-  const resolved = resolveHookTargetAgentId(hooksConfig, raw);
-  return resolved ? allowed.has(resolved) : false;
+  return allowed.has(agentId);
 }
 
 export const getHookAgentPolicyError = () => "agentId is not allowed by hooks.allowedAgentIds";
+export const getHookAgentResolutionError = (params: {
+  agentId?: string;
+  sessionKey?: string;
+}): string => {
+  const explicitAgentId = params.agentId?.trim();
+  if (explicitAgentId) {
+    return `Unknown hook agentId "${explicitAgentId}".`;
+  }
+  const sessionKey = params.sessionKey?.trim();
+  const parsed = sessionKey ? parseAgentSessionKey(sessionKey) : null;
+  if (sessionKey && parsed?.agentId) {
+    return `hook sessionKey "${sessionKey}" references unknown agent "${parsed.agentId}".`;
+  }
+  return "Unable to resolve hook target agent.";
+};
 export const getHookSessionKeyRequestPolicyError = () =>
   "sessionKey is disabled for external /hooks/agent payloads; set hooks.allowRequestSessionKey=true to enable";
 export const getHookSessionKeyPrefixError = (prefixes: string[]) =>

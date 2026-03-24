@@ -1,4 +1,4 @@
-import { resolveDefaultAgentId } from "../agents/agent-scope.js";
+import { resolveEntrypointAgentId } from "../agents/agent-scope.js";
 import type { ChatType } from "../channels/chat-type.js";
 import { normalizeChatType } from "../channels/chat-type.js";
 import type { OpenClawConfig } from "../config/config.js";
@@ -8,6 +8,7 @@ import { listBindings } from "./bindings.js";
 import {
   buildAgentMainSessionKey,
   buildAgentPeerSessionKey,
+  DEFAULT_AGENT_ID,
   DEFAULT_ACCOUNT_ID,
   DEFAULT_MAIN_KEY,
   normalizeAccountId,
@@ -27,6 +28,7 @@ export type ResolveAgentRouteInput = {
   cfg: OpenClawConfig;
   channel: string;
   accountId?: string | null;
+  entrypoint?: string | null;
   peer?: RoutePeer | null;
   /** Parent peer for threads — used for binding inheritance when peer doesn't match directly. */
   parentPeer?: RoutePeer | null;
@@ -55,7 +57,9 @@ export type ResolvedAgentRoute = {
     | "binding.team"
     | "binding.account"
     | "binding.channel"
-    | "default";
+    | "entrypoint"
+    | "default"
+    | "built_in_zero_agent";
 };
 
 export { DEFAULT_ACCOUNT_ID, DEFAULT_AGENT_ID } from "./session-key.js";
@@ -119,7 +123,6 @@ function listAgents(cfg: OpenClawConfig) {
 type AgentLookupCache = {
   agentsRef: OpenClawConfig["agents"] | undefined;
   byNormalizedId: Map<string, string>;
-  fallbackDefaultAgentId: string;
 };
 
 const agentLookupCacheByCfg = new WeakMap<OpenClawConfig, AgentLookupCache>();
@@ -142,7 +145,6 @@ function resolveAgentLookupCache(cfg: OpenClawConfig): AgentLookupCache {
   const next: AgentLookupCache = {
     agentsRef,
     byNormalizedId,
-    fallbackDefaultAgentId: sanitizeAgentId(resolveDefaultAgentId(cfg)),
   };
   agentLookupCacheByCfg.set(cfg, next);
   return next;
@@ -152,7 +154,7 @@ export function pickFirstExistingAgentId(cfg: OpenClawConfig, agentId: string): 
   const lookup = resolveAgentLookupCache(cfg);
   const trimmed = (agentId ?? "").trim();
   if (!trimmed) {
-    return lookup.fallbackDefaultAgentId;
+    return sanitizeAgentId(trimmed);
   }
   const normalized = normalizeAgentId(trimmed);
   if (lookup.byNormalizedId.size === 0) {
@@ -162,7 +164,23 @@ export function pickFirstExistingAgentId(cfg: OpenClawConfig, agentId: string): 
   if (resolved) {
     return resolved;
   }
-  return lookup.fallbackDefaultAgentId;
+  return sanitizeAgentId(trimmed);
+}
+
+function resolveExistingAgentIdOrThrow(cfg: OpenClawConfig, agentId: string): string {
+  const lookup = resolveAgentLookupCache(cfg);
+  const trimmed = (agentId ?? "").trim();
+  if (!trimmed) {
+    throw new Error("Missing agentId for route resolution.");
+  }
+  if (lookup.byNormalizedId.size === 0) {
+    return sanitizeAgentId(trimmed);
+  }
+  const resolved = lookup.byNormalizedId.get(normalizeAgentId(trimmed));
+  if (!resolved) {
+    throw new Error(`Unknown agentId "${trimmed}" in route resolution.`);
+  }
+  return resolved;
 }
 
 type NormalizedPeerConstraint =
@@ -551,6 +569,7 @@ function formatRoleIdsCacheKey(roleIds: string[]): string {
 function buildResolvedRouteCacheKey(params: {
   channel: string;
   accountId: string;
+  entrypoint: string;
   peer: RoutePeer | null;
   parentPeer: RoutePeer | null;
   guildId: string;
@@ -558,7 +577,7 @@ function buildResolvedRouteCacheKey(params: {
   memberRoleIds: string[];
   dmScope: string;
 }): string {
-  return `${params.channel}\t${params.accountId}\t${formatRouteCachePeer(params.peer)}\t${formatRouteCachePeer(params.parentPeer)}\t${params.guildId || "-"}\t${params.teamId || "-"}\t${formatRoleIdsCacheKey(params.memberRoleIds)}\t${params.dmScope}`;
+  return `${params.channel}\t${params.accountId}\t${params.entrypoint || "-"}\t${formatRouteCachePeer(params.peer)}\t${formatRouteCachePeer(params.parentPeer)}\t${params.guildId || "-"}\t${params.teamId || "-"}\t${formatRoleIdsCacheKey(params.memberRoleIds)}\t${params.dmScope}`;
 }
 
 function hasGuildConstraint(match: NormalizedBindingMatch): boolean {
@@ -614,6 +633,7 @@ function matchesBindingScope(match: NormalizedBindingMatch, scope: BindingScope)
 export function resolveAgentRoute(input: ResolveAgentRouteInput): ResolvedAgentRoute {
   const channel = normalizeToken(input.channel);
   const accountId = normalizeAccountId(input.accountId);
+  const entrypoint = normalizeToken(input.entrypoint);
   const peer = input.peer
     ? {
         kind: normalizeChatType(input.peer.kind) ?? input.peer.kind,
@@ -640,6 +660,7 @@ export function resolveAgentRoute(input: ResolveAgentRouteInput): ResolvedAgentR
     ? buildResolvedRouteCacheKey({
         channel,
         accountId,
+        entrypoint,
         peer,
         parentPeer,
         guildId,
@@ -659,7 +680,7 @@ export function resolveAgentRoute(input: ResolveAgentRouteInput): ResolvedAgentR
   const bindingsIndex = getEvaluatedBindingIndexForChannelAccount(input.cfg, channel, accountId);
 
   const choose = (agentId: string, matchedBy: ResolvedAgentRoute["matchedBy"]) => {
-    const resolvedAgentId = pickFirstExistingAgentId(input.cfg, agentId);
+    const resolvedAgentId = resolveExistingAgentIdOrThrow(input.cfg, agentId);
     const sessionKey = buildAgentSessionKey({
       agentId: resolvedAgentId,
       channel,
@@ -800,5 +821,19 @@ export function resolveAgentRoute(input: ResolveAgentRouteInput): ResolvedAgentR
     }
   }
 
-  return choose(resolveDefaultAgentId(input.cfg), "default");
+  const entrypointAgentId = entrypoint
+    ? resolveEntrypointAgentId(input.cfg, entrypoint)
+    : undefined;
+  if (entrypointAgentId) {
+    return choose(entrypointAgentId, "entrypoint");
+  }
+
+  const configuredAgents = input.cfg.agents?.list;
+  if (!Array.isArray(configuredAgents) || configuredAgents.length === 0) {
+    return choose(DEFAULT_AGENT_ID, "built_in_zero_agent");
+  }
+
+  throw new Error(
+    `No agent route matched for channel=${channel} accountId=${accountId || "-"}${entrypoint ? ` entrypoint=${entrypoint}` : ""}.`,
+  );
 }

@@ -38,7 +38,7 @@ export async function closeDiscordThreadSessions(params: {
 
   // Resolve the store file. We pass `accountId` as `agentId` here to mirror
   // how other Discord subsystems resolve their per-account sessions stores.
-  const storePath = resolveStorePath(cfg.session?.store, { agentId: accountId });
+  const storePath = resolveStorePath({ config: cfg, agentId: accountId });
 
   let resetCount = 0;
 

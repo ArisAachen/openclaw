@@ -86,9 +86,9 @@ export async function dispatchPreparedSlackMessage(prepared: PreparedSlackMessag
     : undefined;
 
   if (prepared.isDirectMessage) {
-    const sessionCfg = cfg.session;
-    const storePath = resolveStorePath(sessionCfg?.store, {
+    const storePath = resolveStorePath({
       agentId: route.agentId,
+      config: cfg,
     });
     const pinnedMainDmOwner = resolvePinnedMainDmOwnerFromAllowlist({
       dmScope: cfg.session?.dmScope,

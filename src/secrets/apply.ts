@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { resolveAgentConfig } from "../agents/agent-scope.js";
+import { resolveAgentDir } from "../agents/agent-scope.js";
 import { loadAuthProfileStoreForSecretsRuntime } from "../agents/auth-profiles.js";
 import { AUTH_STORE_VERSION } from "../agents/auth-profiles/constants.js";
 import { resolveAuthStorePath } from "../agents/auth-profiles/paths.js";
@@ -441,19 +441,9 @@ function resolveAuthStorePathForAgent(params: {
   agentId: string;
 }): string {
   const normalizedAgentId = normalizeAgentId(params.agentId);
-  const configuredAgentDir = resolveAgentConfig(
-    params.nextConfig,
-    normalizedAgentId,
-  )?.agentDir?.trim();
-  if (configuredAgentDir) {
-    return resolveUserPath(resolveAuthStorePath(configuredAgentDir));
-  }
-  return path.join(
-    resolveUserPath(params.stateDir),
-    "agents",
-    normalizedAgentId,
-    "agent",
-    "auth-profiles.json",
+  void params.stateDir;
+  return resolveUserPath(
+    resolveAuthStorePath(resolveAgentDir(params.nextConfig, normalizedAgentId)),
   );
 }
 

@@ -6,16 +6,17 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {
-  resolveDefaultAgentId,
   resolveAgentWorkspaceDir,
   resolveAgentDir,
   resolveAgentEffectiveModelPrimary,
+  resolveImplicitSingleAgentId,
 } from "../agents/agent-scope.js";
 import { DEFAULT_PROVIDER, DEFAULT_MODEL } from "../agents/defaults.js";
 import { parseModelRef } from "../agents/model-selection.js";
 import { runEmbeddedPiAgent } from "../agents/pi-embedded.js";
 import type { OpenClawConfig } from "../config/config.js";
 import { createSubsystemLogger } from "../logging/subsystem.js";
+import { normalizeAgentId } from "../routing/session-key.js";
 
 const log = createSubsystemLogger("llm-slug-generator");
 
@@ -25,11 +26,18 @@ const log = createSubsystemLogger("llm-slug-generator");
 export async function generateSlugViaLLM(params: {
   sessionContent: string;
   cfg: OpenClawConfig;
+  agentId?: string;
 }): Promise<string | null> {
   let tempSessionFile: string | null = null;
 
   try {
-    const agentId = resolveDefaultAgentId(params.cfg);
+    const agentId = params.agentId?.trim()
+      ? normalizeAgentId(params.agentId)
+      : resolveImplicitSingleAgentId(params.cfg);
+    if (!agentId) {
+      log.warn("Skipping LLM slug generation because no agent could be resolved.");
+      return null;
+    }
     const workspaceDir = resolveAgentWorkspaceDir(params.cfg, agentId);
     const agentDir = resolveAgentDir(params.cfg, agentId);
 

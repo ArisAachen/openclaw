@@ -739,8 +739,7 @@ OpenClaw 在以下位置存储**每个智能体的**认证配置文件（OAuth +
 
 - `agents.list[]`：每智能体覆盖。
   - `id`：稳定的智能体 id（必需）。
-  - `default`：可选；当设置多个时，第一个获胜并记录警告。
-    如果未设置，列表中的**第一个条目**为默认智能体。
+  - `default`：遗留字段。路由不再使用它；请显式配置 `entrypoints.<surface>.agentId` 和/或顶级 `bindings`。
   - `name`：智能体的显示名称。
   - `workspace`：默认 `~/.openclaw/workspace-<agentId>`（对于 `main`，回退到 `agents.defaults.workspace`）。
   - `agentDir`：默认 `~/.openclaw/agents/<agentId>/agent`。
@@ -777,7 +776,9 @@ OpenClaw 在以下位置存储**每个智能体的**认证配置文件（OAuth +
 3. `match.teamId`
 4. `match.accountId`（精确匹配，无 peer/guild/team）
 5. `match.accountId: "*"`（渠道范围，无 peer/guild/team）
-6. 默认智能体（`agents.list[].default`，否则第一个列表条目，否则 `"main"`）
+6. 显式入口点智能体（`entrypoints.<surface>.agentId`，如果该入口点定义）
+7. 仅当 `agents.list` 为空时回退到内建 `main`
+8. 否则路由直接失败
 
 在每个匹配层级内，`bindings` 中的第一个匹配条目获胜。
 
@@ -1981,8 +1982,11 @@ Z.AI 模型可通过 `zai/<model>` 使用（例如 `zai/glm-4.7`），需要环�
 每智能体心跳：
 
 - 设置 `agents.list[].heartbeat` 为特定智能体启用或覆盖心跳设置。
-- 如果任何智能体条目定义了 `heartbeat`，**仅那些智能体**运行心跳；默认值
-  成为那些智能体的共享基线。
+- `agents.defaults.heartbeat` 是所有已配置智能体共享的心跳基线。
+- 如果只想让一个智能体运行心跳，不要设置 `agents.defaults.heartbeat`，
+  而只在该智能体上定义 `heartbeat`。
+- `entrypoints.heartbeat.agentId` 用于选择未显式提供 `agentId` 或
+  `sessionKey` 时的心跳运行目标智能体。
 
 心跳运行完整的智能体轮次。较短的间隔消耗更多 token；请注意
 `every`，保持 `HEARTBEAT.md` 精简，和/或选择更便宜的 `model`。

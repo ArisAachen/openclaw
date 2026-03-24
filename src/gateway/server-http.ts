@@ -37,6 +37,7 @@ import { applyHookMappings } from "./hooks-mapping.js";
 import {
   extractHookToken,
   getHookAgentPolicyError,
+  getHookAgentResolutionError,
   getHookChannelError,
   type HookAgentDispatchPayload,
   type HooksConfigResolved,
@@ -553,10 +554,6 @@ export function createHooksRequestHandler(
         sendJson(res, 400, { ok: false, error: normalized.error });
         return true;
       }
-      if (!isHookAgentAllowed(hooksConfig, normalized.value.agentId)) {
-        sendJson(res, 400, { ok: false, error: getHookAgentPolicyError() });
-        return true;
-      }
       const sessionKey = resolveHookSessionKey({
         hooksConfig,
         source: "request",
@@ -566,7 +563,25 @@ export function createHooksRequestHandler(
         sendJson(res, 400, { ok: false, error: sessionKey.error });
         return true;
       }
-      const targetAgentId = resolveHookTargetAgentId(hooksConfig, normalized.value.agentId);
+      const targetAgentId = resolveHookTargetAgentId({
+        hooksConfig,
+        agentId: normalized.value.agentId,
+        sessionKey: sessionKey.value,
+      });
+      if (!targetAgentId) {
+        sendJson(res, 400, {
+          ok: false,
+          error: getHookAgentResolutionError({
+            agentId: normalized.value.agentId,
+            sessionKey: sessionKey.value,
+          }),
+        });
+        return true;
+      }
+      if (!isHookAgentAllowed(hooksConfig, targetAgentId)) {
+        sendJson(res, 400, { ok: false, error: getHookAgentPolicyError() });
+        return true;
+      }
       const replayKey = buildHookReplayCacheKey({
         pathKey: "agent",
         token,
@@ -637,10 +652,6 @@ export function createHooksRequestHandler(
             sendJson(res, 400, { ok: false, error: getHookChannelError() });
             return true;
           }
-          if (!isHookAgentAllowed(hooksConfig, mapped.action.agentId)) {
-            sendJson(res, 400, { ok: false, error: getHookAgentPolicyError() });
-            return true;
-          }
           const sessionKey = resolveHookSessionKey({
             hooksConfig,
             source: "mapping",
@@ -650,7 +661,25 @@ export function createHooksRequestHandler(
             sendJson(res, 400, { ok: false, error: sessionKey.error });
             return true;
           }
-          const targetAgentId = resolveHookTargetAgentId(hooksConfig, mapped.action.agentId);
+          const targetAgentId = resolveHookTargetAgentId({
+            hooksConfig,
+            agentId: mapped.action.agentId,
+            sessionKey: sessionKey.value,
+          });
+          if (!targetAgentId) {
+            sendJson(res, 400, {
+              ok: false,
+              error: getHookAgentResolutionError({
+                agentId: mapped.action.agentId,
+                sessionKey: sessionKey.value,
+              }),
+            });
+            return true;
+          }
+          if (!isHookAgentAllowed(hooksConfig, targetAgentId)) {
+            sendJson(res, 400, { ok: false, error: getHookAgentPolicyError() });
+            return true;
+          }
           const normalizedDispatchSessionKey = normalizeHookDispatchSessionKey({
             sessionKey: sessionKey.value,
             targetAgentId,

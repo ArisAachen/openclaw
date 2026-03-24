@@ -42,12 +42,16 @@ describe("Ghost reminder bug (issue #13317)", () => {
     const cfg: OpenClawConfig = {
       agents: {
         defaults: {
+          state: params.tmpDir,
           workspace: params.tmpDir,
           heartbeat: {
             every: "5m",
             target: params.target ?? "telegram",
           },
         },
+      },
+      entrypoints: {
+        heartbeat: { agentId: "main" },
       },
       channels: { telegram: { allowFrom: ["*"] } },
       session: { store: params.storePath },

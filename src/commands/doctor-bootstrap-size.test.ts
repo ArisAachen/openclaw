@@ -2,8 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenClawConfig } from "../config/config.js";
 
 const note = vi.hoisted(() => vi.fn());
-const resolveAgentWorkspaceDir = vi.hoisted(() => vi.fn(() => "/tmp/workspace"));
-const resolveDefaultAgentId = vi.hoisted(() => vi.fn(() => "main"));
+const resolveCliWorkspaceDir = vi.hoisted(() => vi.fn(() => "/tmp/workspace"));
 const resolveBootstrapContextForRun = vi.hoisted(() => vi.fn());
 const resolveBootstrapMaxChars = vi.hoisted(() => vi.fn(() => 20_000));
 const resolveBootstrapTotalMaxChars = vi.hoisted(() => vi.fn(() => 150_000));
@@ -12,9 +11,8 @@ vi.mock("../terminal/note.js", () => ({
   note,
 }));
 
-vi.mock("../agents/agent-scope.js", () => ({
-  resolveAgentWorkspaceDir,
-  resolveDefaultAgentId,
+vi.mock("../agents/agent-paths.js", () => ({
+  resolveCliWorkspaceDir,
 }));
 
 vi.mock("../agents/bootstrap-files.js", () => ({

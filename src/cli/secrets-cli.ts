@@ -124,10 +124,7 @@ export function registerSecretsCli(program: Command) {
       "Skip provider setup and only map credential fields to existing providers",
       false,
     )
-    .option(
-      "--agent <id>",
-      "Agent id for auth-profiles targets (default: configured default agent)",
-    )
+    .option("--agent <id>", "Agent id for auth-profiles targets (default: resolved CLI agent)")
     .option("--plan-out <path>", "Write generated plan JSON to a file")
     .option("--json", "Output JSON", false)
     .action(async (opts: SecretsConfigureOptions) => {

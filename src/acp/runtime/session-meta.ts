@@ -49,9 +49,7 @@ export function resolveSessionStorePathForAcp(params: {
 }): { cfg: OpenClawConfig; storePath: string } {
   const cfg = params.cfg ?? loadConfig();
   const parsed = parseAgentSessionKey(params.sessionKey);
-  const storePath = resolveStorePath(cfg.session?.store, {
-    agentId: parsed?.agentId,
-  });
+  const storePath = resolveStorePath({ config: cfg, agentId: parsed?.agentId });
   return { cfg, storePath };
 }
 

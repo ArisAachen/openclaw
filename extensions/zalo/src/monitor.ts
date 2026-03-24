@@ -453,7 +453,6 @@ async function processMessageWithPipeline(params: ZaloMessagePipelineParams): Pr
       id: chatId,
     },
     runtime: core.channel,
-    sessionStore: config.session?.store,
   });
 
   if (

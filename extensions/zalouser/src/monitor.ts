@@ -524,8 +524,9 @@ async function processMessage(
   }
 
   const fromLabel = isGroup ? groupName || `group:${chatId}` : senderName || `user:${senderId}`;
-  const storePath = core.channel.session.resolveStorePath(config.session?.store, {
+  const storePath = core.channel.session.resolveStorePath({
     agentId: route.agentId,
+    config,
   });
   const inboundSessionKey = resolveZalouserInboundSessionKey({
     core,

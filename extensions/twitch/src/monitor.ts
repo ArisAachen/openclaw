@@ -88,8 +88,9 @@ async function processTwitchMessage(params: {
     OriginatingTo: `twitch:channel:${message.channel}`,
   });
 
-  const storePath = core.channel.session.resolveStorePath(cfg.session?.store, {
+  const storePath = core.channel.session.resolveStorePath({
     agentId: route.agentId,
+    config: cfg,
   });
   await core.channel.session.recordInboundSession({
     storePath,

@@ -1,8 +1,4 @@
-import {
-  resolveAgentDir,
-  resolveDefaultAgentId,
-  resolveSessionAgentId,
-} from "../../agents/agent-scope.js";
+import { resolveAgentDir, resolveSessionAgentId } from "../../agents/agent-scope.js";
 import { lookupContextTokens } from "../../agents/context.js";
 import { DEFAULT_CONTEXT_TOKENS } from "../../agents/defaults.js";
 import {
@@ -61,10 +57,14 @@ export async function persistInlineDirectives(params: {
     agentCfg,
   } = params;
   let { provider, model } = params;
-  const activeAgentId = sessionKey
-    ? resolveSessionAgentId({ sessionKey, config: cfg })
-    : resolveDefaultAgentId(cfg);
-  const agentDir = resolveAgentDir(cfg, activeAgentId);
+  const agentDir =
+    params.agentDir ??
+    (sessionKey ? resolveAgentDir(cfg, resolveSessionAgentId({ sessionKey, config: cfg })) : null);
+  if (!agentDir) {
+    throw new Error(
+      "Cannot persist inline directives without an agent-scoped session or agentDir.",
+    );
+  }
 
   if (sessionEntry && sessionStore && sessionKey) {
     const prevElevatedLevel =

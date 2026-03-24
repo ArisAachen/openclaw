@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { resolveDefaultAgentId } from "../agents/agent-scope.js";
+import { listAgentIds } from "../agents/agent-scope.js";
+import { resolveAuthStorePath } from "../agents/auth-profiles/paths.js";
 import type { OpenClawConfig } from "../config/config.js";
 import { createConfigIO } from "../config/config.js";
 import { collectIncludePathsRecursive } from "../config/includes-scan.js";
@@ -8,6 +9,7 @@ import { resolveConfigPath, resolveOAuthDir, resolveStateDir } from "../config/p
 import { readChannelAllowFromStore } from "../pairing/pairing-store.js";
 import { runExec } from "../process/exec.js";
 import { DEFAULT_ACCOUNT_ID, normalizeAgentId } from "../routing/session-key.js";
+import { resolveUserPath } from "../utils.js";
 import { createIcaclsResetCommand, formatIcaclsResetCommand, type ExecFn } from "./windows-acl.js";
 
 export type SecurityFixChmodAction = {
@@ -302,6 +304,25 @@ function applyConfigFixes(params: { cfg: OpenClawConfig; env: NodeJS.ProcessEnv 
   return { cfg: next, changes, policyFlips };
 }
 
+function resolveAgentStateDirForSecurity(
+  cfg: OpenClawConfig,
+  stateDir: string,
+  agentId: string,
+): string {
+  const normalizedAgentId = normalizeAgentId(agentId);
+  const configuredState = cfg.agents?.list?.find(
+    (entry) => normalizeAgentId(entry.id) === normalizedAgentId,
+  )?.state;
+  if (typeof configuredState === "string" && configuredState.trim()) {
+    return resolveUserPath(configuredState);
+  }
+  const defaultState = cfg.agents?.defaults?.state;
+  if (typeof defaultState === "string" && defaultState.trim()) {
+    return resolveUserPath(defaultState);
+  }
+  return path.join(stateDir, "agents", "state", normalizedAgentId);
+}
+
 async function chmodCredentialsAndAgentState(params: {
   env: NodeJS.ProcessEnv;
   stateDir: string;
@@ -329,32 +350,19 @@ async function chmodCredentialsAndAgentState(params: {
     params.actions.push(await safeChmod({ path: p, mode: 0o600, require: "file" }));
   }
 
-  const ids = new Set<string>();
-  ids.add(resolveDefaultAgentId(params.cfg));
-  const list = Array.isArray(params.cfg.agents?.list) ? params.cfg.agents?.list : [];
-  for (const agent of list ?? []) {
-    if (!agent || typeof agent !== "object") {
-      continue;
-    }
-    const id =
-      typeof (agent as { id?: unknown }).id === "string" ? (agent as { id: string }).id.trim() : "";
-    if (id) {
-      ids.add(id);
-    }
-  }
-
-  for (const agentId of ids) {
+  for (const agentId of listAgentIds(params.cfg)) {
     const normalizedAgentId = normalizeAgentId(agentId);
-    const agentRoot = path.join(params.stateDir, "agents", normalizedAgentId);
-    const agentDir = path.join(agentRoot, "agent");
-    const sessionsDir = path.join(agentRoot, "sessions");
+    const agentDir = resolveAgentStateDirForSecurity(
+      params.cfg,
+      params.stateDir,
+      normalizedAgentId,
+    );
+    const sessionsDir = path.join(agentDir, "sessions");
 
-    // eslint-disable-next-line no-await-in-loop
-    params.actions.push(await safeChmod({ path: agentRoot, mode: 0o700, require: "dir" }));
     // eslint-disable-next-line no-await-in-loop
     params.actions.push(await params.applyPerms({ path: agentDir, mode: 0o700, require: "dir" }));
 
-    const authPath = path.join(agentDir, "auth-profiles.json");
+    const authPath = resolveAuthStorePath(agentDir);
     // eslint-disable-next-line no-await-in-loop
     params.actions.push(await params.applyPerms({ path: authPath, mode: 0o600, require: "file" }));
 

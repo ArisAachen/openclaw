@@ -1,9 +1,7 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { OpenClawConfig } from "../config/config.js";
-import { resolveStateDir } from "../config/paths.js";
 import { resolveRunWorkspaceDir } from "./workspace-run.js";
-import { resolveDefaultAgentWorkspaceDir } from "./workspace.js";
 
 describe("resolveRunWorkspaceDir", () => {
   it("resolves explicit workspace values without fallback", () => {
@@ -60,17 +58,14 @@ describe("resolveRunWorkspaceDir", () => {
     expect(result.workspaceDir).toBe(path.resolve(defaultWorkspace));
   });
 
-  it("falls back to built-in main workspace when config is unavailable", () => {
-    const result = resolveRunWorkspaceDir({
-      workspaceDir: null,
-      sessionKey: "agent:main:subagent:test",
-      config: undefined,
-    });
-
-    expect(result.usedFallback).toBe(true);
-    expect(result.fallbackReason).toBe("missing");
-    expect(result.agentId).toBe("main");
-    expect(result.workspaceDir).toBe(path.resolve(resolveDefaultAgentWorkspaceDir(process.env)));
+  it("throws when config is unavailable and no workspace fallback is configured", () => {
+    expect(() =>
+      resolveRunWorkspaceDir({
+        workspaceDir: null,
+        sessionKey: "agent:main:subagent:test",
+        config: undefined,
+      }),
+    ).toThrow('Missing workspace for agent "main"');
   });
 
   it("throws for malformed agent session keys", () => {
@@ -83,19 +78,15 @@ describe("resolveRunWorkspaceDir", () => {
     ).toThrow("Malformed agent session key");
   });
 
-  it("uses explicit agent id for per-agent fallback when config is unavailable", () => {
-    const result = resolveRunWorkspaceDir({
-      workspaceDir: undefined,
-      sessionKey: "definitely-not-a-valid-session-key",
-      agentId: "research",
-      config: undefined,
-    });
-
-    expect(result.agentId).toBe("research");
-    expect(result.agentIdSource).toBe("explicit");
-    expect(result.workspaceDir).toBe(
-      path.resolve(resolveStateDir(process.env), "workspace-research"),
-    );
+  it("throws when explicit agent id has no configured workspace", () => {
+    expect(() =>
+      resolveRunWorkspaceDir({
+        workspaceDir: undefined,
+        sessionKey: "definitely-not-a-valid-session-key",
+        agentId: "research",
+        config: undefined,
+      }),
+    ).toThrow('Missing workspace for agent "research"');
   });
 
   it("throws for malformed agent session keys even when config has a default agent", () => {

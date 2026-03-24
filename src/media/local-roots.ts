@@ -1,5 +1,5 @@
 import path from "node:path";
-import { resolveAgentWorkspaceDir } from "../agents/agent-scope.js";
+import { resolveOptionalAgentWorkspaceDir } from "../agents/agent-scope.js";
 import type { OpenClawConfig } from "../config/config.js";
 import { resolveStateDir } from "../config/paths.js";
 import { resolvePreferredOpenClawTmpDir } from "../infra/tmp-openclaw-dir.js";
@@ -44,7 +44,7 @@ export function getAgentScopedMediaLocalRoots(
   if (!agentId?.trim()) {
     return roots;
   }
-  const workspaceDir = resolveAgentWorkspaceDir(cfg, agentId);
+  const workspaceDir = resolveOptionalAgentWorkspaceDir(cfg, agentId);
   if (!workspaceDir) {
     return roots;
   }

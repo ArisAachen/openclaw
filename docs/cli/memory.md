@@ -35,7 +35,7 @@ openclaw memory index --agent main --verbose
 
 `memory status` and `memory index`:
 
-- `--agent <id>`: scope to a single agent. Without it, these commands run for each configured agent; if no agent list is configured, they fall back to the default agent.
+- `--agent <id>`: scope to a single agent. Without it, these commands run for each configured agent; if no agent list is configured, they use built-in `main`.
 - `--verbose`: emit detailed logs during probes and indexing.
 
 `memory status`:
@@ -53,7 +53,7 @@ openclaw memory index --agent main --verbose
 - Query input: pass either positional `[query]` or `--query <text>`.
 - If both are provided, `--query` wins.
 - If neither is provided, the command exits with an error.
-- `--agent <id>`: scope to a single agent (default: the default agent).
+- `--agent <id>`: scope to a single agent (default: the resolved CLI agent).
 - `--max-results <n>`: limit the number of results returned.
 - `--min-score <n>`: filter out low-score matches.
 - `--json`: print JSON results.

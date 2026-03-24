@@ -4,8 +4,15 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { VoiceCallTtsConfig } from "./config.js";
 
 export type CoreConfig = {
+  agents?: {
+    list?: Array<{ id?: string; [key: string]: unknown }>;
+    [key: string]: unknown;
+  };
+  entrypoints?: Record<string, { agentId?: string; [key: string]: unknown }>;
   session?: {
-    store?: string;
+    scope?: "per-sender" | "global";
+    mainKey?: string;
+    [key: string]: unknown;
   };
   messages?: {
     tts?: VoiceCallTtsConfig;
@@ -48,7 +55,7 @@ type CoreAgentDeps = {
   }>;
   resolveAgentTimeoutMs: (opts: { cfg: CoreConfig }) => number;
   ensureAgentWorkspace: (params?: { dir: string }) => Promise<void>;
-  resolveStorePath: (store?: string, opts?: { agentId?: string }) => string;
+  resolveStorePath: (opts?: { agentId?: string; config?: CoreConfig }) => string;
   loadSessionStore: (storePath: string) => Record<string, unknown>;
   saveSessionStore: (storePath: string, store: Record<string, unknown>) => Promise<void>;
   resolveSessionFilePath: (

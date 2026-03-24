@@ -216,6 +216,7 @@ export const testState = {
   agentConfig: undefined as Record<string, unknown> | undefined,
   agentsConfig: undefined as Record<string, unknown> | undefined,
   bindingsConfig: undefined as AgentBinding[] | undefined,
+  entrypointsConfig: undefined as Record<string, unknown> | undefined,
   channelsConfig: undefined as Record<string, unknown> | undefined,
   sessionStorePath: undefined as string | undefined,
   sessionConfig: undefined as Record<string, unknown> | undefined,
@@ -424,6 +425,32 @@ vi.mock("../config/config.js", async () => {
       const fileBindings = Array.isArray(fileConfig.bindings)
         ? (fileConfig.bindings as AgentBinding[])
         : undefined;
+      const fileEntrypoints =
+        fileConfig.entrypoints &&
+        typeof fileConfig.entrypoints === "object" &&
+        !Array.isArray(fileConfig.entrypoints)
+          ? ({ ...(fileConfig.entrypoints as Record<string, unknown>) } as Record<string, unknown>)
+          : {};
+      const mergedEntrypoints = {
+        ...fileEntrypoints,
+        ...testState.entrypointsConfig,
+      };
+      const agentList = Array.isArray((agents as { list?: unknown[] }).list)
+        ? ((agents as { list?: Array<{ id?: unknown }> }).list ?? [])
+        : [];
+      const firstAgentId =
+        typeof agentList[0]?.id === "string" ? String(agentList[0].id).trim() : "main";
+      const fallbackEntrypointAgentId = firstAgentId || "main";
+      if (!mergedEntrypoints.gateway_ui) {
+        mergedEntrypoints.gateway_ui = { agentId: fallbackEntrypointAgentId };
+      }
+      if (!mergedEntrypoints.hooks) {
+        mergedEntrypoints.hooks = { agentId: fallbackEntrypointAgentId };
+      }
+      if (!mergedEntrypoints.cron) {
+        mergedEntrypoints.cron = { agentId: fallbackEntrypointAgentId };
+      }
+      const entrypoints = Object.keys(mergedEntrypoints).length > 0 ? mergedEntrypoints : undefined;
 
       const fileChannels =
         fileConfig.channels &&
@@ -513,6 +540,7 @@ vi.mock("../config/config.js", async () => {
         ...fileConfig,
         agents,
         bindings: testState.bindingsConfig ?? fileBindings,
+        entrypoints,
         channels,
         session,
         gateway,

@@ -228,9 +228,7 @@ export async function processDiscordMessage(ctx: DiscordMessagePreflightContext)
     isGuild: isGuildMessage,
     channelTopic: channelInfo?.topic,
   });
-  const storePath = resolveStorePath(cfg.session?.store, {
-    agentId: route.agentId,
-  });
+  const storePath = resolveStorePath({ config: cfg, agentId: route.agentId });
   const envelopeOptions = resolveEnvelopeFormatOptions(cfg);
   const previousTimestamp = readSessionUpdatedAt({
     storePath,

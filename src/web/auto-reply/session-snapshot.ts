@@ -33,7 +33,7 @@ export function getSessionSnapshot(
       { From: from, To: "", Body: "" },
       normalizeMainKey(sessionCfg?.mainKey),
     );
-  const store = loadSessionStore(resolveStorePath(sessionCfg?.store));
+  const store = loadSessionStore(resolveStorePath({ config: cfg }));
   const entry = store[key];
 
   const isThread = resolveThreadFlag({

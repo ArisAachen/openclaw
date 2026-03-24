@@ -55,6 +55,8 @@ vi.mock("../../config/config.js", async () => {
 
 vi.mock("../../agents/agent-scope.js", () => ({
   listAgentIds: () => ["main"],
+  resolveEntrypointAgentId: () => "main",
+  resolveAgentStateDir: (_cfg: unknown, agentId: string) => `/tmp/openclaw-state/${agentId}`,
 }));
 
 vi.mock("../../infra/agent-events.js", () => ({

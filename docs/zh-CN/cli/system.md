@@ -29,7 +29,7 @@ openclaw system presence
 
 ## `system event`
 
-在**主**会话上入队系统事件。下一次心跳会将其作为 `System:` 行注入到提示中。使用 `--mode now` 立即触发心跳；`next-heartbeat` 等待下一个计划的心跳时刻。
+在 `entrypoints.cron.agentId` 对应智能体的主会话上入队系统事件。该智能体的下一次心跳会将其作为 `System:` 行注入到提示中。使用 `--mode now` 会为同一个智能体立即请求一次心跳；`next-heartbeat` 等待下一个计划的心跳时刻。
 
 标志：
 

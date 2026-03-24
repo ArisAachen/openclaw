@@ -1645,8 +1645,9 @@ export async function monitorMattermostProvider(opts: MonitorMattermostOpts = {}
 
     if (kind === "direct") {
       const sessionCfg = cfg.session;
-      const storePath = core.channel.session.resolveStorePath(sessionCfg?.store, {
+      const storePath = core.channel.session.resolveStorePath({
         agentId: route.agentId,
+        config: cfg,
       });
       await core.channel.session.updateLastRoute({
         storePath,

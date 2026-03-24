@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { getAcpSessionManager } from "../acp/control-plane/manager.js";
-import { resolveDefaultAgentId } from "../agents/agent-scope.js";
 import { clearBootstrapSnapshot } from "../agents/bootstrap-cache.js";
 import { abortEmbeddedPiRun, waitForEmbeddedPiRunEnd } from "../agents/pi-embedded.js";
 import { stopSubagentsForRequester } from "../auto-reply/reply/abort.js";
@@ -21,6 +20,7 @@ import {
   normalizeAgentId,
   parseAgentSessionKey,
 } from "../routing/session-key.js";
+import { requireGatewayUiAgentId } from "./entrypoint-agent.js";
 import { ErrorCodes, errorShape } from "./protocol/index.js";
 import {
   archiveSessionTranscripts,
@@ -253,10 +253,16 @@ export async function performGatewaySessionReset(params: {
 > {
   const { cfg, target, storePath } = (() => {
     const cfg = loadConfig();
-    const target = resolveGatewaySessionStoreTarget({ cfg, key: params.key });
+    const target = resolveGatewaySessionStoreTarget({
+      cfg,
+      key: params.key,
+      fallbackAgentId: requireGatewayUiAgentId(cfg),
+    });
     return { cfg, target, storePath: target.storePath };
   })();
-  const { entry, legacyKey, canonicalKey } = loadSessionEntry(params.key);
+  const { entry, legacyKey, canonicalKey } = loadSessionEntry(params.key, {
+    fallbackAgentId: requireGatewayUiAgentId(cfg),
+  });
   const hadExistingEntry = Boolean(entry);
   const hookEvent = createInternalHookEvent(
     "command",
@@ -290,11 +296,12 @@ export async function performGatewaySessionReset(params: {
       cfg,
       key: params.key,
       store,
+      fallbackAgentId: target.agentId,
     });
     const currentEntry = store[primaryKey];
     const resetEntry = stripRuntimeModelState(currentEntry);
     const parsed = parseAgentSessionKey(primaryKey);
-    const sessionAgentId = normalizeAgentId(parsed?.agentId ?? resolveDefaultAgentId(cfg));
+    const sessionAgentId = parsed?.agentId ? normalizeAgentId(parsed.agentId) : target.agentId;
     const resolvedModel = resolveSessionModelRef(cfg, resetEntry, sessionAgentId);
     oldSessionId = currentEntry?.sessionId;
     oldSessionFile = currentEntry?.sessionFile;

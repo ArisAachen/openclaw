@@ -767,16 +767,26 @@ export const FIELD_HELP: Record<string, string> = {
     "Optional per-provider overrides for billing backoff (hours).",
   "auth.cooldowns.billingMaxHours": "Cap (hours) for billing backoff (default: 24).",
   "auth.cooldowns.failureWindowHours": "Failure window (hours) for backoff counters (default: 24).",
+  entrypoints:
+    "Named entrypoint-to-agent mapping used when a caller does not provide an explicit agentId and no binding or session agent resolves first.",
+  "entrypoints.*.agentId":
+    "Agent id selected for this entrypoint when routing needs an explicit fallback for that surface or caller. Use this to pin gateway/UI-style entrypoints to a specific agent instead of relying on implicit defaults.",
+  "agents.defaults.state":
+    "Default per-agent state directory. This is an exact path value; omit it to fall back to OPENCLAW_STATE_DIR/agents/state/{agentId}.",
+  "agents.defaults.profile":
+    "Default per-agent profile directory. This is an exact path value; omit it to fall back to OPENCLAW_STATE_DIR/agents/profile/{agentId}.",
   "agents.defaults.workspace":
     "Default workspace path exposed to agent runtime tools for filesystem context and repo-aware behavior. Set this explicitly when running from wrappers so path resolution stays deterministic.",
+  "agents.list[].state":
+    "Per-agent state directory override. Use this for agent-owned runtime state such as sessions, auth state, and local caches.",
+  "agents.list[].profile":
+    "Per-agent profile directory override. Use this when multiple agents should not share profile-scoped identity or credential material.",
   "agents.defaults.bootstrapMaxChars":
     "Max characters of each workspace bootstrap file injected into the system prompt before truncation (default: 20000).",
   "agents.defaults.bootstrapTotalMaxChars":
     "Max total characters across all injected workspace bootstrap files (default: 150000).",
   "agents.defaults.bootstrapPromptTruncationWarning":
     'Inject agent-visible warning text when bootstrap files are truncated: "off", "once" (default), or "always".',
-  "agents.defaults.repoRoot":
-    "Optional repository root shown in the system prompt runtime line (overrides auto-detect).",
   "agents.defaults.envelopeTimezone":
     'Timezone for message envelopes ("utc", "local", "user", or an IANA timezone string).',
   "agents.defaults.envelopeTimestamp":
@@ -1118,8 +1128,6 @@ export const FIELD_HELP: Record<string, string> = {
     "Defines reset policy for thread-scoped sessions, including focused channel thread workflows. Use this when thread sessions should expire faster or slower than other chat types.",
   "session.resetByChannel":
     "Provides channel-specific reset overrides keyed by provider/channel id for fine-grained behavior control. Use this only when one channel needs exceptional reset behavior beyond type-level policies.",
-  "session.store":
-    "Sets the session storage file path used to persist session records across restarts. Use an explicit path only when you need custom disk layout, backup routing, or mounted-volume storage.",
   "session.typingIntervalSeconds":
     "Controls interval for repeated typing indicators while replies are being prepared in typing-capable channels. Increase to reduce chatty updates or decrease for more active typing feedback.",
   "session.typingMode":

@@ -33,6 +33,7 @@ import { assertNoPathAliasEscape } from "../../infra/path-alias-guards.js";
 import { isNotFoundPathError } from "../../infra/path-guards.js";
 import { DEFAULT_AGENT_ID, normalizeAgentId } from "../../routing/session-key.js";
 import { resolveUserPath } from "../../utils.js";
+import { requireGatewayUiAgentId } from "../entrypoint-agent.js";
 import {
   ErrorCodes,
   errorShape,
@@ -107,12 +108,14 @@ type ResolvedAgentWorkspaceFilePath =
       requestPath: string;
       ioPath: string;
       workspaceReal: string;
+      viaAlias: boolean;
     }
   | {
       kind: "missing";
       requestPath: string;
       ioPath: string;
       workspaceReal: string;
+      viaAlias: false;
     }
   | {
       kind: "invalid";
@@ -138,6 +141,7 @@ function resolveNotFoundWorkspaceFilePathResult(params: {
       requestPath: params.requestPath,
       ioPath: params.ioPath,
       workspaceReal: params.workspaceReal,
+      viaAlias: false,
     };
   }
   return { kind: "invalid", requestPath: params.requestPath, reason: "file not found" };
@@ -232,7 +236,7 @@ async function resolveAgentWorkspaceFilePath(params: {
     if (targetStat.nlink > 1) {
       return { kind: "invalid", requestPath, reason: "hardlinked file path not allowed" };
     }
-    return { kind: "ready", requestPath, ioPath: targetReal, workspaceReal };
+    return { kind: "ready", requestPath, ioPath: targetReal, workspaceReal, viaAlias: true };
   }
 
   if (!candidateLstat.isFile()) {
@@ -243,7 +247,7 @@ async function resolveAgentWorkspaceFilePath(params: {
   }
 
   const targetReal = await fs.realpath(candidatePath).catch(() => candidatePath);
-  return { kind: "ready", requestPath, ioPath: targetReal, workspaceReal };
+  return { kind: "ready", requestPath, ioPath: targetReal, workspaceReal, viaAlias: false };
 }
 
 async function statFileSafely(filePath: string): Promise<FileMeta | null> {
@@ -470,7 +474,9 @@ export const agentsHandlers: GatewayRequestHandlers = {
     }
 
     const cfg = loadConfig();
-    const result = listAgentsForGateway(cfg);
+    const result = listAgentsForGateway(cfg, {
+      fallbackAgentId: requireGatewayUiAgentId(cfg),
+    });
     respond(true, result, undefined);
   },
   "agents.create": async ({ params, respond }) => {
@@ -729,6 +735,10 @@ export const agentsHandlers: GatewayRequestHandlers = {
       name,
     });
     if (!resolvedPath) {
+      return;
+    }
+    if (resolvedPath.viaAlias) {
+      respondWorkspaceFileUnsafe(respond, name);
       return;
     }
     const content = String(params.content ?? "");

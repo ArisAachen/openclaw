@@ -1,4 +1,4 @@
-import { resolveAgentWorkspaceDir, resolveDefaultAgentId } from "../agents/agent-scope.js";
+import { resolveCliWorkspaceDir } from "../agents/agent-paths.js";
 import {
   buildBootstrapInjectionStats,
   analyzeBootstrapBudget,
@@ -31,7 +31,7 @@ function formatCauses(causes: Array<"per-file-limit" | "total-limit">): string {
 }
 
 export async function noteBootstrapFileSize(cfg: OpenClawConfig) {
-  const workspaceDir = resolveAgentWorkspaceDir(cfg, resolveDefaultAgentId(cfg));
+  const workspaceDir = resolveCliWorkspaceDir(cfg);
   const bootstrapMaxChars = resolveBootstrapMaxChars(cfg);
   const bootstrapTotalMaxChars = resolveBootstrapTotalMaxChars(cfg);
   const { bootstrapFiles, contextFiles } = await resolveBootstrapContextForRun({

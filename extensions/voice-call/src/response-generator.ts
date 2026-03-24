@@ -32,6 +32,46 @@ type SessionEntry = {
   updatedAt: number;
 };
 
+const DEFAULT_VOICE_CALL_AGENT_ID = "main";
+const VOICE_CALL_ENTRYPOINT = "voice_call";
+
+function normalizeAgentId(raw: string): string {
+  return raw.trim().toLowerCase();
+}
+
+export function resolveVoiceCallAgentId(cfg: CoreConfig): string {
+  const configuredAgentIds = Array.isArray(cfg.agents?.list)
+    ? Array.from(
+        new Set(
+          cfg.agents.list
+            .map((entry) => (typeof entry?.id === "string" ? normalizeAgentId(entry.id) : ""))
+            .filter(Boolean),
+        ),
+      )
+    : [];
+
+  const entrypointAgentIdRaw = cfg.entrypoints?.[VOICE_CALL_ENTRYPOINT]?.agentId;
+  if (typeof entrypointAgentIdRaw === "string" && entrypointAgentIdRaw.trim()) {
+    const entrypointAgentId = normalizeAgentId(entrypointAgentIdRaw);
+    if (configuredAgentIds.length > 0 && !configuredAgentIds.includes(entrypointAgentId)) {
+      throw new Error(
+        `entrypoints.${VOICE_CALL_ENTRYPOINT}.agentId "${entrypointAgentId}" must reference a configured agent.`,
+      );
+    }
+    return entrypointAgentId;
+  }
+
+  if (configuredAgentIds.length === 0) {
+    return DEFAULT_VOICE_CALL_AGENT_ID;
+  }
+  if (configuredAgentIds.length === 1) {
+    return configuredAgentIds[0];
+  }
+  throw new Error(
+    `Missing entrypoints.${VOICE_CALL_ENTRYPOINT}.agentId. Configure the voice-call entrypoint explicitly when multiple agents are configured.`,
+  );
+}
+
 /**
  * Generate a voice response using the embedded Pi agent with full tool support.
  * Uses the same agent infrastructure as messaging for consistent behavior.
@@ -59,10 +99,18 @@ export async function generateVoiceResponse(
   // Build voice-specific session key based on phone number
   const normalizedPhone = from.replace(/\D/g, "");
   const sessionKey = `voice:${normalizedPhone}`;
-  const agentId = "main";
+  let agentId: string;
+  try {
+    agentId = resolveVoiceCallAgentId(cfg);
+  } catch (err) {
+    return {
+      text: null,
+      error: err instanceof Error ? err.message : "Unable to resolve voice-call agent",
+    };
+  }
 
   // Resolve paths
-  const storePath = deps.resolveStorePath(cfg.session?.store, { agentId });
+  const storePath = deps.resolveStorePath({ agentId, config: cfg });
   const agentDir = deps.resolveAgentDir(cfg, agentId);
   const workspaceDir = deps.resolveAgentWorkspaceDir(cfg, agentId);
 

@@ -281,7 +281,7 @@ export function createSessionStatusTool(opts?: {
       let agentId = isExplicitAgentKey
         ? resolveAgentIdFromSessionKey(requestedKeyRaw)
         : requesterAgentId;
-      let storePath = resolveStorePath(cfg.session?.store, { agentId });
+      let storePath = resolveStorePath({ config: cfg, agentId });
       let store = loadSessionStore(storePath);
 
       // Resolve against the requester-scoped store first to avoid leaking default agent data.
@@ -303,7 +303,7 @@ export function createSessionStatusTool(opts?: {
           ensureAgentAccess(resolveAgentIdFromSessionKey(resolvedKey));
           requestedKeyRaw = resolvedKey;
           agentId = resolveAgentIdFromSessionKey(resolvedKey);
-          storePath = resolveStorePath(cfg.session?.store, { agentId });
+          storePath = resolveStorePath({ config: cfg, agentId });
           store = loadSessionStore(storePath);
           resolved = resolveSessionEntry({
             store,

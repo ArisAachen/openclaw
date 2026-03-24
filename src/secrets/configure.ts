@@ -1,7 +1,8 @@
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { confirm, select, text } from "@clack/prompts";
-import { listAgentIds, resolveAgentDir, resolveDefaultAgentId } from "../agents/agent-scope.js";
+import { resolveCliAgentId } from "../agents/agent-paths.js";
+import { listAgentIds, resolveAgentDir } from "../agents/agent-scope.js";
 import type { AuthProfileStore } from "../agents/auth-profiles.js";
 import { AUTH_STORE_VERSION } from "../agents/auth-profiles/constants.js";
 import { resolveAuthStorePath } from "../agents/auth-profiles/paths.js";
@@ -257,7 +258,7 @@ function resolveSuggestedEnvSecretId(candidate: ConfigureCandidate): string | un
 function resolveConfigureAgentId(config: OpenClawConfig, explicitAgentId?: string): string {
   const knownAgentIds = new Set(listAgentIds(config));
   if (!explicitAgentId) {
-    return resolveDefaultAgentId(config);
+    return resolveCliAgentId(config);
   }
   const normalized = normalizeAgentId(explicitAgentId);
   if (knownAgentIds.has(normalized)) {

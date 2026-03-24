@@ -14,7 +14,6 @@ vi.mock("../../channels/plugins/index.js", () => ({
 }));
 
 vi.mock("../../agents/agent-scope.js", () => ({
-  resolveDefaultAgentId: () => "main",
   resolveSessionAgentId: ({
     sessionKey,
   }: {
@@ -26,6 +25,10 @@ vi.mock("../../agents/agent-scope.js", () => ({
     return match?.[1] ?? "main";
   },
   resolveAgentWorkspaceDir: () => "/tmp/openclaw-test-workspace",
+}));
+
+vi.mock("../../agents/agent-paths.js", () => ({
+  resolveEntrypointOrImplicitSingleAgentId: () => "main",
 }));
 
 vi.mock("../../config/plugin-auto-enable.js", () => ({

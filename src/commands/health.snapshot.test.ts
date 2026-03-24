@@ -102,6 +102,88 @@ async function runSuccessfulTelegramProbe(
 let createPluginRuntime: typeof import("../plugins/runtime/index.js").createPluginRuntime;
 let setTelegramRuntime: typeof import("../../extensions/telegram/src/runtime.js").setTelegramRuntime;
 
+function buildTelegramProbeFromGlobalFetch() {
+  return async (token: string) => {
+    const started = Date.now();
+    const base = `https://api.telegram.org/bot${token}`;
+    try {
+      const meResponse = await globalThis.fetch(`${base}/getMe`);
+      const meJson = (await meResponse.json()) as {
+        ok?: boolean;
+        description?: string;
+        result?: {
+          id?: number;
+          username?: string;
+          can_join_groups?: boolean;
+          can_read_all_group_messages?: boolean;
+          supports_inline_queries?: boolean;
+        };
+      };
+      if (!meResponse.ok || !meJson?.ok) {
+        return {
+          ok: false,
+          status: meResponse.status,
+          error: meJson?.description ?? `getMe failed (${meResponse.status})`,
+          elapsedMs: Date.now() - started,
+        };
+      }
+
+      let webhook:
+        | {
+            url?: string | null;
+            hasCustomCert?: boolean | null;
+          }
+        | undefined;
+      try {
+        const webhookResponse = await globalThis.fetch(`${base}/getWebhookInfo`);
+        const webhookJson = (await webhookResponse.json()) as {
+          ok?: boolean;
+          result?: { url?: string; has_custom_certificate?: boolean };
+        };
+        if (webhookResponse.ok && webhookJson?.ok) {
+          webhook = {
+            url: webhookJson.result?.url ?? null,
+            hasCustomCert: webhookJson.result?.has_custom_certificate ?? null,
+          };
+        }
+      } catch {
+        // Webhook probe is best-effort in health snapshot tests too.
+      }
+
+      return {
+        ok: true,
+        status: null,
+        error: null,
+        elapsedMs: Date.now() - started,
+        bot: {
+          id: meJson.result?.id ?? null,
+          username: meJson.result?.username ?? null,
+          canJoinGroups:
+            typeof meJson.result?.can_join_groups === "boolean"
+              ? meJson.result.can_join_groups
+              : null,
+          canReadAllGroupMessages:
+            typeof meJson.result?.can_read_all_group_messages === "boolean"
+              ? meJson.result.can_read_all_group_messages
+              : null,
+          supportsInlineQueries:
+            typeof meJson.result?.supports_inline_queries === "boolean"
+              ? meJson.result.supports_inline_queries
+              : null,
+        },
+        webhook,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        status: null,
+        error: err instanceof Error ? err.message : String(err),
+        elapsedMs: Date.now() - started,
+      };
+    }
+  };
+}
+
 describe("getHealthSnapshot", () => {
   beforeAll(async () => {
     ({ createPluginRuntime } = await import("../plugins/runtime/index.js"));
@@ -112,7 +194,9 @@ describe("getHealthSnapshot", () => {
     setActivePluginRegistry(
       createTestRegistry([{ pluginId: "telegram", plugin: telegramPlugin, source: "test" }]),
     );
-    setTelegramRuntime(createPluginRuntime());
+    const runtime = createPluginRuntime();
+    runtime.channel.telegram.probeTelegram = buildTelegramProbeFromGlobalFetch();
+    setTelegramRuntime(runtime);
   });
 
   afterEach(() => {
@@ -223,8 +307,13 @@ describe("getHealthSnapshot", () => {
     expect(telegram.probe?.error).toMatch(/network down/i);
   });
 
-  it("disables heartbeat for agents without heartbeat blocks", async () => {
+  it("applies default heartbeat config to agents without overrides", async () => {
     testConfig = {
+      entrypoints: {
+        cli: {
+          agentId: "main",
+        },
+      },
       agents: {
         defaults: {
           heartbeat: {
@@ -245,8 +334,8 @@ describe("getHealthSnapshot", () => {
     const main = byAgent.get("main");
     const ops = byAgent.get("ops");
 
-    expect(main?.heartbeat.everyMs).toBeNull();
-    expect(main?.heartbeat.every).toBe("disabled");
+    expect(main?.heartbeat.everyMs).toBe(30 * 60 * 1000);
+    expect(main?.heartbeat.every).toBe("30m");
     expect(ops?.heartbeat.everyMs).toBeTruthy();
     expect(ops?.heartbeat.every).toBe("1h");
   });

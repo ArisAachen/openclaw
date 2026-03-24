@@ -18,7 +18,7 @@ import {
 } from "../agents/tool-policy.js";
 import { ToolInputError } from "../agents/tools/common.js";
 import { loadConfig } from "../config/config.js";
-import { resolveMainSessionKey } from "../config/sessions.js";
+import { resolveEntrypointMainSessionKey } from "../config/sessions.js";
 import { logWarn } from "../logger.js";
 import { isTestDefaultMemorySlotDisabled } from "../plugins/config-state.js";
 import { getPluginToolMeta } from "../plugins/tools.js";
@@ -27,6 +27,7 @@ import { DEFAULT_GATEWAY_HTTP_TOOL_DENY } from "../security/dangerous-tools.js";
 import { normalizeMessageChannel } from "../utils/message-channel.js";
 import type { AuthRateLimiter } from "./auth-rate-limit.js";
 import { authorizeHttpGatewayConnect, type ResolvedGatewayAuth } from "./auth.js";
+import { GATEWAY_UI_ENTRYPOINT } from "./entrypoint-agent.js";
 import {
   readJsonBodyOrError,
   sendGatewayAuthFailure,
@@ -208,7 +209,9 @@ export async function handleToolsInvokeHttpRequest(
 
   const rawSessionKey = resolveSessionKeyFromBody(body);
   const sessionKey =
-    !rawSessionKey || rawSessionKey === "main" ? resolveMainSessionKey(cfg) : rawSessionKey;
+    !rawSessionKey || rawSessionKey === "main"
+      ? resolveEntrypointMainSessionKey({ cfg, entrypoint: GATEWAY_UI_ENTRYPOINT })
+      : rawSessionKey;
 
   // Resolve message channel/account hints (optional headers) for policy inheritance.
   const messageChannel = normalizeMessageChannel(

@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { CliDeps } from "../../cli/deps.js";
 import { loadConfig, type OpenClawConfig } from "../../config/config.js";
-import { resolveMainSessionKeyFromConfig } from "../../config/sessions.js";
+import {
+  resolveAgentMainSessionKey,
+  resolveEntrypointMainSessionKey,
+  resolveMainSessionKey,
+} from "../../config/sessions.js";
 import { runCronIsolatedAgentTurn } from "../../cron/isolated-agent.js";
 import type { CronJob } from "../../cron/types.js";
 import { requestHeartbeatNow } from "../../infra/heartbeat-wake.js";
@@ -33,25 +37,41 @@ export function createGatewayHooksRequestHandler(params: {
 }) {
   const { deps, getHooksConfig, getClientIpConfig, bindHost, port, logHooks } = params;
 
+  const resolveHookMainSessionKey = (cfg: OpenClawConfig, agentId?: string) => {
+    if (!agentId) {
+      return resolveEntrypointMainSessionKey({ cfg, entrypoint: "hooks" });
+    }
+    if (cfg.session?.scope === "global") {
+      return resolveMainSessionKey(cfg);
+    }
+    return resolveAgentMainSessionKey({ cfg, agentId });
+  };
+
   const dispatchWakeHook = (value: { text: string; mode: "now" | "next-heartbeat" }) => {
-    const sessionKey = resolveMainSessionKeyFromConfig();
+    const cfg = loadConfig();
+    const hooksConfig = getHooksConfig();
+    const targetAgentId = hooksConfig?.agentPolicy.entrypointAgentId;
+    const sessionKey = resolveHookMainSessionKey(cfg, targetAgentId);
     enqueueSystemEvent(value.text, { sessionKey });
     if (value.mode === "now") {
-      requestHeartbeatNow({ reason: "hook:wake" });
+      requestHeartbeatNow({ reason: "hook:wake", agentId: targetAgentId, sessionKey });
     }
   };
 
   const dispatchAgentHook = (value: HookAgentDispatchPayload) => {
+    const hooksConfig = getHooksConfig();
+    const cfg = loadConfig();
+    const targetAgentId = value.agentId ?? hooksConfig?.agentPolicy.entrypointAgentId;
     const sessionKey = normalizeHookDispatchSessionKey({
       sessionKey: value.sessionKey,
-      targetAgentId: value.agentId,
+      targetAgentId,
     });
-    const mainSessionKey = resolveMainSessionKeyFromConfig();
+    const mainSessionKey = resolveHookMainSessionKey(cfg, targetAgentId);
     const jobId = randomUUID();
     const now = Date.now();
     const job: CronJob = {
       id: jobId,
-      agentId: value.agentId,
+      agentId: targetAgentId,
       name: value.name,
       enabled: true,
       createdAtMs: now,
@@ -76,7 +96,6 @@ export function createGatewayHooksRequestHandler(params: {
     const runId = randomUUID();
     void (async () => {
       try {
-        const cfg = loadConfig();
         const result = await runCronIsolatedAgentTurn({
           cfg,
           deps,
@@ -94,7 +113,11 @@ export function createGatewayHooksRequestHandler(params: {
             sessionKey: mainSessionKey,
           });
           if (value.wakeMode === "now") {
-            requestHeartbeatNow({ reason: `hook:${jobId}` });
+            requestHeartbeatNow({
+              reason: `hook:${jobId}`,
+              agentId: targetAgentId,
+              sessionKey: mainSessionKey,
+            });
           }
         }
       } catch (err) {
@@ -103,7 +126,11 @@ export function createGatewayHooksRequestHandler(params: {
           sessionKey: mainSessionKey,
         });
         if (value.wakeMode === "now") {
-          requestHeartbeatNow({ reason: `hook:${jobId}:error` });
+          requestHeartbeatNow({
+            reason: `hook:${jobId}:error`,
+            agentId: targetAgentId,
+            sessionKey: mainSessionKey,
+          });
         }
       }
     })();

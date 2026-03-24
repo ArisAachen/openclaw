@@ -46,9 +46,10 @@ describe("getSubagentDepthFromSessionStore", () => {
 
   it("resolves prefixed store keys when caller key omits the agent prefix", () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "openclaw-subagent-depth-"));
-    const storeTemplate = path.join(tmpDir, "sessions-{agentId}.json");
     const prefixedKey = "agent:main:subagent:flat";
-    const storePath = storeTemplate.replaceAll("{agentId}", "main");
+    const storeDir = path.join(tmpDir, "sessions");
+    const storePath = path.join(storeDir, "sessions.json");
+    fs.mkdirSync(storeDir, { recursive: true });
     fs.writeFileSync(
       storePath,
       JSON.stringify(
@@ -67,8 +68,10 @@ describe("getSubagentDepthFromSessionStore", () => {
 
     const depth = getSubagentDepthFromSessionStore("subagent:flat", {
       cfg: {
-        session: {
-          store: storeTemplate,
+        agents: {
+          defaults: {
+            state: tmpDir,
+          },
         },
       },
     });

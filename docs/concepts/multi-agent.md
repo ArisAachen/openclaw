@@ -180,7 +180,9 @@ Bindings are **deterministic** and **most-specific wins**:
 5. `teamId` (Slack)
 6. `accountId` match for a channel
 7. channel-level match (`accountId: "*"`)
-8. fallback to default agent (`agents.list[].default`, else first list entry, default: `main`)
+8. `entrypoints.<surface>.agentId` when the request comes from an explicit entrypoint surface
+9. built-in `main` only when `agents.list` is empty
+10. otherwise fail closed until you add a matching binding or explicit entrypoint
 
 If multiple bindings match in the same tier, the first one in config order wins.
 If a binding sets multiple match fields (for example `peer` + `guildId`), all specified fields are required (`AND` semantics).

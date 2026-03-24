@@ -53,7 +53,7 @@ export async function getAgentLocalStatuses(
     const bootstrapPath = workspaceDir != null ? path.join(workspaceDir, "BOOTSTRAP.md") : null;
     const bootstrapPending = bootstrapPath != null ? await fileExists(bootstrapPath) : null;
 
-    const sessionsPath = resolveStorePath(cfg.session?.store, { agentId });
+    const sessionsPath = resolveStorePath({ config: cfg, agentId });
     const store = (() => {
       try {
         return loadSessionStore(sessionsPath);

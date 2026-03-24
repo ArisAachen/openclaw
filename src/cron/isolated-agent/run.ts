@@ -1,9 +1,9 @@
+import { resolveConfiguredEntrypointAgentId } from "../../agents/agent-paths.js";
 import {
   resolveAgentConfig,
   resolveAgentDir,
   resolveAgentModelFallbacksOverride,
   resolveAgentWorkspaceDir,
-  resolveDefaultAgentId,
 } from "../../agents/agent-scope.js";
 import { resolveSessionAuthProfileOverride } from "../../agents/auth-profiles/session-override.js";
 import { resolveBootstrapWarningSignaturesSeen } from "../../agents/bootstrap-budget.js";
@@ -221,7 +221,9 @@ export async function runCronIsolatedAgentTurn(params: {
   };
   const isFastTestEnv = process.env.OPENCLAW_TEST_FAST === "1";
   const deliveryContract = params.deliveryContract ?? "cron-owned";
-  const defaultAgentId = resolveDefaultAgentId(params.cfg);
+  const defaultAgentId = resolveConfiguredEntrypointAgentId(params.cfg, "cron", {
+    label: "cron",
+  });
   const requestedAgentId =
     typeof params.agentId === "string" && params.agentId.trim()
       ? params.agentId

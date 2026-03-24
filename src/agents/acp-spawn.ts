@@ -47,7 +47,7 @@ import {
   resolveAcpSpawnStreamLogPath,
   startAcpSpawnParentStreamRelay,
 } from "./acp-spawn-parent-stream.js";
-import { resolveAgentConfig, resolveDefaultAgentId } from "./agent-scope.js";
+import { resolveAgentConfig } from "./agent-scope.js";
 import { resolveSandboxRuntimeStatus } from "./sandbox/runtime-status.js";
 import { resolveInternalSessionKey, resolveMainSessionAlias } from "./tools/sessions-helpers.js";
 
@@ -156,7 +156,7 @@ function isHeartbeatEnabledForSessionAgent(params: {
     ? agentEntries.some(
         (entry) => Boolean(entry?.heartbeat) && normalizeAgentId(entry?.id) === requesterAgentId,
       )
-    : requesterAgentId === resolveDefaultAgentId(params.cfg);
+    : true;
   if (!enabledByPolicy) {
     return false;
   }
@@ -218,9 +218,7 @@ function hasSessionLocalHeartbeatRelayRoute(params: {
     return false;
   }
 
-  const storePath = resolveStorePath(params.cfg.session?.store, {
-    agentId: params.requesterAgentId,
-  });
+  const storePath = resolveStorePath({ config: params.cfg, agentId: params.requesterAgentId });
   const sessionStore = loadSessionStore(storePath);
   const parentEntry = sessionStore[params.parentSessionKey];
   const parentDeliveryContext = deliveryContextFromSession(parentEntry);
@@ -550,7 +548,7 @@ export async function spawnAcpDirect(
       timeoutMs: 10_000,
     });
     sessionCreated = true;
-    const storePath = resolveStorePath(cfg.session?.store, { agentId: targetAgentId });
+    const storePath = resolveStorePath({ config: cfg, agentId: targetAgentId });
     const sessionStore = loadSessionStore(storePath);
     let sessionEntry: SessionEntry | undefined = sessionStore[sessionKey];
     const sessionId = sessionEntry?.sessionId;

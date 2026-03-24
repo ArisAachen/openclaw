@@ -41,7 +41,7 @@ export function resolveExecApprovalSessionTarget(params: {
   }
   const parsed = parseAgentSessionKey(sessionKey);
   const agentId = parsed?.agentId ?? params.request.request.agentId ?? "main";
-  const storePath = resolveStorePath(params.cfg.session?.store, { agentId });
+  const storePath = resolveStorePath({ config: params.cfg, agentId });
   const store = loadSessionStore(storePath);
   const entry = store[sessionKey];
   if (!entry) {

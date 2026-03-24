@@ -32,8 +32,11 @@ describe("gateway hooks helpers", () => {
         token: "secret",
         allowedAgentIds,
       },
+      entrypoints: {
+        hooks: { agentId: "main" },
+      },
       agents: {
-        list: [{ id: "main", default: true }, { id: "hooks" }],
+        list: [{ id: "main" }, { id: "hooks" }],
       },
     }) as OpenClawConfig;
 
@@ -46,6 +49,12 @@ describe("gateway hooks helpers", () => {
   });
   test("resolveHooksConfig normalizes paths + requires token", () => {
     const base = {
+      entrypoints: {
+        hooks: { agentId: "main" },
+      },
+      agents: {
+        list: [{ id: "main" }],
+      },
       hooks: {
         enabled: true,
         token: "secret",
@@ -60,6 +69,12 @@ describe("gateway hooks helpers", () => {
 
   test("resolveHooksConfig rejects root path", () => {
     const cfg = {
+      entrypoints: {
+        hooks: { agentId: "main" },
+      },
+      agents: {
+        list: [{ id: "main" }],
+      },
       hooks: { enabled: true, token: "x", path: "/" },
     } as OpenClawConfig;
     expect(() => resolveHooksConfig(cfg)).toThrow("hooks.path may not be '/'");
@@ -158,11 +173,14 @@ describe("gateway hooks helpers", () => {
     }
   });
 
-  test("resolveHookTargetAgentId falls back to default for unknown agent ids", () => {
+  test("resolveHookTargetAgentId uses explicit agent, session agent, then hooks entrypoint", () => {
     const cfg = {
       hooks: { enabled: true, token: "secret" },
+      entrypoints: {
+        hooks: { agentId: "main" },
+      },
       agents: {
-        list: [{ id: "main", default: true }, { id: "hooks" }],
+        list: [{ id: "main" }, { id: "hooks" }],
       },
     } as OpenClawConfig;
     const resolved = resolveHooksConfig(cfg);
@@ -170,34 +188,45 @@ describe("gateway hooks helpers", () => {
     if (!resolved) {
       return;
     }
-    expect(resolveHookTargetAgentId(resolved, "hooks")).toBe("hooks");
-    expect(resolveHookTargetAgentId(resolved, "missing-agent")).toBe("main");
-    expect(resolveHookTargetAgentId(resolved, undefined)).toBeUndefined();
+    expect(resolveHookTargetAgentId({ hooksConfig: resolved, agentId: "hooks" })).toBe("hooks");
+    expect(
+      resolveHookTargetAgentId({
+        hooksConfig: resolved,
+        sessionKey: "agent:hooks:slack:channel:c123",
+      }),
+    ).toBe("hooks");
+    expect(resolveHookTargetAgentId({ hooksConfig: resolved })).toBe("main");
+    expect(
+      resolveHookTargetAgentId({ hooksConfig: resolved, agentId: "missing-agent" }),
+    ).toBeUndefined();
   });
 
   test("isHookAgentAllowed honors hooks.allowedAgentIds for explicit routing", () => {
     const resolved = resolveHooksConfigOrThrow(buildHookAgentConfig(["hooks"]));
-    expect(isHookAgentAllowed(resolved, undefined)).toBe(true);
     expect(isHookAgentAllowed(resolved, "hooks")).toBe(true);
-    expect(isHookAgentAllowed(resolved, "missing-agent")).toBe(false);
+    expect(isHookAgentAllowed(resolved, "main")).toBe(false);
   });
 
   test("isHookAgentAllowed treats empty allowlist as deny-all for explicit agentId", () => {
     const resolved = resolveHooksConfigOrThrow(buildHookAgentConfig([]));
-    expect(isHookAgentAllowed(resolved, undefined)).toBe(true);
     expect(isHookAgentAllowed(resolved, "hooks")).toBe(false);
     expect(isHookAgentAllowed(resolved, "main")).toBe(false);
   });
 
   test("isHookAgentAllowed treats wildcard allowlist as allow-all", () => {
     const resolved = resolveHooksConfigOrThrow(buildHookAgentConfig(["*"]));
-    expect(isHookAgentAllowed(resolved, undefined)).toBe(true);
     expect(isHookAgentAllowed(resolved, "hooks")).toBe(true);
-    expect(isHookAgentAllowed(resolved, "missing-agent")).toBe(true);
+    expect(isHookAgentAllowed(resolved, "main")).toBe(true);
   });
 
   test("resolveHookSessionKey disables request sessionKey by default", () => {
     const cfg = {
+      entrypoints: {
+        hooks: { agentId: "main" },
+      },
+      agents: {
+        list: [{ id: "main" }],
+      },
       hooks: { enabled: true, token: "secret" },
     } as OpenClawConfig;
     const resolved = resolveHooksConfig(cfg);
@@ -215,6 +244,12 @@ describe("gateway hooks helpers", () => {
 
   test("resolveHookSessionKey allows request sessionKey when explicitly enabled", () => {
     const cfg = {
+      entrypoints: {
+        hooks: { agentId: "main" },
+      },
+      agents: {
+        list: [{ id: "main" }],
+      },
       hooks: { enabled: true, token: "secret", allowRequestSessionKey: true },
     } as OpenClawConfig;
     const resolved = resolveHooksConfig(cfg);
@@ -232,6 +267,12 @@ describe("gateway hooks helpers", () => {
 
   test("resolveHookSessionKey enforces allowed prefixes", () => {
     const cfg = {
+      entrypoints: {
+        hooks: { agentId: "main" },
+      },
+      agents: {
+        list: [{ id: "main" }],
+      },
       hooks: {
         enabled: true,
         token: "secret",
@@ -262,6 +303,12 @@ describe("gateway hooks helpers", () => {
 
   test("resolveHookSessionKey uses defaultSessionKey when request key is absent", () => {
     const cfg = {
+      entrypoints: {
+        hooks: { agentId: "main" },
+      },
+      agents: {
+        list: [{ id: "main" }],
+      },
       hooks: {
         enabled: true,
         token: "secret",
@@ -302,6 +349,12 @@ describe("gateway hooks helpers", () => {
   test("resolveHooksConfig validates defaultSessionKey and generated fallback against prefixes", () => {
     expect(() =>
       resolveHooksConfig({
+        entrypoints: {
+          hooks: { agentId: "main" },
+        },
+        agents: {
+          list: [{ id: "main" }],
+        },
         hooks: {
           enabled: true,
           token: "secret",
@@ -313,6 +366,12 @@ describe("gateway hooks helpers", () => {
 
     expect(() =>
       resolveHooksConfig({
+        entrypoints: {
+          hooks: { agentId: "main" },
+        },
+        agents: {
+          list: [{ id: "main" }],
+        },
         hooks: {
           enabled: true,
           token: "secret",

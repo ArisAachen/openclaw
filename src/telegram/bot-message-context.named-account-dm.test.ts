@@ -61,7 +61,7 @@ describe("buildTelegramMessageContext named-account DM fallback", () => {
     });
 
     expect(ctx).not.toBeNull();
-    expect(ctx?.route.matchedBy).toBe("default");
+    expect(ctx?.route.matchedBy).toBe("built_in_zero_agent");
     expect(ctx?.route.accountId).toBe("atlas");
   });
 

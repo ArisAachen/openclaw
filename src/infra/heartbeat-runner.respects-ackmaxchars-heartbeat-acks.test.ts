@@ -28,9 +28,13 @@ describe("runHeartbeatOnce ack handling", () => {
     return {
       agents: {
         defaults: {
+          state: params.tmpDir,
           workspace: params.tmpDir,
           heartbeat: params.heartbeat as never,
         },
+      },
+      entrypoints: {
+        heartbeat: { agentId: "main" },
       },
       channels: params.channels as never,
       ...(params.messages ? { messages: params.messages as never } : {}),

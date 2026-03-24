@@ -2429,7 +2429,7 @@ OpenClaw may temporarily skip a profile if it's in a short **cooldown** (rate li
 You can also set a **per-agent** order override (stored in that agent's `auth-profiles.json`) via the CLI:
 
 ```bash
-# Defaults to the configured default agent (omit --agent)
+# Defaults to the resolved CLI agent (omit --agent)
 openclaw models auth order get --provider anthropic
 
 # Lock rotation to a single profile (only try this one)

@@ -1,4 +1,4 @@
-import { resolveDefaultAgentId } from "../agents/agent-scope.js";
+import { resolveEntrypointOrImplicitSingleAgentId } from "../agents/agent-paths.js";
 import { normalizeChatChannelId } from "../channels/registry.js";
 import { listRouteBindings } from "../config/bindings.js";
 import type { OpenClawConfig } from "../config/config.js";
@@ -69,7 +69,10 @@ export function resolveDefaultAgentBoundAccountId(
   if (!normalizedChannel) {
     return null;
   }
-  const defaultAgentId = normalizeAgentId(resolveDefaultAgentId(cfg));
+  const defaultAgentId = resolveEntrypointOrImplicitSingleAgentId(cfg, normalizedChannel);
+  if (!defaultAgentId) {
+    return null;
+  }
   for (const binding of listBindings(cfg)) {
     const resolved = resolveNormalizedBindingMatch(binding);
     if (

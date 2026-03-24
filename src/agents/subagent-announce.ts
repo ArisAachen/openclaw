@@ -447,7 +447,7 @@ async function buildCompactAnnounceStatsLine(params: {
 }) {
   const cfg = loadConfig();
   const agentId = resolveAgentIdFromSessionKey(params.sessionKey);
-  const storePath = resolveStorePath(cfg.session?.store, { agentId });
+  const storePath = resolveStorePath({ config: cfg, agentId });
   let entry = loadSessionStore(storePath)[params.sessionKey];
   const tokenWaitAttempts = FAST_TEST_MODE ? 1 : 3;
   for (let attempt = 0; attempt < tokenWaitAttempts; attempt += 1) {
@@ -655,7 +655,7 @@ function loadRequesterSessionEntry(requesterSessionKey: string) {
   const cfg = loadConfig();
   const canonicalKey = resolveRequesterStoreKey(cfg, requesterSessionKey);
   const agentId = resolveAgentIdFromSessionKey(canonicalKey);
-  const storePath = resolveStorePath(cfg.session?.store, { agentId });
+  const storePath = resolveStorePath({ config: cfg, agentId });
   const store = loadSessionStore(storePath);
   const entry = store[canonicalKey];
   return { cfg, entry, canonicalKey };
@@ -899,7 +899,7 @@ async function deliverSubagentAnnouncement(params: {
 function loadSessionEntryByKey(sessionKey: string) {
   const cfg = loadConfig();
   const agentId = resolveAgentIdFromSessionKey(sessionKey);
-  const storePath = resolveStorePath(cfg.session?.store, { agentId });
+  const storePath = resolveStorePath({ config: cfg, agentId });
   const store = loadSessionStore(storePath);
   return store[sessionKey];
 }

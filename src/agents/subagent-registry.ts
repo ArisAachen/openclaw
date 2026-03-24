@@ -161,7 +161,7 @@ function resolveSubagentRunOrphanReason(params: {
   try {
     const cfg = loadConfig();
     const agentId = resolveAgentIdFromSessionKey(childSessionKey);
-    const storePath = resolveStorePath(cfg.session?.store, { agentId });
+    const storePath = resolveStorePath({ config: cfg, agentId });
     let store = params.storeCache?.get(storePath);
     if (!store) {
       store = loadSessionStore(storePath);

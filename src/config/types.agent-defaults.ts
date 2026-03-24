@@ -130,10 +130,12 @@ export type AgentDefaultsConfig = {
   pdfMaxPages?: number;
   /** Model catalog with optional aliases (full provider/model keys). */
   models?: Record<string, AgentModelEntryConfig>;
-  /** Agent working directory (preferred). Used as the default cwd for agent runs. */
+  /** Per-agent runtime state root (sessions, models.json, auth-profiles, runtime data). */
+  state?: string;
+  /** Per-agent persona/bootstrap root (AGENTS.md, SOUL.md, BOOTSTRAP.md, HEARTBEAT.md). */
+  profile?: string;
+  /** Shared project workspace root used as the default cwd for agent runs. */
   workspace?: string;
-  /** Optional repository root for system prompt runtime line (overrides auto-detect). */
-  repoRoot?: string;
   /** Skip bootstrap (BOOTSTRAP.md creation, etc.) for pre-configured deployments. */
   skipBootstrap?: boolean;
   /** Max chars for injected bootstrap files before truncation (default: 20000). */

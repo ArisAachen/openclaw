@@ -57,8 +57,9 @@ export function resolveSessionKeyForRequest(opts: {
       agentId: opts.agentId,
     });
   const storeAgentId = resolveAgentIdFromSessionKey(explicitSessionKey);
-  const storePath = resolveStorePath(sessionCfg?.store, {
+  const storePath = resolveStorePath({
     agentId: storeAgentId,
+    config: opts.cfg,
   });
   const sessionStore = loadSessionStore(storePath);
 
@@ -94,7 +95,7 @@ export function resolveSessionKeyForRequest(opts: {
       if (agentId === storeAgentId) {
         continue;
       }
-      const altStorePath = resolveStorePath(sessionCfg?.store, { agentId });
+      const altStorePath = resolveStorePath({ agentId, config: opts.cfg });
       const altStore = loadSessionStore(altStorePath);
       const foundKey = Object.keys(altStore).find(
         (key) => altStore[key]?.sessionId === opts.sessionId,

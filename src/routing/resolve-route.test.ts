@@ -8,6 +8,18 @@ import {
   resolveInboundLastRouteSessionKey,
 } from "./resolve-route.js";
 
+const withGatewayUiEntrypoint = (cfg: OpenClawConfig, agentId = "main"): OpenClawConfig => ({
+  ...cfg,
+  entrypoints: {
+    ...cfg.entrypoints,
+    gateway_ui: { agentId },
+  },
+});
+
+const resolveGatewayUiRoute = (
+  input: Omit<Parameters<typeof resolveAgentRoute>[0], "entrypoint">,
+) => resolveAgentRoute({ ...input, entrypoint: "gateway_ui" });
+
 describe("resolveAgentRoute", () => {
   const resolveDiscordGuildRoute = (cfg: OpenClawConfig) =>
     resolveAgentRoute({
@@ -18,9 +30,9 @@ describe("resolveAgentRoute", () => {
       guildId: "g1",
     });
 
-  test("defaults to main/default when no bindings exist", () => {
-    const cfg: OpenClawConfig = {};
-    const route = resolveAgentRoute({
+  test("uses entrypoint agent when no bindings exist", () => {
+    const cfg = withGatewayUiEntrypoint({});
+    const route = resolveGatewayUiRoute({
       cfg,
       channel: "whatsapp",
       accountId: null,
@@ -30,7 +42,7 @@ describe("resolveAgentRoute", () => {
     expect(route.accountId).toBe("default");
     expect(route.sessionKey).toBe("agent:main:main");
     expect(route.lastRoutePolicy).toBe("main");
-    expect(route.matchedBy).toBe("default");
+    expect(route.matchedBy).toBe("entrypoint");
   });
 
   test("dmScope controls direct-message session key isolation", () => {
@@ -43,9 +55,12 @@ describe("resolveAgentRoute", () => {
     ];
     for (const testCase of cases) {
       const cfg: OpenClawConfig = {
+        entrypoints: {
+          gateway_ui: { agentId: "main" },
+        },
         session: { dmScope: testCase.dmScope },
       };
-      const route = resolveAgentRoute({
+      const route = resolveGatewayUiRoute({
         cfg,
         channel: "whatsapp",
         accountId: null,
@@ -110,6 +125,9 @@ describe("resolveAgentRoute", () => {
     ];
     for (const testCase of cases) {
       const cfg: OpenClawConfig = {
+        entrypoints: {
+          gateway_ui: { agentId: "main" },
+        },
         session: {
           dmScope: testCase.dmScope,
           identityLinks: {
@@ -117,7 +135,7 @@ describe("resolveAgentRoute", () => {
           },
         },
       };
-      const route = resolveAgentRoute({
+      const route = resolveGatewayUiRoute({
         cfg,
         channel: testCase.channel,
         accountId: null,
@@ -183,8 +201,8 @@ describe("resolveAgentRoute", () => {
   });
 
   test("coerces numeric peer ids to stable session keys", () => {
-    const cfg: OpenClawConfig = {};
-    const route = resolveAgentRoute({
+    const cfg = withGatewayUiEntrypoint({});
+    const route = resolveGatewayUiRoute({
       cfg,
       channel: "discord",
       accountId: "default",
@@ -336,11 +354,11 @@ describe("resolveAgentRoute", () => {
   });
 
   test("missing accountId in binding matches default account only", () => {
-    const cfg: OpenClawConfig = {
+    const cfg = withGatewayUiEntrypoint({
       bindings: [{ agentId: "defaultAcct", match: { channel: "whatsapp" } }],
-    };
+    });
 
-    const defaultRoute = resolveAgentRoute({
+    const defaultRoute = resolveGatewayUiRoute({
       cfg,
       channel: "whatsapp",
       accountId: undefined,
@@ -349,13 +367,14 @@ describe("resolveAgentRoute", () => {
     expect(defaultRoute.agentId).toBe("defaultacct");
     expect(defaultRoute.matchedBy).toBe("binding.account");
 
-    const otherRoute = resolveAgentRoute({
+    const otherRoute = resolveGatewayUiRoute({
       cfg,
       channel: "whatsapp",
       accountId: "biz",
       peer: { kind: "direct", id: "+1000" },
     });
     expect(otherRoute.agentId).toBe("main");
+    expect(otherRoute.matchedBy).toBe("entrypoint");
   });
 
   test("accountId=* matches any account as a channel fallback", () => {
@@ -392,13 +411,16 @@ describe("resolveAgentRoute", () => {
     expect(route.accountId).toBe("biz");
   });
 
-  test("defaultAgentId is used when no binding matches", () => {
-    const cfg: OpenClawConfig = {
-      agents: {
-        list: [{ id: "home", default: true, workspace: "~/openclaw-home" }],
+  test("entrypoint agent is used when no binding matches", () => {
+    const cfg = withGatewayUiEntrypoint(
+      {
+        agents: {
+          list: [{ id: "home", workspace: "~/openclaw-home" }],
+        },
       },
-    };
-    const route = resolveAgentRoute({
+      "home",
+    );
+    const route = resolveGatewayUiRoute({
       cfg,
       channel: "whatsapp",
       accountId: "biz",
@@ -406,11 +428,15 @@ describe("resolveAgentRoute", () => {
     });
     expect(route.agentId).toBe("home");
     expect(route.sessionKey).toBe("agent:home:main");
+    expect(route.matchedBy).toBe("entrypoint");
   });
 });
 
 test("dmScope=per-account-channel-peer isolates DM sessions per account, channel and sender", () => {
   const cfg: OpenClawConfig = {
+    entrypoints: {
+      gateway_ui: { agentId: "main" },
+    },
     session: { dmScope: "per-account-channel-peer" },
   };
   const route = resolveAgentRoute({
@@ -418,12 +444,16 @@ test("dmScope=per-account-channel-peer isolates DM sessions per account, channel
     channel: "telegram",
     accountId: "tasks",
     peer: { kind: "direct", id: "7550356539" },
+    entrypoint: "gateway_ui",
   });
   expect(route.sessionKey).toBe("agent:main:telegram:tasks:direct:7550356539");
 });
 
 test("dmScope=per-account-channel-peer uses default accountId when not provided", () => {
   const cfg: OpenClawConfig = {
+    entrypoints: {
+      gateway_ui: { agentId: "main" },
+    },
     session: { dmScope: "per-account-channel-peer" },
   };
   const route = resolveAgentRoute({
@@ -431,6 +461,7 @@ test("dmScope=per-account-channel-peer uses default accountId when not provided"
     channel: "telegram",
     accountId: null,
     peer: { kind: "direct", id: "7550356539" },
+    entrypoint: "gateway_ui",
   });
   expect(route.sessionKey).toBe("agent:main:telegram:default:direct:7550356539");
 });
@@ -465,8 +496,8 @@ describe("parentPeer binding inheritance (thread support)", () => {
     guildId?: string;
   }) {
     const parentPeer = "parentPeer" in params ? params.parentPeer : defaultParentPeer;
-    return resolveAgentRoute({
-      cfg: params.cfg,
+    return resolveGatewayUiRoute({
+      cfg: withGatewayUiEntrypoint(params.cfg),
       channel: "discord",
       peer: threadPeer,
       parentPeer,
@@ -525,7 +556,7 @@ describe("parentPeer binding inheritance (thread support)", () => {
     };
     const route = resolveDiscordThreadRoute({ cfg, parentPeer: { kind: "channel", id: "" } });
     expect(route.agentId).toBe("main");
-    expect(route.matchedBy).toBe("default");
+    expect(route.matchedBy).toBe("entrypoint");
   });
 
   test("null parentPeer is handled gracefully", () => {
@@ -534,7 +565,7 @@ describe("parentPeer binding inheritance (thread support)", () => {
     };
     const route = resolveDiscordThreadRoute({ cfg, parentPeer: null });
     expect(route.agentId).toBe("main");
-    expect(route.matchedBy).toBe("default");
+    expect(route.matchedBy).toBe("entrypoint");
   });
 });
 
@@ -634,7 +665,7 @@ describe("backward compatibility: peer.kind group ↔ channel", () => {
   });
 
   test("group/channel compatibility does not match direct peer kind", () => {
-    const cfg: OpenClawConfig = {
+    const cfg = withGatewayUiEntrypoint({
       bindings: [
         {
           agentId: "group-only-agent",
@@ -644,15 +675,15 @@ describe("backward compatibility: peer.kind group ↔ channel", () => {
           },
         },
       ],
-    };
-    const route = resolveAgentRoute({
+    });
+    const route = resolveGatewayUiRoute({
       cfg,
       channel: "slack",
       accountId: null,
       peer: { kind: "direct", id: "C123456" },
     });
     expect(route.agentId).toBe("main");
-    expect(route.matchedBy).toBe("default");
+    expect(route.matchedBy).toBe("entrypoint");
   });
 });
 
@@ -686,8 +717,8 @@ describe("role-based agent routing", () => {
     expectedAgentId: string;
     expectedMatchedBy: string;
   }) {
-    const route = resolveAgentRoute({
-      cfg: { bindings: params.bindings },
+    const route = resolveGatewayUiRoute({
+      cfg: withGatewayUiEntrypoint({ bindings: params.bindings }),
       channel: "discord",
       guildId: "g1",
       ...(params.memberRoleIds ? { memberRoleIds: params.memberRoleIds } : {}),
@@ -716,7 +747,7 @@ describe("role-based agent routing", () => {
       bindings: [makeDiscordRoleBinding("opus", { roles: ["r1"] })],
       memberRoleIds: ["r2"],
       expectedAgentId: "main",
-      expectedMatchedBy: "default",
+      expectedMatchedBy: "entrypoint",
     });
   });
 
@@ -765,7 +796,7 @@ describe("role-based agent routing", () => {
     expectDiscordRoleRoute({
       bindings: [makeDiscordRoleBinding("opus", { roles: ["r1"] })],
       expectedAgentId: "main",
-      expectedMatchedBy: "default",
+      expectedMatchedBy: "entrypoint",
     });
   });
 
@@ -795,7 +826,7 @@ describe("role-based agent routing", () => {
       bindings: [makeDiscordRoleBinding("opus", { roles: ["admin"] })],
       memberRoleIds: ["regular"],
       expectedAgentId: "main",
-      expectedMatchedBy: "default",
+      expectedMatchedBy: "entrypoint",
     });
   });
 

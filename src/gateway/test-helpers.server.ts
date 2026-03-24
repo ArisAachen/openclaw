@@ -152,6 +152,7 @@ async function resetGatewayTestState(options: { uniqueConfigRoot: boolean }) {
   testState.agentConfig = undefined;
   testState.agentsConfig = undefined;
   testState.bindingsConfig = undefined;
+  testState.entrypointsConfig = undefined;
   testState.channelsConfig = undefined;
   testState.allowFrom = undefined;
   testIsNixMode.value = false;
@@ -731,8 +732,15 @@ export async function rpcReq<T extends Record<string, unknown>>(
   );
 }
 
-export async function waitForSystemEvent(timeoutMs = 2000) {
-  const sessionKey = resolveMainSessionKeyFromConfig();
+export async function waitForSystemEvent(
+  sessionKeyOrTimeout?: string | number,
+  maybeTimeoutMs = 2000,
+) {
+  const sessionKey =
+    typeof sessionKeyOrTimeout === "string"
+      ? sessionKeyOrTimeout
+      : resolveMainSessionKeyFromConfig();
+  const timeoutMs = typeof sessionKeyOrTimeout === "number" ? sessionKeyOrTimeout : maybeTimeoutMs;
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const events = peekSystemEvents(sessionKey);

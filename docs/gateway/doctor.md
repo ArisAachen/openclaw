@@ -118,7 +118,8 @@ Current migrations:
 - `routing.groupChat.mentionPatterns` → `messages.groupChat.mentionPatterns`
 - `routing.queue` → `messages.queue`
 - `routing.bindings` → top-level `bindings`
-- `routing.agents`/`routing.defaultAgentId` → `agents.list` + `agents.list[].default`
+- `routing.agents` → `agents.list`
+- `routing.defaultAgentId` → explicit `entrypoints.<surface>.agentId` and/or top-level `bindings` (implicit default agent removed)
 - `routing.agentToAgent` → `tools.agentToAgent`
 - `routing.transcribeAudio` → `tools.media.audio.models`
 - `bindings[].match.accountID` → `bindings[].match.accountId`

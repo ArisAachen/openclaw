@@ -24,6 +24,7 @@ export async function seedSessionStore(
   sessionKey: string,
   session: HeartbeatSessionSeed,
 ): Promise<void> {
+  await fs.mkdir(path.dirname(storePath), { recursive: true });
   await fs.writeFile(
     storePath,
     JSON.stringify({
@@ -59,7 +60,7 @@ export async function withTempHeartbeatSandbox<T>(
 ): Promise<T> {
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), options?.prefix ?? "openclaw-hb-"));
   await fs.writeFile(path.join(tmpDir, "HEARTBEAT.md"), "- Check status\n", "utf-8");
-  const storePath = path.join(tmpDir, "sessions.json");
+  const storePath = path.join(tmpDir, "sessions", "sessions.json");
   const replySpy = vi.spyOn(replyModule, "getReplyFromConfig");
   const previousEnv = new Map<string, string | undefined>();
   for (const envName of options?.unsetEnvVars ?? []) {

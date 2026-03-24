@@ -206,7 +206,6 @@ async function processMessageWithPipeline(params: {
       id: spaceId,
     },
     runtime: core.channel,
-    sessionStore: config.session?.store,
   });
 
   let mediaPath: string | undefined;

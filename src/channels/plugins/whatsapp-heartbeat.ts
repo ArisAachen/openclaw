@@ -14,7 +14,7 @@ function getSessionRecipients(cfg: OpenClawConfig) {
   if (scope === "global") {
     return [];
   }
-  const storePath = resolveStorePath(cfg.session?.store);
+  const storePath = resolveStorePath({ config: cfg });
   const store = loadSessionStore(storePath);
   const isGroupKey = (key: string) =>
     key.includes(":group:") || key.includes(":channel:") || key.includes("@g.us");

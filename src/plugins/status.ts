@@ -1,5 +1,4 @@
-import { resolveAgentWorkspaceDir, resolveDefaultAgentId } from "../agents/agent-scope.js";
-import { resolveDefaultAgentWorkspaceDir } from "../agents/workspace.js";
+import { resolveCliWorkspaceDir } from "../agents/agent-paths.js";
 import { loadConfig } from "../config/config.js";
 import { createSubsystemLogger } from "../logging/subsystem.js";
 import { loadOpenClawPlugins } from "./loader.js";
@@ -19,10 +18,7 @@ export function buildPluginStatusReport(params?: {
   env?: NodeJS.ProcessEnv;
 }): PluginStatusReport {
   const config = params?.config ?? loadConfig();
-  const workspaceDir = params?.workspaceDir
-    ? params.workspaceDir
-    : (resolveAgentWorkspaceDir(config, resolveDefaultAgentId(config)) ??
-      resolveDefaultAgentWorkspaceDir());
+  const workspaceDir = params?.workspaceDir ? params.workspaceDir : resolveCliWorkspaceDir(config);
 
   const registry = loadOpenClawPlugins({
     config,

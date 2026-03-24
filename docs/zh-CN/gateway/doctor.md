@@ -118,7 +118,8 @@ Gateway 网关在检测到遗留配置格式时也会在启动时自动运行 do
 - `routing.groupChat.mentionPatterns` → `messages.groupChat.mentionPatterns`
 - `routing.queue` → `messages.queue`
 - `routing.bindings` → 顶级 `bindings`
-- `routing.agents`/`routing.defaultAgentId` → `agents.list` + `agents.list[].default`
+- `routing.agents` → `agents.list`
+- `routing.defaultAgentId` → 显式 `entrypoints.<surface>.agentId` 和/或顶级 `bindings`（已移除隐式默认智能体）
 - `routing.agentToAgent` → `tools.agentToAgent`
 - `routing.transcribeAudio` → `tools.media.audio.models`
 - `bindings[].match.accountID` → `bindings[].match.accountId`

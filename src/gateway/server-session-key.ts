@@ -3,6 +3,7 @@ import type { SessionEntry } from "../config/sessions.js";
 import { getAgentRunContext, registerAgentRunContext } from "../infra/agent-events.js";
 import { toAgentRequestSessionKey } from "../routing/session-key.js";
 import { resolvePreferredSessionKeyForSessionIdMatches } from "../sessions/session-id-resolution.js";
+import { requireGatewayUiAgentId } from "./entrypoint-agent.js";
 import { loadCombinedSessionStoreForGateway } from "./session-utils.js";
 
 const RUN_LOOKUP_CACHE_LIMIT = 256;
@@ -50,7 +51,9 @@ export function resolveSessionKeyForRun(runId: string) {
     resolvedSessionKeyByRunId.delete(runId);
   }
   const cfg = loadConfig();
-  const { store } = loadCombinedSessionStoreForGateway(cfg);
+  const { store } = loadCombinedSessionStoreForGateway(cfg, {
+    fallbackAgentId: requireGatewayUiAgentId(cfg),
+  });
   const matches = Object.entries(store).filter(
     (entry): entry is [string, SessionEntry] => entry[1]?.sessionId === runId,
   );

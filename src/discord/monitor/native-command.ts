@@ -478,9 +478,7 @@ function resolveDiscordModelPickerCurrentModel(params: {
     params.data.resolvedDefault.model,
   );
   try {
-    const storePath = resolveStorePath(params.cfg.session?.store, {
-      agentId: params.route.agentId,
-    });
+    const storePath = resolveStorePath({ config: params.cfg, agentId: params.route.agentId });
     const sessionStore = loadSessionStore(storePath, { skipCache: true });
     const sessionEntry = sessionStore[params.route.sessionKey];
     const override = resolveStoredModelOverride({

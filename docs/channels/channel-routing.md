@@ -66,7 +66,9 @@ Routing picks **one agent** for each inbound message:
 5. **Team match** (Slack) via `teamId`.
 6. **Account match** (`accountId` on the channel).
 7. **Channel match** (any account on that channel, `accountId: "*"`).
-8. **Default agent** (`agents.list[].default`, else first list entry, fallback to `main`).
+8. **Entrypoint agent** (`entrypoints.<surface>.agentId`) when that surface defines one.
+9. **Built-in `main`** only when `agents.list` is empty.
+10. Otherwise routing fails closed until you add a matching `binding` or explicit entrypoint agent.
 
 When a binding includes multiple match fields (`peer`, `guildId`, `teamId`, `roles`), **all provided fields must match** for that binding to apply.
 

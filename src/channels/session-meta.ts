@@ -9,9 +9,7 @@ export async function recordInboundSessionMetaSafe(params: {
   ctx: MsgContext;
   onError?: (error: unknown) => void;
 }): Promise<void> {
-  const storePath = resolveStorePath(params.cfg.session?.store, {
-    agentId: params.agentId,
-  });
+  const storePath = resolveStorePath({ config: params.cfg, agentId: params.agentId });
   try {
     await recordSessionMetaFromInbound({
       storePath,

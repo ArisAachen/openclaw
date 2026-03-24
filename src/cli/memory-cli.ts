@@ -3,13 +3,14 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { Command } from "commander";
-import { resolveDefaultAgentId } from "../agents/agent-scope.js";
+import { resolveCliAgentId } from "../agents/agent-paths.js";
 import { loadConfig } from "../config/config.js";
 import { resolveStateDir } from "../config/paths.js";
 import { resolveSessionTranscriptsDirForAgent } from "../config/sessions/paths.js";
 import { setVerbose } from "../globals.js";
 import { getMemorySearchManager, type MemorySearchManagerResult } from "../memory/index.js";
 import { listMemoryFiles, normalizeExtraMemoryPaths } from "../memory/internal.js";
+import { DEFAULT_AGENT_ID } from "../routing/session-key.js";
 import { defaultRuntime } from "../runtime.js";
 import { formatDocsLink } from "../terminal/links.js";
 import { colorize, isRich, theme } from "../terminal/theme.js";
@@ -101,7 +102,7 @@ function resolveAgent(cfg: ReturnType<typeof loadConfig>, agent?: string) {
   if (trimmed) {
     return trimmed;
   }
-  return resolveDefaultAgentId(cfg);
+  return resolveCliAgentId(cfg);
 }
 
 function resolveAgentIds(cfg: ReturnType<typeof loadConfig>, agent?: string): string[] {
@@ -113,7 +114,7 @@ function resolveAgentIds(cfg: ReturnType<typeof loadConfig>, agent?: string): st
   if (list.length > 0) {
     return list.map((entry) => entry.id).filter(Boolean);
   }
-  return [resolveDefaultAgentId(cfg)];
+  return [DEFAULT_AGENT_ID];
 }
 
 function formatExtraPaths(workspaceDir: string, extraPaths: string[]): string[] {

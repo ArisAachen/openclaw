@@ -10,9 +10,8 @@ vi.mock("../hooks/hooks-status.js", () => ({
   buildWorkspaceHookStatus: vi.fn(),
 }));
 
-vi.mock("../agents/agent-scope.js", () => ({
-  resolveAgentWorkspaceDir: vi.fn().mockReturnValue("/mock/workspace"),
-  resolveDefaultAgentId: vi.fn().mockReturnValue("main"),
+vi.mock("../agents/agent-paths.js", () => ({
+  resolveCliWorkspaceDir: vi.fn().mockReturnValue("/mock/workspace"),
 }));
 
 describe("onboard-hooks", () => {

@@ -100,7 +100,7 @@ openclaw cron add \
 - 一个**调度计划**（何时运行），
 - 一个**负载**（做什么），
 - 可选的**投递**（输出发送到哪里）。
-- 可选的**智能体绑定**（`agentId`）：在指定智能体下运行任务；如果缺失或未知，Gateway网关会回退到默认智能体。
+- 可选的**智能体绑定**（`agentId`）：在指定智能体下运行任务；如果省略，主会话任务使用 `entrypoints.cron.agentId`，隔离任务必须能解析到显式智能体。未知 id 会直接报错。
 
 任务通过稳定的 `jobId` 标识（用于 CLI/Gateway网关 API）。
 在智能体工具调用中，`jobId` 是规范字段；旧版 `id` 仍可兼容使用。
@@ -120,12 +120,12 @@ Cron 表达式使用 `croner`。如果省略时区，将使用 Gateway网关主�
 
 #### 主会话任务（系统事件）
 
-主会话任务入队一个系统事件，并可选择唤醒心跳运行器。它们必须使用 `payload.kind = "systemEvent"`。
+主会话任务会把系统事件排入 `entrypoints.cron.agentId` 对应智能体的主会话，并可选择唤醒该智能体的心跳运行器。它们必须使用 `payload.kind = "systemEvent"`。
 
 - `wakeMode: "next-heartbeat"`（默认）：事件等待下一次计划心跳。
 - `wakeMode: "now"`：事件触发立即心跳运行。
 
-当你需要正常的心跳提示 + 主会话上下文时，这是最佳选择。参见[心跳](/gateway/heartbeat)。
+当你需要正常的心跳提示 + cron 入口智能体的主会话上下文时，这是最佳选择。参见[心跳](/gateway/heartbeat)。
 
 #### 隔离任务（专用定时会话）
 
@@ -369,7 +369,7 @@ openclaw cron add \
 智能体选择（多智能体配置）：
 
 ```bash
-# 将任务绑定到智能体 "ops"（如果该智能体不存在则回退到默认智能体）
+# 将任务绑定到智能体 "ops"（如果该智能体不存在则直接报错）
 openclaw cron add --name "Ops sweep" --cron "0 6 * * *" --session isolated --message "Check ops queue" --agent ops
 
 # 切换或清除现有任务的智能体

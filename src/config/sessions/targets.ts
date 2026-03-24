@@ -1,12 +1,14 @@
 import fsSync from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { listAgentIds, resolveDefaultAgentId } from "../../agents/agent-scope.js";
+import { resolveCliAgentId } from "../../agents/agent-paths.js";
+import { listAgentIds } from "../../agents/agent-scope.js";
 import {
   resolveAgentSessionDirsFromAgentsDir,
   resolveAgentSessionDirsFromAgentsDirSync,
 } from "../../agents/session-dirs.js";
 import { DEFAULT_AGENT_ID, normalizeAgentId } from "../../routing/session-key.js";
+import { resolveUserPath } from "../../utils.js";
 import { resolveStateDir } from "../paths.js";
 import type { OpenClawConfig } from "../types.openclaw.js";
 import { resolveAgentsDirFromSessionStorePath, resolveStorePath } from "./paths.js";
@@ -116,7 +118,7 @@ function resolveSessionStoreDiscoveryState(
       agentsRoots.add(agentsDir);
     }
   }
-  agentsRoots.add(path.join(resolveStateDir(env), "agents"));
+  agentsRoots.add(path.join(resolveStateDir(env), "agents", "state"));
   return {
     configuredTargets,
     agentsRoots: [...agentsRoots],
@@ -292,7 +294,6 @@ export function resolveSessionStoreTargets(
   params: { env?: NodeJS.ProcessEnv } = {},
 ): SessionStoreTarget[] {
   const env = params.env ?? process.env;
-  const defaultAgentId = resolveDefaultAgentId(cfg);
   const hasAgent = Boolean(opts.agent?.trim());
   const allAgents = opts.allAgents === true;
   if (hasAgent && allAgents) {
@@ -303,10 +304,11 @@ export function resolveSessionStoreTargets(
   }
 
   if (opts.store) {
+    const defaultAgentId = resolveCliAgentId(cfg);
     return [
       {
         agentId: defaultAgentId,
-        storePath: resolveStorePath(opts.store, { agentId: defaultAgentId, env }),
+        storePath: path.resolve(resolveUserPath(opts.store)),
       },
     ];
   }
@@ -314,7 +316,7 @@ export function resolveSessionStoreTargets(
   if (allAgents) {
     const targets = listAgentIds(cfg).map((agentId) => ({
       agentId,
-      storePath: resolveStorePath(cfg.session?.store, { agentId, env }),
+      storePath: resolveStorePath({ agentId, env, config: cfg }),
     }));
     return dedupeTargetsByStorePath(targets);
   }
@@ -330,15 +332,19 @@ export function resolveSessionStoreTargets(
     return [
       {
         agentId: requested,
-        storePath: resolveStorePath(cfg.session?.store, { agentId: requested, env }),
+        storePath: resolveStorePath({ agentId: requested, env, config: cfg }),
       },
     ];
   }
 
   return [
     {
-      agentId: defaultAgentId,
-      storePath: resolveStorePath(cfg.session?.store, { agentId: defaultAgentId, env }),
+      agentId: resolveCliAgentId(cfg),
+      storePath: resolveStorePath({
+        agentId: resolveCliAgentId(cfg),
+        env,
+        config: cfg,
+      }),
     },
   ];
 }

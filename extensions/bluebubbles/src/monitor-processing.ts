@@ -904,8 +904,9 @@ export async function processMessage(
         fallback: message.senderId ? { id: message.senderId, name: message.senderName } : undefined,
       })
     : undefined;
-  const storePath = core.channel.session.resolveStorePath(config.session?.store, {
+  const storePath = core.channel.session.resolveStorePath({
     agentId: route.agentId,
+    config,
   });
   const envelopeOptions = core.channel.reply.resolveEnvelopeFormatOptions(config);
   const previousTimestamp = core.channel.session.readSessionUpdatedAt({

@@ -46,16 +46,25 @@ function passthroughPluginAutoEnable(config: unknown) {
   return { config, changes: [] as unknown[] };
 }
 
-vi.mock("../../agents/agent-scope.js", () => ({
-  resolveSessionAgentId: ({
-    sessionKey,
-  }: {
-    sessionKey?: string;
-    config?: unknown;
-    agentId?: string;
-  }) => resolveAgentIdFromSessionKeyForTests({ sessionKey }),
-  resolveDefaultAgentId: () => "main",
-  resolveAgentWorkspaceDir: () => TEST_AGENT_WORKSPACE,
+vi.mock("../../agents/agent-scope.js", async (importActual) => {
+  const actual = await importActual<typeof import("../../agents/agent-scope.js")>();
+  return {
+    ...actual,
+    resolveSessionAgentId: ({
+      sessionKey,
+    }: {
+      sessionKey?: string;
+      config?: unknown;
+      agentId?: string;
+    }) => resolveAgentIdFromSessionKeyForTests({ sessionKey }),
+    resolveAgentWorkspaceDir: () => TEST_AGENT_WORKSPACE,
+    resolveAgentStateDir: (_config: unknown, agentId: string) =>
+      `/tmp/openclaw-test-state/${agentId}`,
+  };
+});
+
+vi.mock("../../agents/agent-paths.js", () => ({
+  resolveEntrypointOrImplicitSingleAgentId: () => "main",
 }));
 
 vi.mock("../../config/plugin-auto-enable.js", () => ({

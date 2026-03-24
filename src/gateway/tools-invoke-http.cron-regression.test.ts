@@ -15,7 +15,7 @@ vi.mock("../config/config.js", () => ({
 }));
 
 vi.mock("../config/sessions.js", () => ({
-  resolveMainSessionKey: () => "agent:main:main",
+  resolveEntrypointMainSessionKey: () => "agent:main:main",
 }));
 
 vi.mock("./auth.js", () => ({

@@ -1,5 +1,6 @@
 import type { Message, ReactionTypeEmoji } from "@grammyjs/types";
-import { resolveAgentDir, resolveDefaultAgentId } from "../agents/agent-scope.js";
+import { resolveEntrypointOrImplicitSingleAgentId } from "../agents/agent-paths.js";
+import { resolveAgentDir } from "../agents/agent-scope.js";
 import { resolveDefaultModelForAgent } from "../agents/model-selection.js";
 import {
   createInboundDebouncer,
@@ -331,7 +332,7 @@ export const registerTelegramHandlers = ({
         ? resolveThreadSessionKeys({ baseSessionKey, threadId: `${params.chatId}:${dmThreadId}` })
         : null;
     const sessionKey = threadKeys?.sessionKey ?? baseSessionKey;
-    const storePath = resolveStorePath(cfg.session?.store, { agentId: route.agentId });
+    const storePath = resolveStorePath({ config: cfg, agentId: route.agentId });
     const store = loadSessionStore(storePath);
     const entry = resolveSessionStoreEntry({ store, sessionKey }).existing;
     const storedOverride = resolveStoredModelOverride({
@@ -1236,7 +1237,14 @@ export const registerTelegramHandlers = ({
           return;
         }
 
-        const agentId = paginationMatch[2]?.trim() || resolveDefaultAgentId(cfg);
+        const agentId =
+          paginationMatch[2]?.trim() || resolveEntrypointOrImplicitSingleAgentId(cfg, "telegram");
+        if (!agentId) {
+          await editCallbackMessage(
+            'Cannot paginate commands without "entrypoints.telegram.agentId" when multiple agents are configured.',
+          );
+          return;
+        }
         const skillCommands = listSkillCommandsForAgents({
           cfg,
           agentIds: [agentId],
@@ -1394,9 +1402,7 @@ export const registerTelegramHandlers = ({
           // Directly set model override in session
           try {
             // Get session store path
-            const storePath = resolveStorePath(cfg.session?.store, {
-              agentId: sessionState.agentId,
-            });
+            const storePath = resolveStorePath({ config: cfg, agentId: sessionState.agentId });
 
             const resolvedDefault = resolveDefaultModelForAgent({
               cfg,

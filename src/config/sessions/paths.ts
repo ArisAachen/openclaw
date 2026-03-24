@@ -1,37 +1,48 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { expandHomePrefix, resolveRequiredHomeDir } from "../../infra/home-dir.js";
+import { resolveAgentStateDir } from "../../agents/agent-scope.js";
+import { resolveRequiredHomeDir } from "../../infra/home-dir.js";
 import { DEFAULT_AGENT_ID, normalizeAgentId } from "../../routing/session-key.js";
 import { resolveStateDir } from "../paths.js";
+import type { OpenClawConfig } from "../types.openclaw.js";
 
 function resolveAgentSessionsDir(
   agentId?: string,
   env: NodeJS.ProcessEnv = process.env,
-  homedir: () => string = () => resolveRequiredHomeDir(env, os.homedir),
+  homedir: (() => string) | undefined = () => resolveRequiredHomeDir(env, os.homedir),
+  config?: OpenClawConfig,
 ): string {
-  const root = resolveStateDir(env, homedir);
   const id = normalizeAgentId(agentId ?? DEFAULT_AGENT_ID);
-  return path.join(root, "agents", id, "sessions");
+  if (config) {
+    return path.join(resolveAgentStateDir(config, id), "sessions");
+  }
+  const root = resolveStateDir(env, homedir ?? (() => resolveRequiredHomeDir(env, os.homedir)));
+  return path.join(root, "agents", "state", id, "sessions");
 }
 
 export function resolveSessionTranscriptsDir(
   env: NodeJS.ProcessEnv = process.env,
   homedir: () => string = () => resolveRequiredHomeDir(env, os.homedir),
+  config?: OpenClawConfig,
 ): string {
-  return resolveAgentSessionsDir(DEFAULT_AGENT_ID, env, homedir);
+  return resolveAgentSessionsDir(DEFAULT_AGENT_ID, env, homedir, config);
 }
 
 export function resolveSessionTranscriptsDirForAgent(
   agentId?: string,
   env: NodeJS.ProcessEnv = process.env,
   homedir: () => string = () => resolveRequiredHomeDir(env, os.homedir),
+  config?: OpenClawConfig,
 ): string {
-  return resolveAgentSessionsDir(agentId, env, homedir);
+  return resolveAgentSessionsDir(agentId, env, homedir, config);
 }
 
-export function resolveDefaultSessionStorePath(agentId?: string): string {
-  return path.join(resolveAgentSessionsDir(agentId), "sessions.json");
+export function resolveDefaultSessionStorePath(agentId?: string, config?: OpenClawConfig): string {
+  return path.join(
+    resolveAgentSessionsDir(agentId, process.env, undefined, config),
+    "sessions.json",
+  );
 }
 
 export type SessionFilePathOptions = {
@@ -97,13 +108,14 @@ function resolveSiblingAgentSessionsDir(
   if (path.basename(resolvedBase) !== "sessions") {
     return undefined;
   }
-  const baseAgentDir = path.dirname(resolvedBase);
-  const baseAgentsDir = path.dirname(baseAgentDir);
-  if (path.basename(baseAgentsDir) !== "agents") {
+  const baseAgentStateDir = path.dirname(resolvedBase);
+  const baseStateDir = path.dirname(baseAgentStateDir);
+  const baseAgentsDir = path.dirname(baseStateDir);
+  if (path.basename(baseStateDir) !== "state" || path.basename(baseAgentsDir) !== "agents") {
     return undefined;
   }
   const rootDir = path.dirname(baseAgentsDir);
-  return path.join(rootDir, "agents", normalizeAgentId(agentId), "sessions");
+  return path.join(rootDir, "agents", "state", normalizeAgentId(agentId), "sessions");
 }
 
 function resolveAgentSessionsPathParts(
@@ -112,7 +124,11 @@ function resolveAgentSessionsPathParts(
   const normalized = path.normalize(path.resolve(candidateAbsPath));
   const parts = normalized.split(path.sep).filter(Boolean);
   const sessionsIndex = parts.lastIndexOf("sessions");
-  if (sessionsIndex < 2 || parts[sessionsIndex - 2] !== "agents") {
+  if (
+    sessionsIndex < 3 ||
+    parts[sessionsIndex - 2] !== "state" ||
+    parts[sessionsIndex - 3] !== "agents"
+  ) {
     return null;
   }
   return { parts, sessionsIndex };
@@ -276,39 +292,15 @@ export function resolveSessionFilePath(
   return resolveSessionTranscriptPathInDir(sessionId, sessionsDir);
 }
 
-export function resolveStorePath(
-  store?: string,
-  opts?: { agentId?: string; env?: NodeJS.ProcessEnv },
-) {
+export function resolveStorePath(opts?: {
+  agentId?: string;
+  env?: NodeJS.ProcessEnv;
+  config?: OpenClawConfig;
+}) {
   const agentId = normalizeAgentId(opts?.agentId ?? DEFAULT_AGENT_ID);
   const env = opts?.env ?? process.env;
   const homedir = () => resolveRequiredHomeDir(env, os.homedir);
-  if (!store) {
-    return path.join(resolveAgentSessionsDir(agentId, env, homedir), "sessions.json");
-  }
-  if (store.includes("{agentId}")) {
-    const expanded = store.replaceAll("{agentId}", agentId);
-    if (expanded.startsWith("~")) {
-      return path.resolve(
-        expandHomePrefix(expanded, {
-          home: resolveRequiredHomeDir(env, homedir),
-          env,
-          homedir,
-        }),
-      );
-    }
-    return path.resolve(expanded);
-  }
-  if (store.startsWith("~")) {
-    return path.resolve(
-      expandHomePrefix(store, {
-        home: resolveRequiredHomeDir(env, homedir),
-        env,
-        homedir,
-      }),
-    );
-  }
-  return path.resolve(store);
+  return path.join(resolveAgentSessionsDir(agentId, env, homedir, opts?.config), "sessions.json");
 }
 
 export function resolveAgentsDirFromSessionStorePath(storePath: string): string | undefined {
@@ -321,9 +313,10 @@ export function resolveAgentsDirFromSessionStorePath(storePath: string): string 
     return undefined;
   }
   const agentDir = path.dirname(sessionsDir);
-  const agentsDir = path.dirname(agentDir);
-  if (path.basename(agentsDir) !== "agents") {
+  const stateDir = path.dirname(agentDir);
+  const agentsDir = path.dirname(stateDir);
+  if (path.basename(stateDir) !== "state" || path.basename(agentsDir) !== "agents") {
     return undefined;
   }
-  return agentsDir;
+  return stateDir;
 }

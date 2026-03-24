@@ -104,7 +104,7 @@ A cron job is a stored record with:
 - a **payload** (what it should do),
 - optional **delivery mode** (`announce`, `webhook`, or `none`).
 - optional **agent binding** (`agentId`): run the job under a specific agent; if
-  missing or unknown, the gateway falls back to the default agent.
+  omitted, main-session jobs use `entrypoints.cron.agentId`, while isolated jobs must resolve an explicit agent. Unknown ids are rejected.
 
 Jobs are identified by a stable `jobId` (used by CLI/Gateway APIs).
 In agent tool calls, `jobId` is canonical; legacy `id` is accepted for compatibility.
@@ -136,13 +136,15 @@ For any cron schedule, you can set an explicit stagger window with `schedule.sta
 
 #### Main session jobs (system events)
 
-Main jobs enqueue a system event and optionally wake the heartbeat runner.
+Main jobs enqueue a system event onto the main session of
+`entrypoints.cron.agentId` and optionally wake that agent's heartbeat runner.
 They must use `payload.kind = "systemEvent"`.
 
 - `wakeMode: "now"` (default): event triggers an immediate heartbeat run.
 - `wakeMode: "next-heartbeat"`: event waits for the next scheduled heartbeat.
 
-This is the best fit when you want the normal heartbeat prompt + main-session context.
+This is the best fit when you want the normal heartbeat prompt + the cron
+entrypoint agent's main-session context.
 See [Heartbeat](/gateway/heartbeat).
 
 #### Isolated jobs (dedicated cron sessions)
@@ -169,7 +171,8 @@ your main chat history.
 
 Two payload kinds are supported:
 
-- `systemEvent`: main-session only, routed through the heartbeat prompt.
+- `systemEvent`: main-session only, routed through the heartbeat prompt of
+  `entrypoints.cron.agentId`.
 - `agentTurn`: isolated-session only, runs a dedicated agent turn.
 
 Common `agentTurn` fields:

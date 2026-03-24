@@ -224,13 +224,13 @@ describe("security fix", () => {
     );
     await fs.chmod(allowFromPath, 0o644);
 
-    const agentDir = path.join(stateDir, "agents", "main", "agent");
+    const agentDir = path.join(stateDir, "agents", "state", "main");
     await fs.mkdir(agentDir, { recursive: true });
     const authProfilesPath = path.join(agentDir, "auth-profiles.json");
     await fs.writeFile(authProfilesPath, "{}\n", "utf-8");
     await fs.chmod(authProfilesPath, 0o644);
 
-    const sessionsDir = path.join(stateDir, "agents", "main", "sessions");
+    const sessionsDir = path.join(agentDir, "sessions");
     await fs.mkdir(sessionsDir, { recursive: true });
     const sessionsStorePath = path.join(sessionsDir, "sessions.json");
     await fs.writeFile(sessionsStorePath, "{}\n", "utf-8");

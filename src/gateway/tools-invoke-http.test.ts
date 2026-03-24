@@ -28,20 +28,29 @@ vi.mock("../config/config.js", () => ({
 }));
 
 vi.mock("../config/sessions.js", () => ({
-  resolveMainSessionKey: (params?: {
-    session?: { scope?: string; mainKey?: string };
-    agents?: { list?: Array<{ id?: string; default?: boolean }> };
+  resolveEntrypointMainSessionKey: (params: {
+    cfg?: {
+      session?: { scope?: string; mainKey?: string };
+      agents?: { list?: Array<{ id?: string; default?: boolean }> };
+      entrypoints?: Record<string, { agentId?: string }>;
+    };
+    entrypoint: string;
   }) => {
-    if (params?.session?.scope === "global") {
+    const cfg = params?.cfg;
+    if (cfg?.session?.scope === "global") {
       return "global";
     }
-    const agents = params?.agents?.list ?? [];
-    const rawDefault = agents.find((agent) => agent?.default)?.id ?? agents[0]?.id ?? "main";
+    const agents = cfg?.agents?.list ?? [];
+    const rawDefault =
+      cfg?.entrypoints?.[params.entrypoint]?.agentId ??
+      agents.find((agent) => agent?.default)?.id ??
+      agents[0]?.id ??
+      "main";
     const agentId =
       String(rawDefault ?? "main")
         .trim()
         .toLowerCase() || "main";
-    const mainKeyRaw = String(params?.session?.mainKey ?? "main")
+    const mainKeyRaw = String(cfg?.session?.mainKey ?? "main")
       .trim()
       .toLowerCase();
     const mainKey = mainKeyRaw || "main";
@@ -227,7 +236,14 @@ beforeEach(() => {
   delete process.env.OPENCLAW_GATEWAY_TOKEN;
   delete process.env.OPENCLAW_GATEWAY_PASSWORD;
   pluginHttpHandlers = [];
-  cfg = {};
+  cfg = {
+    agents: {
+      list: [{ id: "main" }],
+    },
+    entrypoints: {
+      gateway_ui: { agentId: "main" },
+    },
+  };
   lastCreateOpenClawToolsContext = undefined;
   hookMocks.resolveToolLoopDetectionConfig.mockClear();
   hookMocks.resolveToolLoopDetectionConfig.mockImplementation(() => ({ warnAt: 3 }));
@@ -605,12 +621,14 @@ describe("POST /tools/invoke", () => {
           },
           {
             id: "ops",
-            default: true,
             tools: {
               allow: ["agents_list"],
             },
           },
         ],
+      },
+      entrypoints: {
+        gateway_ui: { agentId: "ops" },
       },
       session: { mainKey: "primary" },
     };
@@ -620,6 +638,7 @@ describe("POST /tools/invoke", () => {
 
     const resMain = await invokeAgentsListAuthed({ sessionKey: "main" });
     expect(resMain.status).toBe(200);
+    expect(lastCreateOpenClawToolsContext?.agentSessionKey).toBe("agent:ops:primary");
   });
 
   it("maps tool input/auth errors to 400/403 and unexpected execution errors to 500", async () => {

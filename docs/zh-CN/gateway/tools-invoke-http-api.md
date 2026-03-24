@@ -50,7 +50,7 @@ OpenClaw 的 Gateway 网关暴露了一个简单的 HTTP 端点用于直接调�
 - `tool`（string，必需）：要调用的工具名称。
 - `action`（string，可选）：如果工具 schema 支持 `action` 且 args 负载省略了它，则映射到 args。
 - `args`（object，可选）：工具特定的参数。
-- `sessionKey`（string，可选）：目标会话键。如果省略或为 `"main"`，Gateway 网关使用配置的主会话键（遵循 `session.mainKey` 和默认智能体，或在全局范围中使用 `global`）。
+- `sessionKey`（string，可选）：目标会话键。如果省略或为 `"main"`，Gateway 网关使用该调用面对应的已解析主会话键（遵循 `session.mainKey` 与相关 entrypoint 智能体；全局作用域时为 `global`）。
 - `dryRun`（boolean，可选）：保留供将来使用；当前忽略。
 
 ## 策略 + 路由行为

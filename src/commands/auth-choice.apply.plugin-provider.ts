@@ -1,11 +1,6 @@
-import { resolveOpenClawAgentDir } from "../agents/agent-paths.js";
-import {
-  resolveDefaultAgentId,
-  resolveAgentDir,
-  resolveAgentWorkspaceDir,
-} from "../agents/agent-scope.js";
+import { resolveCliAgentId } from "../agents/agent-paths.js";
+import { resolveAgentDir, resolveAgentWorkspaceDir } from "../agents/agent-scope.js";
 import { upsertAuthProfile } from "../agents/auth-profiles.js";
-import { resolveDefaultAgentWorkspaceDir } from "../agents/workspace.js";
 import { enablePluginInConfig } from "../plugins/enable.js";
 import {
   resolveProviderPluginChoice,
@@ -43,17 +38,9 @@ export async function runProviderPluginAuthMethod(params: {
   workspaceDir?: string;
   emitNotes?: boolean;
 }): Promise<{ config: ApplyAuthChoiceParams["config"]; defaultModel?: string }> {
-  const agentId = params.agentId ?? resolveDefaultAgentId(params.config);
-  const defaultAgentId = resolveDefaultAgentId(params.config);
-  const agentDir =
-    params.agentDir ??
-    (agentId === defaultAgentId
-      ? resolveOpenClawAgentDir()
-      : resolveAgentDir(params.config, agentId));
-  const workspaceDir =
-    params.workspaceDir ??
-    resolveAgentWorkspaceDir(params.config, agentId) ??
-    resolveDefaultAgentWorkspaceDir();
+  const agentId = params.agentId ?? resolveCliAgentId(params.config);
+  const agentDir = params.agentDir ?? resolveAgentDir(params.config, agentId);
+  const workspaceDir = params.workspaceDir ?? resolveAgentWorkspaceDir(params.config, agentId);
 
   const isRemote = isRemoteEnvironment();
   const result = await params.method.run({
@@ -106,9 +93,8 @@ export async function runProviderPluginAuthMethod(params: {
 export async function applyAuthChoiceLoadedPluginProvider(
   params: ApplyAuthChoiceParams,
 ): Promise<ApplyAuthChoiceResult | null> {
-  const agentId = params.agentId ?? resolveDefaultAgentId(params.config);
-  const workspaceDir =
-    resolveAgentWorkspaceDir(params.config, agentId) ?? resolveDefaultAgentWorkspaceDir();
+  const agentId = params.agentId ?? resolveCliAgentId(params.config);
+  const workspaceDir = resolveAgentWorkspaceDir(params.config, agentId);
   const providers = resolvePluginProviders({ config: params.config, workspaceDir });
   const resolved = resolveProviderPluginChoice({
     providers,
@@ -169,13 +155,9 @@ export async function applyAuthChoicePluginProvider(
     return { config: nextConfig };
   }
 
-  const agentId = params.agentId ?? resolveDefaultAgentId(nextConfig);
-  const defaultAgentId = resolveDefaultAgentId(nextConfig);
-  const agentDir =
-    params.agentDir ??
-    (agentId === defaultAgentId ? resolveOpenClawAgentDir() : resolveAgentDir(nextConfig, agentId));
-  const workspaceDir =
-    resolveAgentWorkspaceDir(nextConfig, agentId) ?? resolveDefaultAgentWorkspaceDir();
+  const agentId = params.agentId ?? resolveCliAgentId(nextConfig);
+  const agentDir = params.agentDir ?? resolveAgentDir(nextConfig, agentId);
+  const workspaceDir = resolveAgentWorkspaceDir(nextConfig, agentId);
 
   const providers = resolvePluginProviders({ config: nextConfig, workspaceDir });
   const provider = resolveProviderMatch(providers, options.providerId);

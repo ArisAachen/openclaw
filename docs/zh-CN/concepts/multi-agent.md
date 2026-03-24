@@ -124,7 +124,9 @@ openclaw agents list --bindings
 3. `teamId`（Slack）
 4. 渠道的 `accountId` 匹配
 5. 渠道级匹配（`accountId: "*"`）
-6. 回退到默认智能体（`agents.list[].default`，否则列表中的第一个条目，默认：`main`）
+6. 显式入口点智能体（`entrypoints.<surface>.agentId`，当该入口点定义时）
+7. 仅当 `agents.list` 为空时回退到内建 `main`
+8. 否则直接失败，要求补充匹配的 `binding` 或显式入口点
 
 ## 多账户/电话号码
 

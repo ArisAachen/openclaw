@@ -8,7 +8,7 @@ export function createHooksConfig(): HooksConfigResolved {
     maxBodyBytes: 1024,
     mappings: [],
     agentPolicy: {
-      defaultAgentId: "main",
+      entrypointAgentId: "main",
       knownAgentIds: new Set(["main"]),
       allowedAgentIds: undefined,
     },

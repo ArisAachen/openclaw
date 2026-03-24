@@ -241,7 +241,7 @@ export function stopSubagentsForRequester(params: {
     if (!run.endedAt) {
       const cleared = clearSessionQueues([childKey]);
       const parsed = parseAgentSessionKey(childKey);
-      const storePath = resolveStorePath(params.cfg.session?.store, { agentId: parsed?.agentId });
+      const storePath = resolveStorePath({ config: params.cfg, agentId: parsed?.agentId });
       let store = storeCache.get(storePath);
       if (!store) {
         store = loadSessionStore(storePath);
@@ -309,7 +309,7 @@ export async function tryFastAbortFromMessage(params: {
   const requesterSessionKey = targetKey ?? ctx.SessionKey ?? abortKey;
 
   if (targetKey) {
-    const storePath = resolveStorePath(cfg.session?.store, { agentId });
+    const storePath = resolveStorePath({ config: cfg, agentId });
     const store = loadSessionStore(storePath);
     const { entry, key, legacyKeys } = resolveSessionEntryForKey(store, targetKey);
     const resolvedTargetKey = key ?? targetKey;

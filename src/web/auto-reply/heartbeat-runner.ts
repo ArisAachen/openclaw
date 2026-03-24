@@ -80,7 +80,7 @@ export async function runWebHeartbeatOnce(opts: {
   const mainKey = normalizeMainKey(sessionCfg?.mainKey);
   const sessionKey = resolveSessionKey(sessionScope, { From: to }, mainKey);
   if (sessionId) {
-    const storePath = resolveStorePath(cfg.session?.store);
+    const storePath = resolveStorePath({ config: cfg });
     const store = loadSessionStore(storePath);
     const current = store[sessionKey] ?? {};
     store[sessionKey] = {
@@ -212,7 +212,7 @@ export async function runWebHeartbeatOnce(opts: {
     });
     if (stripped.shouldSkip && !hasMedia) {
       // Don't let heartbeats keep sessions alive: restore previous updatedAt so idle expiry still works.
-      const storePath = resolveStorePath(cfg.session?.store);
+      const storePath = resolveStorePath({ config: cfg });
       const store = loadSessionStore(storePath);
       if (sessionSnapshot.entry && store[sessionSnapshot.key]) {
         store[sessionSnapshot.key].updatedAt = sessionSnapshot.entry.updatedAt;

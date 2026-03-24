@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const resolveDefaultAgentIdMock = vi.hoisted(() => vi.fn());
+const resolveEntrypointOrImplicitSingleAgentIdMock = vi.hoisted(() => vi.fn());
 const resolveAgentWorkspaceDirMock = vi.hoisted(() => vi.fn());
 const getChannelPluginMock = vi.hoisted(() => vi.fn());
 const applyPluginAutoEnableMock = vi.hoisted(() => vi.fn());
@@ -10,8 +10,12 @@ const getActivePluginRegistryKeyMock = vi.hoisted(() => vi.fn());
 const normalizeMessageChannelMock = vi.hoisted(() => vi.fn());
 const isDeliverableMessageChannelMock = vi.hoisted(() => vi.fn());
 
+vi.mock("../../agents/agent-paths.js", () => ({
+  resolveEntrypointOrImplicitSingleAgentId: (...args: unknown[]) =>
+    resolveEntrypointOrImplicitSingleAgentIdMock(...args),
+}));
+
 vi.mock("../../agents/agent-scope.js", () => ({
-  resolveDefaultAgentId: (...args: unknown[]) => resolveDefaultAgentIdMock(...args),
   resolveAgentWorkspaceDir: (...args: unknown[]) => resolveAgentWorkspaceDirMock(...args),
 }));
 
@@ -48,7 +52,7 @@ async function importChannelResolution(scope: string) {
 
 describe("outbound channel resolution", () => {
   beforeEach(() => {
-    resolveDefaultAgentIdMock.mockReset();
+    resolveEntrypointOrImplicitSingleAgentIdMock.mockReset();
     resolveAgentWorkspaceDirMock.mockReset();
     getChannelPluginMock.mockReset();
     applyPluginAutoEnableMock.mockReset();
@@ -67,7 +71,7 @@ describe("outbound channel resolution", () => {
     getActivePluginRegistryMock.mockReturnValue({ channels: [] });
     getActivePluginRegistryKeyMock.mockReturnValue("registry-key");
     applyPluginAutoEnableMock.mockReturnValue({ config: { autoEnabled: true } });
-    resolveDefaultAgentIdMock.mockReturnValue("main");
+    resolveEntrypointOrImplicitSingleAgentIdMock.mockReturnValue("main");
     resolveAgentWorkspaceDirMock.mockReturnValue("/tmp/workspace");
   });
 

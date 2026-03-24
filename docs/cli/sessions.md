@@ -19,7 +19,7 @@ openclaw sessions --json
 
 Scope selection:
 
-- default: configured default agent store
+- default: resolved CLI agent store (`entrypoints.cli.agentId`; single-agent configs also work; zero-agent configs use built-in `main`)
 - `--agent <id>`: one configured agent store
 - `--all-agents`: aggregate all configured agent stores
 - `--store <path>`: explicit store path (cannot be combined with `--agent` or `--all-agents`)

@@ -21,7 +21,7 @@ async function createAgentSessionStores(
 ): Promise<Record<string, string>> {
   const storePaths: Record<string, string> = {};
   for (const agentId of agentIds) {
-    const sessionsDir = path.join(root, "agents", agentId, "sessions");
+    const sessionsDir = path.join(root, "agents", "state", agentId, "sessions");
     await fs.mkdir(sessionsDir, { recursive: true });
     await fs.writeFile(path.join(sessionsDir, "sessions.json"), "{}", "utf8");
     storePaths[agentId] = await resolveRealStorePath(sessionsDir);
@@ -31,11 +31,13 @@ async function createAgentSessionStores(
 
 function createCustomRootCfg(customRoot: string, defaultAgentId = "ops"): OpenClawConfig {
   return {
-    session: {
-      store: path.join(customRoot, "agents", "{agentId}", "sessions", "sessions.json"),
-    },
     agents: {
-      list: [{ id: defaultAgentId, default: true }],
+      list: [
+        {
+          id: defaultAgentId,
+          state: path.join(customRoot, "agents", "state", defaultAgentId),
+        },
+      ],
     },
   };
 }
@@ -78,11 +80,8 @@ const discoveryResolvers = [
 describe("resolveSessionStoreTargets", () => {
   it("resolves all configured agent stores", () => {
     const cfg: OpenClawConfig = {
-      session: {
-        store: "~/.openclaw/agents/{agentId}/sessions/sessions.json",
-      },
       agents: {
-        list: [{ id: "main", default: true }, { id: "work" }],
+        list: [{ id: "main" }, { id: "work" }],
       },
     };
 
@@ -92,13 +91,13 @@ describe("resolveSessionStoreTargets", () => {
       {
         agentId: "main",
         storePath: path.resolve(
-          path.join(process.env.HOME ?? "", ".openclaw/agents/main/sessions/sessions.json"),
+          path.join(process.env.HOME ?? "", ".openclaw/agents/state/main/sessions/sessions.json"),
         ),
       },
       {
         agentId: "work",
         storePath: path.resolve(
-          path.join(process.env.HOME ?? "", ".openclaw/agents/work/sessions/sessions.json"),
+          path.join(process.env.HOME ?? "", ".openclaw/agents/state/work/sessions/sessions.json"),
         ),
       },
     ]);
@@ -106,23 +105,23 @@ describe("resolveSessionStoreTargets", () => {
 
   it("dedupes shared store paths for --all-agents", () => {
     const cfg: OpenClawConfig = {
-      session: {
-        store: "/tmp/shared-sessions.json",
-      },
       agents: {
-        list: [{ id: "main", default: true }, { id: "work" }],
+        list: [
+          { id: "main", state: "/tmp/shared-state" },
+          { id: "work", state: "/tmp/shared-state" },
+        ],
       },
     };
 
     expect(resolveSessionStoreTargets(cfg, { allAgents: true })).toEqual([
-      { agentId: "main", storePath: path.resolve("/tmp/shared-sessions.json") },
+      { agentId: "main", storePath: path.resolve("/tmp/shared-state/sessions/sessions.json") },
     ]);
   });
 
   it("rejects unknown agent ids", () => {
     const cfg: OpenClawConfig = {
       agents: {
-        list: [{ id: "main", default: true }, { id: "work" }],
+        list: [{ id: "main" }, { id: "work" }],
       },
     };
 
@@ -147,7 +146,7 @@ describe("resolveAllAgentSessionStoreTargets", () => {
 
       const cfg: OpenClawConfig = {
         agents: {
-          list: [{ id: "ops", default: true }],
+          list: [{ id: "ops" }],
         },
       };
 
@@ -188,8 +187,8 @@ describe("resolveAllAgentSessionStoreTargets", () => {
   it("respects the caller env when resolving configured and discovered store roots", async () => {
     await withTempHome(async (home) => {
       const envStateDir = path.join(home, "env-state");
-      const mainSessionsDir = path.join(envStateDir, "agents", "main", "sessions");
-      const retiredSessionsDir = path.join(envStateDir, "agents", "retired", "sessions");
+      const mainSessionsDir = path.join(envStateDir, "agents", "state", "main", "sessions");
+      const retiredSessionsDir = path.join(envStateDir, "agents", "state", "retired", "sessions");
       await fs.mkdir(mainSessionsDir, { recursive: true });
       await fs.mkdir(retiredSessionsDir, { recursive: true });
       await fs.writeFile(path.join(mainSessionsDir, "sessions.json"), "{}", "utf8");
@@ -270,8 +269,8 @@ describe("resolveAllAgentSessionStoreTargets", () => {
   it("skips discovered directories that only normalize into the default main agent", async () => {
     await withTempHome(async (home) => {
       const stateDir = path.join(home, ".openclaw");
-      const mainSessionsDir = path.join(stateDir, "agents", "main", "sessions");
-      const junkSessionsDir = path.join(stateDir, "agents", "###", "sessions");
+      const mainSessionsDir = path.join(stateDir, "agents", "state", "main", "sessions");
+      const junkSessionsDir = path.join(stateDir, "agents", "state", "###", "sessions");
       await fs.mkdir(mainSessionsDir, { recursive: true });
       await fs.mkdir(junkSessionsDir, { recursive: true });
       await fs.writeFile(path.join(mainSessionsDir, "sessions.json"), "{}", "utf8");

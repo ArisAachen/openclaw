@@ -2109,7 +2109,7 @@ OpenClaw 使用提供商前缀的 ID，如：
 你也可以通过 CLI 设置**按智能体**的顺序覆盖（存储在该智能体的 `auth-profiles.json` 中）：
 
 ```bash
-# 默认为配置的默认智能体（省略 --agent）
+# 默认为解析后的 CLI 智能体（省略 --agent）
 openclaw models auth order get --provider anthropic
 
 # 将轮换锁定到单个配置文件（只尝试这一个）

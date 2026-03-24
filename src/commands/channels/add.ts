@@ -1,4 +1,4 @@
-import { resolveAgentWorkspaceDir, resolveDefaultAgentId } from "../../agents/agent-scope.js";
+import { resolveCliWorkspaceDir } from "../../agents/agent-paths.js";
 import { listChannelPluginCatalogEntries } from "../../channels/plugins/catalog.js";
 import { parseOptionalDelimitedEntries } from "../../channels/plugins/helpers.js";
 import { getChannelPlugin, normalizeChannelId } from "../../channels/plugins/index.js";
@@ -34,7 +34,7 @@ function resolveCatalogChannelEntry(raw: string, cfg: OpenClawConfig | null) {
   if (!trimmed) {
     return undefined;
   }
-  const workspaceDir = cfg ? resolveAgentWorkspaceDir(cfg, resolveDefaultAgentId(cfg)) : undefined;
+  const workspaceDir = cfg ? resolveCliWorkspaceDir(cfg) : undefined;
   return listChannelPluginCatalogEntries({ workspaceDir }).find((entry) => {
     if (entry.id.toLowerCase() === trimmed) {
       return true;
@@ -124,7 +124,7 @@ export async function channelsAddCommand(
       });
       if (bindNow) {
         const agentSummaries = buildAgentSummaries(nextConfig);
-        const defaultAgentId = resolveDefaultAgentId(nextConfig);
+        const initialAgentId = agentSummaries.find((agent) => agent.isDefault)?.id;
         for (const target of bindTargets) {
           const targetAgentId = await prompter.select({
             message: `Route ${target.channel} account "${target.accountId}" to agent`,
@@ -132,7 +132,7 @@ export async function channelsAddCommand(
               value: agent.id,
               label: agent.isDefault ? `${agent.id} (default)` : agent.id,
             })),
-            initialValue: defaultAgentId,
+            ...(initialAgentId ? { initialValue: initialAgentId } : {}),
           });
           const bindingResult = applyAgentBindings(nextConfig, [
             {
@@ -177,7 +177,7 @@ export async function channelsAddCommand(
 
   if (!channel && catalogEntry) {
     const prompter = createClackPrompter();
-    const workspaceDir = resolveAgentWorkspaceDir(nextConfig, resolveDefaultAgentId(nextConfig));
+    const workspaceDir = resolveCliWorkspaceDir(nextConfig);
     const result = await ensureOnboardingPluginInstalled({
       cfg: nextConfig,
       entry: catalogEntry,

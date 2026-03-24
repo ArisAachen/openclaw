@@ -978,9 +978,7 @@ export async function ensureOutboundSessionEntry(params: {
   accountId?: string | null;
   route: OutboundSessionRoute;
 }): Promise<void> {
-  const storePath = resolveStorePath(params.cfg.session?.store, {
-    agentId: params.agentId,
-  });
+  const storePath = resolveStorePath({ config: params.cfg, agentId: params.agentId });
   const ctx: MsgContext = {
     From: params.route.from,
     To: params.route.to,

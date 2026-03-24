@@ -104,22 +104,33 @@ and logged; a message that is only `HEARTBEAT_OK` is dropped.
 
 ### Scope and precedence
 
-- `agents.defaults.heartbeat` sets global heartbeat behavior.
-- `agents.list[].heartbeat` merges on top; if any agent has a `heartbeat` block, **only those agents** run heartbeats.
+- `agents.defaults.heartbeat` sets the shared heartbeat baseline for every configured agent.
+- `agents.list[].heartbeat` merges on top for that specific agent.
+- `entrypoints.heartbeat.agentId` selects the agent for unscoped heartbeat runs that do not include an explicit `agentId` or `sessionKey`.
 - `channels.defaults.heartbeat` sets visibility defaults for all channels.
 - `channels.<channel>.heartbeat` overrides channel defaults.
 - `channels.<channel>.accounts.<id>.heartbeat` (multi-account channels) overrides per-channel settings.
 
 ### Per-agent heartbeats
 
-If any `agents.list[]` entry includes a `heartbeat` block, **only those agents**
-run heartbeats. The per-agent block merges on top of `agents.defaults.heartbeat`
-(so you can set shared defaults once and override per agent).
+`agents.defaults.heartbeat` applies to every configured agent. Use
+`agents.list[].heartbeat` to override cadence, prompt, delivery, or other
+heartbeat settings for a specific agent.
 
-Example: two agents, only the second agent runs heartbeats.
+If you want only one agent to run heartbeats, leave
+`agents.defaults.heartbeat` unset and define `heartbeat` only on that agent.
+
+`entrypoints.heartbeat.agentId` decides which agent receives one-off heartbeat
+wakes when no explicit `agentId` or `sessionKey` is provided.
+
+Example: two agents both inherit the default heartbeat; the second agent
+overrides part of it.
 
 ```json5
 {
+  entrypoints: {
+    heartbeat: { agentId: "assistant" },
+  },
   agents: {
     defaults: {
       heartbeat: {
@@ -128,7 +139,7 @@ Example: two agents, only the second agent runs heartbeats.
       },
     },
     list: [
-      { id: "main", default: true },
+      { id: "assistant" },
       {
         id: "ops",
         heartbeat: {
@@ -359,8 +370,12 @@ You can enqueue a system event and trigger an immediate heartbeat with:
 openclaw system event --text "Check for urgent follow-ups" --mode now
 ```
 
-If multiple agents have `heartbeat` configured, a manual wake runs each of those
-agent heartbeats immediately.
+`openclaw system event` queues the system event onto the main session of
+`entrypoints.cron.agentId`. With `--mode now`, it also requests an immediate
+heartbeat for that same agent.
+
+It does not fan out across all heartbeat-enabled agents. Internal wake requests
+that do not include `agentId` or `sessionKey` use `entrypoints.heartbeat.agentId`.
 
 Use `--mode next-heartbeat` to wait for the next scheduled tick.
 

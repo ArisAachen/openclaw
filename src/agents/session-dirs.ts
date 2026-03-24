@@ -40,5 +40,5 @@ export function resolveAgentSessionDirsFromAgentsDirSync(agentsDir: string): str
 }
 
 export async function resolveAgentSessionDirs(stateDir: string): Promise<string[]> {
-  return await resolveAgentSessionDirsFromAgentsDir(path.join(stateDir, "agents"));
+  return await resolveAgentSessionDirsFromAgentsDir(path.join(stateDir, "agents", "state"));
 }

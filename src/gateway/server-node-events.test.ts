@@ -45,7 +45,11 @@ vi.mock("../commands/agent.js", () => ({
   agentCommandFromIngress: ingressAgentCommandMock,
 }));
 vi.mock("../config/config.js", () => ({
-  loadConfig: vi.fn(() => ({ session: { mainKey: "agent:main:main" } })),
+  loadConfig: vi.fn(() => ({
+    session: { mainKey: "agent:main:main" },
+    agents: { list: [{ id: "main" }] },
+    entrypoints: { gateway_ui: { agentId: "main" } },
+  })),
   STATE_DIR: "/tmp/openclaw-state",
 }));
 vi.mock("../config/sessions.js", () => ({
@@ -59,6 +63,11 @@ vi.mock("../infra/device-identity.js", () => ({
 }));
 vi.mock("./session-utils.js", () => ({
   loadSessionEntry: vi.fn((sessionKey: string) => buildSessionLookup(sessionKey)),
+  migrateAndPruneGatewaySessionStoreKey: vi.fn(({ key }: { key: string }) => ({
+    primaryKey: key,
+    canonicalKey: key,
+    entry: undefined,
+  })),
   pruneLegacyStoreKeys: vi.fn(),
   resolveGatewaySessionStoreTarget: vi.fn(({ key }: { key: string }) => ({
     canonicalKey: key,
@@ -531,7 +540,9 @@ describe("notifications changed events", () => {
       }),
     });
 
-    expect(loadSessionEntryMock).toHaveBeenCalledWith("node-node-n5");
+    expect(loadSessionEntryMock).toHaveBeenCalledWith("node-node-n5", {
+      fallbackAgentId: "main",
+    });
     expect(enqueueSystemEventMock).toHaveBeenCalledWith(
       "Notification posted (node=node-n5 key=notif-5)",
       { sessionKey: "agent:main:node-node-n5", contextKey: "notification:notif-5" },

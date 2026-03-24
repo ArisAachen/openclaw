@@ -91,9 +91,7 @@ function resolveActiveChannel(params: {
   agentId: string;
   sessionKey: string;
 }): string | undefined {
-  const storePath = resolveStorePath(params.cfg.session?.store, {
-    agentId: params.agentId,
-  });
+  const storePath = resolveStorePath({ config: params.cfg, agentId: params.agentId });
   const store = loadSessionStore(storePath);
   const entry = store[params.sessionKey] as
     | {

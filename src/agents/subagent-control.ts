@@ -91,9 +91,7 @@ function resolveStorePathForKey(
   key: string,
   parsed?: ParsedAgentSessionKey | null,
 ) {
-  return resolveStorePath(cfg.session?.store, {
-    agentId: parsed?.agentId,
-  });
+  return resolveStorePath({ config: cfg, agentId: parsed?.agentId });
 }
 
 export function resolveSessionEntryForKey(params: {
@@ -691,7 +689,7 @@ export async function sendControlledSubagentMessage(params: {
 }) {
   const targetSessionKey = params.entry.childSessionKey;
   const parsed = parseAgentSessionKey(targetSessionKey);
-  const storePath = resolveStorePath(params.cfg.session?.store, { agentId: parsed?.agentId });
+  const storePath = resolveStorePath({ config: params.cfg, agentId: parsed?.agentId });
   const store = loadSessionStore(storePath);
   const targetSessionEntry = store[targetSessionKey];
   const targetSessionId =

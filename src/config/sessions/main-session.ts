@@ -1,3 +1,4 @@
+import { requireEntrypointAgentId } from "../../agents/agent-scope.js";
 import {
   buildAgentMainSessionKey,
   DEFAULT_AGENT_ID,
@@ -5,19 +6,18 @@ import {
   normalizeMainKey,
   resolveAgentIdFromSessionKey,
 } from "../../routing/session-key.js";
-import { loadConfig } from "../config.js";
+import { loadConfig, type OpenClawConfig } from "../config.js";
 import type { SessionScope } from "./types.js";
 
 export function resolveMainSessionKey(cfg?: {
   session?: { scope?: SessionScope; mainKey?: string };
-  agents?: { list?: Array<{ id?: string; default?: boolean }> };
+  agents?: { list?: Array<{ id?: string }> };
 }): string {
   if (cfg?.session?.scope === "global") {
     return "global";
   }
   const agents = cfg?.agents?.list ?? [];
-  const defaultAgentId =
-    agents.find((agent) => agent?.default)?.id ?? agents[0]?.id ?? DEFAULT_AGENT_ID;
+  const defaultAgentId = agents[0]?.id ?? DEFAULT_AGENT_ID;
   const agentId = normalizeAgentId(defaultAgentId);
   const mainKey = normalizeMainKey(cfg?.session?.mainKey);
   return buildAgentMainSessionKey({ agentId, mainKey });
@@ -25,6 +25,21 @@ export function resolveMainSessionKey(cfg?: {
 
 export function resolveMainSessionKeyFromConfig(): string {
   return resolveMainSessionKey(loadConfig());
+}
+
+export function resolveEntrypointMainSessionKey(params: {
+  cfg: OpenClawConfig;
+  entrypoint: string;
+}): string {
+  if (params.cfg.session?.scope === "global") {
+    return "global";
+  }
+  const agentId = requireEntrypointAgentId(params.cfg, params.entrypoint);
+  return resolveAgentMainSessionKey({ cfg: params.cfg, agentId });
+}
+
+export function resolveEntrypointMainSessionKeyFromConfig(entrypoint: string): string {
+  return resolveEntrypointMainSessionKey({ cfg: loadConfig(), entrypoint });
 }
 
 export { resolveAgentIdFromSessionKey };

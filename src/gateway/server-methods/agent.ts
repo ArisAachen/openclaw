@@ -36,6 +36,7 @@ import {
 import { resolveAssistantIdentity } from "../assistant-identity.js";
 import { parseMessageWithAttachments } from "../chat-attachments.js";
 import { resolveAssistantAvatarUrl } from "../control-ui-shared.js";
+import { requireGatewayUiAgentId } from "../entrypoint-agent.js";
 import { ADMIN_SCOPE } from "../method-scopes.js";
 import { GATEWAY_CLIENT_CAPS, hasGatewayClientCap } from "../protocol/client-info.js";
 import {
@@ -348,19 +349,29 @@ export const agentHandlers: GatewayRequestHandlers = {
     }
 
     if (requestedSessionKey) {
-      const { cfg, storePath, entry, canonicalKey } = loadSessionEntry(requestedSessionKey);
-      cfgForAgent = cfg;
+      const gatewayUiAgentId = requireGatewayUiAgentId(cfg);
+      const {
+        cfg: sessionCfg,
+        storePath,
+        entry,
+        canonicalKey,
+      } = loadSessionEntry(requestedSessionKey, {
+        fallbackAgentId: gatewayUiAgentId,
+      });
+      cfgForAgent = sessionCfg;
       const now = Date.now();
       const sessionId = entry?.sessionId ?? randomUUID();
       const labelValue = request.label?.trim() || entry?.label;
       const sessionAgent = resolveAgentIdFromSessionKey(canonicalKey);
-      spawnedByValue = canonicalizeSpawnedByForAgent(cfg, sessionAgent, entry?.spawnedBy);
+      spawnedByValue = canonicalizeSpawnedByForAgent(sessionCfg, sessionAgent, entry?.spawnedBy);
       let inheritedGroup:
         | { groupId?: string; groupChannel?: string; groupSpace?: string }
         | undefined;
       if (spawnedByValue && (!resolvedGroupId || !resolvedGroupChannel || !resolvedGroupSpace)) {
         try {
-          const parentEntry = loadSessionEntry(spawnedByValue)?.entry;
+          const parentEntry = loadSessionEntry(spawnedByValue, {
+            fallbackAgentId: gatewayUiAgentId,
+          })?.entry;
           inheritedGroup = {
             groupId: parentEntry?.groupId,
             groupChannel: parentEntry?.groupChannel,
@@ -403,7 +414,7 @@ export const agentHandlers: GatewayRequestHandlers = {
       };
       sessionEntry = mergeSessionEntry(entry, nextEntryPatch);
       const sendPolicy = resolveSendPolicy({
-        cfg,
+        cfg: sessionCfg,
         entry,
         sessionKey: canonicalKey,
         channel: entry?.channel,
@@ -421,13 +432,14 @@ export const agentHandlers: GatewayRequestHandlers = {
       const canonicalSessionKey = canonicalKey;
       resolvedSessionKey = canonicalSessionKey;
       const agentId = resolveAgentIdFromSessionKey(canonicalSessionKey);
-      const mainSessionKey = resolveAgentMainSessionKey({ cfg, agentId });
+      const mainSessionKey = resolveAgentMainSessionKey({ cfg: sessionCfg, agentId });
       if (storePath) {
         const persisted = await updateSessionStore(storePath, (store) => {
           const { primaryKey } = migrateAndPruneGatewaySessionStoreKey({
-            cfg,
+            cfg: sessionCfg,
             key: requestedSessionKey,
             store,
+            fallbackAgentId: agentId,
           });
           const merged = mergeSessionEntry(store[primaryKey], nextEntryPatch);
           store[primaryKey] = merged;

@@ -121,7 +121,7 @@ function resolveTelegramReasoningLevel(params: {
     return "off";
   }
   try {
-    const storePath = resolveStorePath(cfg.session?.store, { agentId });
+    const storePath = resolveStorePath({ config: cfg, agentId });
     const store = loadSessionStore(storePath, { skipCache: true });
     const entry = resolveSessionStoreEntry({ store, sessionKey }).existing;
     const level = entry?.reasoningLevel;

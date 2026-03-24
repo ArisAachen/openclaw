@@ -220,8 +220,9 @@ export function resolveMattermostModelPickerCurrentModel(params: {
 }): string {
   const fallback = `${params.data.resolvedDefault.provider}/${params.data.resolvedDefault.model}`;
   try {
-    const storePath = resolveStorePath(params.cfg.session?.store, {
+    const storePath = resolveStorePath({
       agentId: params.route.agentId,
+      config: params.cfg,
     });
     const sessionStore = params.skipCache
       ? loadSessionStore(storePath, { skipCache: true })

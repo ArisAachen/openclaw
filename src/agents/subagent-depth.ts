@@ -3,7 +3,7 @@ import JSON5 from "json5";
 import type { OpenClawConfig } from "../config/config.js";
 import { resolveStorePath } from "../config/sessions/paths.js";
 import { getSubagentDepth, parseAgentSessionKey } from "../sessions/session-key-utils.js";
-import { resolveDefaultAgentId } from "./agent-scope.js";
+import { resolveImplicitSingleAgentId } from "./agent-scope.js";
 
 type SessionDepthEntry = {
   sessionId?: unknown;
@@ -57,7 +57,10 @@ function buildKeyCandidates(rawKey: string, cfg?: OpenClawConfig): string[] {
   if (parseAgentSessionKey(rawKey)) {
     return [rawKey];
   }
-  const defaultAgentId = resolveDefaultAgentId(cfg);
+  const defaultAgentId = resolveImplicitSingleAgentId(cfg);
+  if (!defaultAgentId) {
+    return [rawKey];
+  }
   const prefixed = `agent:${defaultAgentId}:${rawKey}`;
   return prefixed === rawKey ? [rawKey] : [rawKey, prefixed];
 }
@@ -106,7 +109,7 @@ function resolveEntryForSessionKey(params: {
     if (!parsed?.agentId) {
       continue;
     }
-    const storePath = resolveStorePath(params.cfg.session?.store, { agentId: parsed.agentId });
+    const storePath = resolveStorePath({ config: params.cfg, agentId: parsed.agentId });
     let store = params.cache.get(storePath);
     if (!store) {
       store = readSessionStore(storePath);

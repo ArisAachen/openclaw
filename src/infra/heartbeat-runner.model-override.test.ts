@@ -21,6 +21,16 @@ type SeedSessionInput = {
   updatedAt?: number;
 };
 
+function withHeartbeatEntrypoint<T extends OpenClawConfig>(cfg: T, agentId = "main"): T {
+  return {
+    ...cfg,
+    entrypoints: {
+      ...cfg.entrypoints,
+      heartbeat: { agentId },
+    },
+  };
+}
+
 async function withHeartbeatFixture(
   run: (ctx: {
     tmpDir: string;
@@ -67,9 +77,10 @@ describe("runHeartbeatOnce – heartbeat model override", () => {
     lightContext?: boolean;
   }) {
     return withHeartbeatFixture(async ({ tmpDir, storePath, seedSession }) => {
-      const cfg: OpenClawConfig = {
+      const cfg: OpenClawConfig = withHeartbeatEntrypoint({
         agents: {
           defaults: {
+            state: tmpDir,
             workspace: tmpDir,
             heartbeat: {
               every: "5m",
@@ -82,7 +93,7 @@ describe("runHeartbeatOnce – heartbeat model override", () => {
         },
         channels: { whatsapp: { allowFrom: ["*"] } },
         session: { store: storePath },
-      };
+      });
       const sessionKey = resolveMainSessionKey(cfg);
       await seedSession(sessionKey, { lastChannel: "whatsapp", lastTo: "+1555" });
 
@@ -135,30 +146,34 @@ describe("runHeartbeatOnce – heartbeat model override", () => {
 
   it("passes per-agent heartbeat model override (merged with defaults)", async () => {
     await withHeartbeatFixture(async ({ tmpDir, storePath, seedSession }) => {
-      const cfg: OpenClawConfig = {
-        agents: {
-          defaults: {
-            heartbeat: {
-              every: "30m",
-              model: "openai/gpt-4o-mini",
-            },
-          },
-          list: [
-            { id: "main", default: true },
-            {
-              id: "ops",
-              workspace: tmpDir,
+      const cfg: OpenClawConfig = withHeartbeatEntrypoint(
+        {
+          agents: {
+            defaults: {
+              state: tmpDir,
               heartbeat: {
-                every: "5m",
-                target: "whatsapp",
-                model: "ollama/llama3.2:1b",
+                every: "30m",
+                model: "openai/gpt-4o-mini",
               },
             },
-          ],
+            list: [
+              { id: "main", default: true },
+              {
+                id: "ops",
+                workspace: tmpDir,
+                heartbeat: {
+                  every: "5m",
+                  target: "whatsapp",
+                  model: "ollama/llama3.2:1b",
+                },
+              },
+            ],
+          },
+          channels: { whatsapp: { allowFrom: ["*"] } },
+          session: { store: storePath },
         },
-        channels: { whatsapp: { allowFrom: ["*"] } },
-        session: { store: storePath },
-      };
+        "ops",
+      );
       const sessionKey = resolveAgentMainSessionKey({ cfg, agentId: "ops" });
       await seedSession(sessionKey, { lastChannel: "whatsapp", lastTo: "+1555" });
 

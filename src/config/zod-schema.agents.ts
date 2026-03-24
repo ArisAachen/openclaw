@@ -11,6 +11,15 @@ export const AgentsSchema = z
   .strict()
   .optional();
 
+export const EntrypointsSchema = z.record(
+  z.string(),
+  z
+    .object({
+      agentId: z.string(),
+    })
+    .strict(),
+);
+
 const BindingMatchSchema = z
   .object({
     channel: z.string(),

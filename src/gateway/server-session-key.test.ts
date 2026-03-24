@@ -15,8 +15,10 @@ vi.mock("./session-utils.js", async () => {
   const actual = await vi.importActual<typeof import("./session-utils.js")>("./session-utils.js");
   return {
     ...actual,
-    loadCombinedSessionStoreForGateway: (cfg: OpenClawConfig) =>
-      hoisted.loadCombinedSessionStoreForGatewayMock(cfg),
+    loadCombinedSessionStoreForGateway: (
+      cfg: OpenClawConfig,
+      params?: { fallbackAgentId?: string },
+    ) => hoisted.loadCombinedSessionStoreForGatewayMock(cfg, params),
   };
 });
 
@@ -38,6 +40,12 @@ describe("resolveSessionKeyForRun", () => {
 
   it("resolves run ids from the combined gateway store and caches the result", () => {
     const cfg: OpenClawConfig = {
+      agents: {
+        list: [{ id: "main" }],
+      },
+      entrypoints: {
+        gateway_ui: { agentId: "main" },
+      },
       session: {
         store: "/custom/root/agents/{agentId}/sessions/sessions.json",
       },
@@ -53,13 +61,18 @@ describe("resolveSessionKeyForRun", () => {
     expect(resolveSessionKeyForRun("run-1")).toBe("acp:run-1");
     expect(resolveSessionKeyForRun("run-1")).toBe("acp:run-1");
     expect(hoisted.loadCombinedSessionStoreForGatewayMock).toHaveBeenCalledTimes(1);
-    expect(hoisted.loadCombinedSessionStoreForGatewayMock).toHaveBeenCalledWith(cfg);
+    expect(hoisted.loadCombinedSessionStoreForGatewayMock).toHaveBeenCalledWith(cfg, {
+      fallbackAgentId: "main",
+    });
   });
 
   it("caches misses briefly before re-checking the combined store", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-03-12T15:00:00Z"));
-    hoisted.loadConfigMock.mockReturnValue({});
+    hoisted.loadConfigMock.mockReturnValue({
+      agents: { list: [{ id: "main" }] },
+      entrypoints: { gateway_ui: { agentId: "main" } },
+    });
     hoisted.loadCombinedSessionStoreForGatewayMock.mockReturnValue({
       storePath: "(multiple)",
       store: {},
@@ -77,7 +90,10 @@ describe("resolveSessionKeyForRun", () => {
   });
 
   it("prefers the structurally matching session key when duplicate session ids exist", () => {
-    hoisted.loadConfigMock.mockReturnValue({});
+    hoisted.loadConfigMock.mockReturnValue({
+      agents: { list: [{ id: "main" }] },
+      entrypoints: { gateway_ui: { agentId: "main" } },
+    });
     hoisted.loadCombinedSessionStoreForGatewayMock.mockReturnValue({
       storePath: "(multiple)",
       store: {
@@ -90,7 +106,10 @@ describe("resolveSessionKeyForRun", () => {
   });
 
   it("refuses ambiguous duplicate session ids without a clear best match", () => {
-    hoisted.loadConfigMock.mockReturnValue({});
+    hoisted.loadConfigMock.mockReturnValue({
+      agents: { list: [{ id: "main" }] },
+      entrypoints: { gateway_ui: { agentId: "main" } },
+    });
     hoisted.loadCombinedSessionStoreForGatewayMock.mockReturnValue({
       storePath: "(multiple)",
       store: {

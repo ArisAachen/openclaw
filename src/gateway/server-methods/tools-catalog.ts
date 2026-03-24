@@ -2,7 +2,6 @@ import {
   listAgentIds,
   resolveAgentDir,
   resolveAgentWorkspaceDir,
-  resolveDefaultAgentId,
 } from "../../agents/agent-scope.js";
 import {
   listCoreToolSections,
@@ -11,6 +10,7 @@ import {
 } from "../../agents/tool-catalog.js";
 import { loadConfig } from "../../config/config.js";
 import { getPluginToolMeta, resolvePluginTools } from "../../plugins/tools.js";
+import { requireGatewayUiAgentId } from "../entrypoint-agent.js";
 import {
   ErrorCodes,
   errorShape,
@@ -41,7 +41,7 @@ function resolveAgentIdOrRespondError(rawAgentId: unknown, respond: RespondFn) {
   const cfg = loadConfig();
   const knownAgents = listAgentIds(cfg);
   const requestedAgentId = typeof rawAgentId === "string" ? rawAgentId.trim() : "";
-  const agentId = requestedAgentId || resolveDefaultAgentId(cfg);
+  const agentId = requestedAgentId || requireGatewayUiAgentId(cfg);
   if (requestedAgentId && !knownAgents.includes(agentId)) {
     respond(
       false,

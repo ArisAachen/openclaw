@@ -1,5 +1,6 @@
 import path from "node:path";
-import { resolveAgentWorkspaceDir, resolveDefaultAgentId } from "../agents/agent-scope.js";
+import { resolveCliWorkspaceDir } from "../agents/agent-paths.js";
+import { resolveAgentProfileDir, resolveAgentWorkspaceDir } from "../agents/agent-scope.js";
 import { CHANNEL_IDS, normalizeChatChannelId } from "../channels/registry.js";
 import {
   normalizePluginsConfig,
@@ -8,6 +9,7 @@ import {
 } from "../plugins/config-state.js";
 import { loadPluginManifestRegistry } from "../plugins/manifest-registry.js";
 import { validateJsonSchemaValue } from "../plugins/schema-validator.js";
+import { normalizeAgentId } from "../routing/session-key.js";
 import {
   hasAvatarUriScheme,
   isAvatarDataUrl,
@@ -181,14 +183,90 @@ function validateIdentityAvatar(config: OpenClawConfig): ConfigValidationIssue[]
       });
       continue;
     }
-    const workspaceDir = resolveAgentWorkspaceDir(
-      config,
-      entry.id ?? resolveDefaultAgentId(config),
-    );
+    const workspaceDir = resolveAgentProfileDir(config, normalizeAgentId(entry.id));
     if (!isWorkspaceAvatarPath(avatar, workspaceDir)) {
       issues.push({
         path: `agents.list.${index}.identity.avatar`,
         message: "identity.avatar must stay within the agent workspace.",
+      });
+    }
+  }
+  return issues;
+}
+
+function collectExplicitLegacyFieldIssues(raw: unknown): ConfigValidationIssue[] {
+  if (!raw || typeof raw !== "object") {
+    return [];
+  }
+  const root = raw as Record<string, unknown>;
+  const issues: ConfigValidationIssue[] = [];
+  const agents = root.agents;
+  const session = root.session;
+
+  if (session && typeof session === "object" && Object.hasOwn(session, "store")) {
+    issues.push({
+      path: "session.store",
+      message:
+        "session.store has been removed; session store path now derives from the resolved state path.",
+    });
+  }
+
+  if (agents && typeof agents === "object") {
+    const defaults = (agents as Record<string, unknown>).defaults;
+    if (defaults && typeof defaults === "object" && Object.hasOwn(defaults, "repoRoot")) {
+      issues.push({
+        path: "agents.defaults.repoRoot",
+        message:
+          "agents.defaults.repoRoot has been removed; use agents.defaults.workspace instead.",
+      });
+    }
+
+    const list = (agents as Record<string, unknown>).list;
+    if (Array.isArray(list)) {
+      for (const [index, entry] of list.entries()) {
+        if (!entry || typeof entry !== "object") {
+          continue;
+        }
+        if (Object.hasOwn(entry, "default")) {
+          issues.push({
+            path: `agents.list.${index}.default`,
+            message:
+              "agents.list[].default has been removed; agent selection now uses bindings, session.agentId, and entrypoints.",
+          });
+        }
+        if (Object.hasOwn(entry, "agentDir")) {
+          issues.push({
+            path: `agents.list.${index}.agentDir`,
+            message: "agents.list[].agentDir has been removed; use agents.list[].state instead.",
+          });
+        }
+      }
+    }
+  }
+
+  return issues;
+}
+
+function validateAgentWorkspaceDefaults(config: OpenClawConfig): ConfigValidationIssue[] {
+  const agents = config.agents?.list;
+  if (!Array.isArray(agents) || agents.length === 0) {
+    return [];
+  }
+  const issues: ConfigValidationIssue[] = [];
+  for (const [index, entry] of agents.entries()) {
+    if (!entry?.id) {
+      continue;
+    }
+    try {
+      resolveAgentWorkspaceDir(config, entry.id);
+    } catch (error) {
+      issues.push({
+        path:
+          typeof entry.workspace === "string" ||
+          typeof config.agents?.defaults?.workspace === "string"
+            ? `agents.list.${index}.workspace`
+            : "agents.defaults.workspace",
+        message: error instanceof Error ? error.message : "Invalid workspace configuration",
       });
     }
   }
@@ -229,6 +307,13 @@ function validateGatewayTailscaleBind(config: OpenClawConfig): ConfigValidationI
 export function validateConfigObjectRaw(
   raw: unknown,
 ): { ok: true; config: OpenClawConfig } | { ok: false; issues: ConfigValidationIssue[] } {
+  const explicitLegacyIssues = collectExplicitLegacyFieldIssues(raw);
+  if (explicitLegacyIssues.length > 0) {
+    return {
+      ok: false,
+      issues: explicitLegacyIssues,
+    };
+  }
   const legacyIssues = findLegacyConfigIssues(raw);
   if (legacyIssues.length > 0) {
     return {
@@ -261,6 +346,10 @@ export function validateConfigObjectRaw(
   const avatarIssues = validateIdentityAvatar(validated.data as OpenClawConfig);
   if (avatarIssues.length > 0) {
     return { ok: false, issues: avatarIssues };
+  }
+  const workspaceIssues = validateAgentWorkspaceDefaults(validated.data as OpenClawConfig);
+  if (workspaceIssues.length > 0) {
+    return { ok: false, issues: workspaceIssues };
   }
   const gatewayTailscaleBindIssues = validateGatewayTailscaleBind(validated.data as OpenClawConfig);
   if (gatewayTailscaleBindIssues.length > 0) {
@@ -347,10 +436,15 @@ function validateConfigObjectWithPluginsBase(
       return registryInfo;
     }
 
-    const workspaceDir = resolveAgentWorkspaceDir(config, resolveDefaultAgentId(config));
+    let workspaceDir: string | undefined;
+    try {
+      workspaceDir = resolveCliWorkspaceDir(config);
+    } catch {
+      workspaceDir = undefined;
+    }
     const registry = loadPluginManifestRegistry({
       config,
-      workspaceDir: workspaceDir ?? undefined,
+      workspaceDir,
       env: opts.env,
     });
 

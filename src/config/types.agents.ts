@@ -58,12 +58,16 @@ export type AgentAcpBinding = {
 
 export type AgentBinding = AgentRouteBinding | AgentAcpBinding;
 
+export type AgentEntrypointConfig = {
+  agentId: string;
+};
+
 export type AgentConfig = {
   id: string;
-  default?: boolean;
   name?: string;
+  state?: string;
+  profile?: string;
   workspace?: string;
-  agentDir?: string;
   model?: AgentModelConfig;
   /** Optional allowlist of skills for this agent (omit = all skills; empty = none). */
   skills?: string[];

@@ -992,7 +992,8 @@ Periodic heartbeat runs.
 - `suppressToolErrorWarnings`: when true, suppresses tool error warning payloads during heartbeat runs.
 - `directPolicy`: direct/DM delivery policy. `allow` (default) permits direct-target delivery. `block` suppresses direct-target delivery and emits `reason=dm-blocked`.
 - `lightContext`: when true, heartbeat runs use lightweight bootstrap context and keep only `HEARTBEAT.md` from workspace bootstrap files.
-- Per-agent: set `agents.list[].heartbeat`. When any agent defines `heartbeat`, **only those agents** run heartbeats.
+- `entrypoints.heartbeat.agentId`: selects the agent used for heartbeat runs that do not provide an explicit `agentId` or `sessionKey`.
+- Per-agent: set `agents.list[].heartbeat` to override a specific agent. `agents.defaults.heartbeat` is the shared baseline for all configured agents. If you want only one agent to run heartbeats, omit defaults and define `heartbeat` only on that agent.
 - Heartbeats run full agent turns — shorter intervals burn more tokens.
 
 ### `agents.defaults.compaction`
@@ -1308,7 +1309,7 @@ scripts/sandbox-browser-setup.sh   # optional browser image
 ```
 
 - `id`: stable agent id (required).
-- `default`: when multiple are set, first wins (warning logged). If none set, first list entry is default.
+- `default`: legacy field. Routing no longer uses it; configure `entrypoints.<surface>.agentId` and/or top-level `bindings` explicitly.
 - `model`: string form overrides `primary` only; object form `{ primary, fallbacks }` overrides both (`[]` disables global fallbacks). Cron jobs that only override `primary` still inherit default fallbacks unless you set `fallbacks: []`.
 - `params`: per-agent stream params merged over the selected model entry in `agents.defaults.models`. Use this for agent-specific overrides like `cacheRetention`, `temperature`, or `maxTokens` without duplicating the whole model catalog.
 - `runtime`: optional per-agent runtime descriptor. Use `type: "acp"` with `runtime.acp` defaults (`agent`, `backend`, `mode`, `cwd`) when the agent should default to ACP harness sessions.
@@ -1327,9 +1328,12 @@ Run multiple isolated agents inside one Gateway. See [Multi-Agent](/concepts/mul
 {
   agents: {
     list: [
-      { id: "home", default: true, workspace: "~/.openclaw/workspace-home" },
+      { id: "home", workspace: "~/.openclaw/workspace-home" },
       { id: "work", workspace: "~/.openclaw/workspace-work" },
     ],
+  },
+  entrypoints: {
+    gateway_ui: { agentId: "home" },
   },
   bindings: [
     { agentId: "home", match: { channel: "whatsapp", accountId: "personal" } },
@@ -1350,11 +1354,15 @@ Run multiple isolated agents inside one Gateway. See [Multi-Agent](/concepts/mul
 **Deterministic match order:**
 
 1. `match.peer`
-2. `match.guildId`
-3. `match.teamId`
-4. `match.accountId` (exact, no peer/guild/team)
-5. `match.accountId: "*"` (channel-wide)
-6. Default agent
+2. parent-peer inheritance
+3. `match.guildId` + `roles`
+4. `match.guildId`
+5. `match.teamId`
+6. `match.accountId` (exact, no peer/guild/team)
+7. `match.accountId: "*"` (channel-wide)
+8. `entrypoints.<surface>.agentId` when present
+9. built-in `main` only when `agents.list` is empty
+10. otherwise route resolution fails closed
 
 Within each tier, the first matching `bindings` entry wins.
 

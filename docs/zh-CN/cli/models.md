@@ -37,7 +37,7 @@ openclaw models scan
 探测会发送真实请求（可能消耗令牌并触发速率限制）。
 使用 `--agent <id>` 可检查已配置智能体的模型/认证状态。省略时，
 命令会使用 `OPENCLAW_AGENT_DIR`/`PI_CODING_AGENT_DIR`（如已设置），否则使用
-已配置的默认智能体。
+解析后的 CLI 智能体（`entrypoints.cli.agentId`，或唯一已配置智能体）。
 
 注意事项：
 

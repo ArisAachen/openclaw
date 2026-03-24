@@ -739,10 +739,10 @@ const AgentRuntimeSchema = z
 export const AgentEntrySchema = z
   .object({
     id: z.string(),
-    default: z.boolean().optional(),
     name: z.string().optional(),
+    state: z.string().optional(),
+    profile: z.string().optional(),
     workspace: z.string().optional(),
-    agentDir: z.string().optional(),
     model: AgentModelSchema.optional(),
     skills: z.array(z.string()).optional(),
     memorySearch: MemorySearchSchema,

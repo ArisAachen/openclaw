@@ -16,7 +16,7 @@ export function listAuthProfileStorePaths(config: OpenClawConfig, stateDir: stri
 
 export function listLegacyAuthJsonPaths(stateDir: string): string[] {
   const out: string[] = [];
-  const agentsRoot = path.join(resolveUserPath(stateDir), "agents");
+  const agentsRoot = path.join(resolveUserPath(stateDir), "agents", "state");
   if (!fs.existsSync(agentsRoot)) {
     return out;
   }
@@ -24,7 +24,7 @@ export function listLegacyAuthJsonPaths(stateDir: string): string[] {
     if (!entry.isDirectory()) {
       continue;
     }
-    const candidate = path.join(agentsRoot, entry.name, "agent", "auth.json");
+    const candidate = path.join(agentsRoot, entry.name, "auth.json");
     if (fs.existsSync(candidate)) {
       out.push(candidate);
     }
@@ -32,12 +32,19 @@ export function listLegacyAuthJsonPaths(stateDir: string): string[] {
   return out;
 }
 
-function resolveActiveAgentDir(stateDir: string, env: NodeJS.ProcessEnv = process.env): string {
-  const override = env.OPENCLAW_AGENT_DIR?.trim() || env.PI_CODING_AGENT_DIR?.trim();
-  if (override) {
-    return resolveUserPath(override);
+function listDiscoveredAgentStateDirs(stateDir: string): string[] {
+  const discovered: string[] = [];
+  const agentsRoot = path.join(resolveUserPath(stateDir), "agents", "state");
+  if (!fs.existsSync(agentsRoot)) {
+    return discovered;
   }
-  return path.join(resolveUserPath(stateDir), "agents", "main", "agent");
+  for (const entry of fs.readdirSync(agentsRoot, { withFileTypes: true })) {
+    if (!entry.isDirectory()) {
+      continue;
+    }
+    discovered.push(path.join(agentsRoot, entry.name));
+  }
+  return discovered;
 }
 
 export function listAgentModelsJsonPaths(
@@ -45,26 +52,14 @@ export function listAgentModelsJsonPaths(
   stateDir: string,
   env: NodeJS.ProcessEnv = process.env,
 ): string[] {
+  void env;
   const resolvedStateDir = resolveUserPath(stateDir);
   const paths = new Set<string>();
-  paths.add(path.join(resolvedStateDir, "agents", "main", "agent", "models.json"));
-  paths.add(path.join(resolveActiveAgentDir(stateDir, env), "models.json"));
-
-  const agentsRoot = path.join(resolvedStateDir, "agents");
-  if (fs.existsSync(agentsRoot)) {
-    for (const entry of fs.readdirSync(agentsRoot, { withFileTypes: true })) {
-      if (!entry.isDirectory()) {
-        continue;
-      }
-      paths.add(path.join(agentsRoot, entry.name, "agent", "models.json"));
-    }
+  for (const agentStateDir of listDiscoveredAgentStateDirs(resolvedStateDir)) {
+    paths.add(path.join(agentStateDir, "models.json"));
   }
 
   for (const agentId of listAgentIds(config)) {
-    if (agentId === "main") {
-      paths.add(path.join(resolvedStateDir, "agents", "main", "agent", "models.json"));
-      continue;
-    }
     const agentDir = resolveAgentDir(config, agentId);
     paths.add(path.join(resolveUserPath(agentDir), "models.json"));
   }

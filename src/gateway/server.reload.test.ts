@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { resolveMainSessionKeyFromConfig } from "../config/sessions.js";
+import { resolveEntrypointMainSessionKeyFromConfig } from "../config/sessions.js";
 import { drainSystemEvents } from "../infra/system-events.js";
 import {
   connectOk,
@@ -282,9 +282,8 @@ describe("gateway hot reload", () => {
         providers: {
           vault: {
             source: "exec",
-            command: process.execPath,
-            allowSymlinkCommand: true,
-            args: [params.resolverScriptPath, params.modePath, params.tokenValue],
+            command: params.resolverScriptPath,
+            args: [params.modePath, params.tokenValue],
           },
         },
       },
@@ -359,7 +358,7 @@ describe("gateway hot reload", () => {
     if (!stateDir) {
       throw new Error("OPENCLAW_STATE_DIR is not set");
     }
-    const authStorePath = path.join(stateDir, "agents", "main", "agent", "auth-profiles.json");
+    const authStorePath = path.join(stateDir, "agents", "state", "main", "auth-profiles.json");
     await fs.mkdir(path.dirname(authStorePath), { recursive: true });
     await fs.writeFile(
       authStorePath,
@@ -417,7 +416,7 @@ describe("gateway hot reload", () => {
     if (!stateDir) {
       return;
     }
-    const authStorePath = path.join(stateDir, "agents", "main", "agent", "auth-profiles.json");
+    const authStorePath = path.join(stateDir, "agents", "state", "main", "auth-profiles.json");
     await fs.rm(authStorePath, { force: true });
   }
 
@@ -447,19 +446,44 @@ describe("gateway hot reload", () => {
     );
   }
 
+  function buildGatewayEntrypointShape(cronAgentId: string) {
+    return {
+      agents: {
+        list: [{ id: "alpha" }, { id: cronAgentId }],
+      },
+      entrypoints: {
+        cli: { agentId: "alpha" },
+        gateway_ui: { agentId: "alpha" },
+        hooks: { agentId: "alpha" },
+        cron: { agentId: cronAgentId },
+      },
+    };
+  }
+
+  function routeCronMainSessionTo(agentId: string) {
+    const next = buildGatewayEntrypointShape(agentId);
+    testState.agentsConfig = next.agents;
+    testState.entrypointsConfig = next.entrypoints;
+  }
+
   it("applies hot reload actions and emits restart signal", async () => {
     await withGatewayServer(async () => {
       const onHotReload = hoisted.getOnHotReload();
       expect(onHotReload).toBeTypeOf("function");
+      const routing = buildGatewayEntrypointShape("main");
 
       const nextConfig = {
+        ...routing,
         hooks: {
           enabled: true,
           token: "secret",
           gmail: { account: "me@example.com" },
         },
         cron: { enabled: true, store: "/tmp/cron.json" },
-        agents: { defaults: { heartbeat: { every: "1m" }, maxConcurrent: 2 } },
+        agents: {
+          ...routing.agents,
+          defaults: { heartbeat: { every: "1m" }, maxConcurrent: 2 },
+        },
         browser: { enabled: true },
         web: { enabled: true },
         channels: {
@@ -605,12 +629,14 @@ describe("gateway hot reload", () => {
 
   it("emits one-shot degraded and recovered system events during secret reload transitions", async () => {
     await writeEnvRefConfig();
+    routeCronMainSessionTo("ops");
     process.env.OPENAI_API_KEY = "sk-startup"; // pragma: allowlist secret
 
     await withGatewayServer(async () => {
       const onHotReload = hoisted.getOnHotReload();
       expect(onHotReload).toBeTypeOf("function");
-      const sessionKey = resolveMainSessionKeyFromConfig();
+      const sessionKey = resolveEntrypointMainSessionKeyFromConfig("cron");
+      const routing = buildGatewayEntrypointShape("ops");
       const plan = {
         changedPaths: ["models.providers.openai.apiKey"],
         restartGateway: false,
@@ -625,6 +651,7 @@ describe("gateway hot reload", () => {
         noopPaths: [],
       };
       const nextConfig = {
+        ...routing,
         models: {
           providers: {
             openai: {
@@ -653,12 +680,14 @@ describe("gateway hot reload", () => {
 
   it("emits one-shot degraded and recovered system events for web search secret reload transitions", async () => {
     await writeWebSearchGeminiRefConfig();
+    routeCronMainSessionTo("ops");
     process.env.GEMINI_API_KEY = "gemini-startup-key"; // pragma: allowlist secret
 
     await withGatewayServer(async () => {
       const onHotReload = hoisted.getOnHotReload();
       expect(onHotReload).toBeTypeOf("function");
-      const sessionKey = resolveMainSessionKeyFromConfig();
+      const sessionKey = resolveEntrypointMainSessionKeyFromConfig("cron");
+      const routing = buildGatewayEntrypointShape("ops");
       const plan = {
         changedPaths: ["tools.web.search.gemini.apiKey"],
         restartGateway: false,
@@ -673,6 +702,7 @@ describe("gateway hot reload", () => {
         noopPaths: [],
       };
       const nextConfig = {
+        ...routing,
         tools: {
           web: {
             search: {
@@ -775,7 +805,8 @@ describe("gateway hot reload", () => {
     await fs.mkdir(path.dirname(resolverScriptPath), { recursive: true });
     await fs.writeFile(
       resolverScriptPath,
-      `const fs = require("node:fs");
+      `#!/usr/bin/env node
+const fs = require("node:fs");
 let input = "";
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (chunk) => {
@@ -811,6 +842,7 @@ process.stdin.on("end", () => {
 `,
       "utf8",
     );
+    await fs.chmod(resolverScriptPath, 0o700);
     await fs.writeFile(modePath, "ok\n", "utf8");
     await writeGatewayTokenExecRefConfig({
       resolverScriptPath,

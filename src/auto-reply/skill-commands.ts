@@ -2,7 +2,7 @@ import fs from "node:fs";
 import {
   listAgentIds,
   resolveAgentSkillsFilter,
-  resolveAgentWorkspaceDir,
+  resolveOptionalAgentWorkspaceDir,
 } from "../agents/agent-scope.js";
 import { buildWorkspaceSkillCommandSpecs, type SkillCommandSpec } from "../agents/skills.js";
 import type { OpenClawConfig } from "../config/config.js";
@@ -89,7 +89,11 @@ export function listSkillCommandsForAgents(params: {
   // agents share the same directory (#5717), while still honoring per-agent filters.
   const workspaceFilters = new Map<string, { workspaceDir: string; skillFilter?: string[] }>();
   for (const agentId of agentIds) {
-    const workspaceDir = resolveAgentWorkspaceDir(params.cfg, agentId);
+    const workspaceDir = resolveOptionalAgentWorkspaceDir(params.cfg, agentId);
+    if (!workspaceDir) {
+      logVerbose(`Skipping agent "${agentId}": workspace is not configured`);
+      continue;
+    }
     if (!fs.existsSync(workspaceDir)) {
       logVerbose(`Skipping agent "${agentId}": workspace does not exist: ${workspaceDir}`);
       continue;

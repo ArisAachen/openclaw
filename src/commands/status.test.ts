@@ -147,6 +147,11 @@ async function withEnvVar<T>(key: string, value: string, run: () => Promise<T>):
 
 const mocks = vi.hoisted(() => ({
   loadConfig: vi.fn().mockReturnValue({ session: {} }),
+  readBestEffortConfig: vi.fn().mockResolvedValue({ session: {} }),
+  resolveCommandSecretRefsViaGateway: vi.fn(async ({ config }: { config: unknown }) => ({
+    resolvedConfig: config,
+    diagnostics: [],
+  })),
   loadSessionStore: vi.fn().mockReturnValue({
     "+1000": createDefaultSessionStoreEntry(),
   }),
@@ -347,8 +352,12 @@ vi.mock("../config/config.js", async (importOriginal) => {
   return {
     ...actual,
     loadConfig: mocks.loadConfig,
+    readBestEffortConfig: mocks.readBestEffortConfig,
   };
 });
+vi.mock("../cli/command-secret-gateway.js", () => ({
+  resolveCommandSecretRefsViaGateway: mocks.resolveCommandSecretRefsViaGateway,
+}));
 vi.mock("../daemon/service.js", () => ({
   resolveGatewayService: () => ({
     label: "LaunchAgent",
@@ -393,6 +402,15 @@ describe("statusCommand", () => {
   afterEach(() => {
     mocks.loadConfig.mockReset();
     mocks.loadConfig.mockReturnValue({ session: {} });
+    mocks.readBestEffortConfig.mockReset();
+    mocks.readBestEffortConfig.mockResolvedValue({ session: {} });
+    mocks.resolveCommandSecretRefsViaGateway.mockReset();
+    mocks.resolveCommandSecretRefsViaGateway.mockImplementation(
+      async ({ config }: { config: unknown }) => ({
+        resolvedConfig: config,
+        diagnostics: [],
+      }),
+    );
   });
 
   it("prints JSON when requested", async () => {
@@ -488,7 +506,7 @@ describe("statusCommand", () => {
   });
 
   it("warns instead of crashing when gateway auth SecretRef is unresolved for probe auth", async () => {
-    mocks.loadConfig.mockReturnValue({
+    const cfg = {
       session: {},
       gateway: {
         auth: {
@@ -501,7 +519,9 @@ describe("statusCommand", () => {
           default: { source: "env" },
         },
       },
-    });
+    };
+    mocks.loadConfig.mockReturnValue(cfg);
+    mocks.readBestEffortConfig.mockResolvedValue(cfg);
 
     await statusCommand({ json: true }, runtime as never);
     const payload = JSON.parse(String(runtimeLogMock.mock.calls.at(-1)?.[0]));
@@ -610,7 +630,7 @@ describe("statusCommand", () => {
         { id: "ops", name: "Ops" },
       ],
     });
-    mocks.resolveStorePath.mockImplementation((_store, opts) =>
+    mocks.resolveStorePath.mockImplementation((opts) =>
       opts?.agentId === "ops" ? "/tmp/ops.json" : "/tmp/main.json",
     );
     mocks.loadSessionStore.mockImplementation((storePath) => {

@@ -108,11 +108,15 @@ export type CoreConfig = {
     useAccessGroups?: boolean;
   };
   session?: {
-    store?: string;
+    scope?: "per-sender" | "global";
+    dmScope?: "main" | "per-peer" | "per-channel-peer" | "per-account-channel-peer";
+    mainKey?: string;
+    [key: string]: unknown;
   };
   messages?: {
     ackReaction?: string;
     ackReactionScope?: "group-mentions" | "group-all" | "direct" | "all" | "off" | "none";
+    [key: string]: unknown;
   };
   [key: string]: unknown;
 };

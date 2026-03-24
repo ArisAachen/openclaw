@@ -1,9 +1,10 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import {
+  listAgentIds,
+  requireEntrypointAgentId,
   resolveAgentConfig,
   resolveAgentWorkspaceDir,
-  resolveDefaultAgentId,
 } from "../agents/agent-scope.js";
 import { appendCronStyleCurrentTimeLine } from "../agents/current-time.js";
 import { resolveEffectiveMessagesConfig } from "../agents/identity.js";
@@ -116,21 +117,44 @@ export type HeartbeatRunner = {
   updateConfig: (cfg: OpenClawConfig) => void;
 };
 
-function hasExplicitHeartbeatAgents(cfg: OpenClawConfig) {
-  const list = cfg.agents?.list ?? [];
-  return list.some((entry) => Boolean(entry?.heartbeat));
+function isConfiguredHeartbeatAgent(cfg: OpenClawConfig, agentId: string): boolean {
+  return listAgentIds(cfg).includes(normalizeAgentId(agentId));
+}
+
+function resolveHeartbeatRunAgentId(params: {
+  cfg: OpenClawConfig;
+  agentId?: string;
+  sessionKey?: string;
+}): string {
+  const explicitAgentId = typeof params.agentId === "string" ? params.agentId.trim() : "";
+  if (explicitAgentId) {
+    const normalized = normalizeAgentId(explicitAgentId);
+    if (!isConfiguredHeartbeatAgent(params.cfg, normalized)) {
+      throw new Error(`Unknown heartbeat agentId "${explicitAgentId}".`);
+    }
+    return normalized;
+  }
+
+  const sessionAgentId = parseAgentSessionKey(params.sessionKey)?.agentId;
+  if (sessionAgentId) {
+    const normalized = normalizeAgentId(sessionAgentId);
+    if (!isConfiguredHeartbeatAgent(params.cfg, normalized)) {
+      throw new Error(`Heartbeat sessionKey agent "${normalized}" is not configured.`);
+    }
+    return normalized;
+  }
+
+  return requireEntrypointAgentId(params.cfg, "heartbeat");
 }
 
 export function isHeartbeatEnabledForAgent(cfg: OpenClawConfig, agentId?: string): boolean {
-  const resolvedAgentId = normalizeAgentId(agentId ?? resolveDefaultAgentId(cfg));
-  const list = cfg.agents?.list ?? [];
-  const hasExplicit = hasExplicitHeartbeatAgents(cfg);
-  if (hasExplicit) {
-    return list.some(
-      (entry) => Boolean(entry?.heartbeat) && normalizeAgentId(entry?.id) === resolvedAgentId,
-    );
+  const resolvedAgentId = agentId
+    ? normalizeAgentId(agentId)
+    : requireEntrypointAgentId(cfg, "heartbeat");
+  if (!isConfiguredHeartbeatAgent(cfg, resolvedAgentId)) {
+    return false;
   }
-  return resolvedAgentId === resolveDefaultAgentId(cfg);
+  return Boolean(resolveHeartbeatConfig(cfg, resolvedAgentId));
 }
 
 function resolveHeartbeatConfig(
@@ -197,18 +221,14 @@ export function resolveHeartbeatSummaryForAgent(
 }
 
 function resolveHeartbeatAgents(cfg: OpenClawConfig): HeartbeatAgent[] {
-  const list = cfg.agents?.list ?? [];
-  if (hasExplicitHeartbeatAgents(cfg)) {
-    return list
-      .filter((entry) => entry?.heartbeat)
-      .map((entry) => {
-        const id = normalizeAgentId(entry.id);
-        return { agentId: id, heartbeat: resolveHeartbeatConfig(cfg, id) };
-      })
-      .filter((entry) => entry.agentId);
-  }
-  const fallbackId = resolveDefaultAgentId(cfg);
-  return [{ agentId: fallbackId, heartbeat: resolveHeartbeatConfig(cfg, fallbackId) }];
+  return listAgentIds(cfg)
+    .map((agentId) => ({
+      agentId,
+      heartbeat: resolveHeartbeatConfig(cfg, agentId),
+    }))
+    .filter((entry): entry is HeartbeatAgent & { heartbeat: HeartbeatConfig } =>
+      Boolean(entry.heartbeat),
+    );
 }
 
 export function resolveHeartbeatIntervalMs(
@@ -255,18 +275,18 @@ function resolveHeartbeatAckMaxChars(cfg: OpenClawConfig, heartbeat?: HeartbeatC
 
 function resolveHeartbeatSession(
   cfg: OpenClawConfig,
-  agentId?: string,
+  agentId: string,
   heartbeat?: HeartbeatConfig,
   forcedSessionKey?: string,
 ) {
   const sessionCfg = cfg.session;
   const scope = sessionCfg?.scope ?? "per-sender";
-  const resolvedAgentId = normalizeAgentId(agentId ?? resolveDefaultAgentId(cfg));
+  const resolvedAgentId = normalizeAgentId(agentId);
   const mainSessionKey =
     scope === "global" ? "global" : resolveAgentMainSessionKey({ cfg, agentId: resolvedAgentId });
-  const storeAgentId = scope === "global" ? resolveDefaultAgentId(cfg) : resolvedAgentId;
-  const storePath = resolveStorePath(sessionCfg?.store, {
-    agentId: storeAgentId,
+  const storePath = resolveStorePath({
+    agentId: resolvedAgentId,
+    config: cfg,
   });
   const store = loadSessionStore(storePath);
   const mainEntry = store[mainSessionKey];
@@ -614,12 +634,11 @@ export async function runHeartbeatOnce(opts: {
   deps?: HeartbeatDeps;
 }): Promise<HeartbeatRunResult> {
   const cfg = opts.cfg ?? loadConfig();
-  const explicitAgentId = typeof opts.agentId === "string" ? opts.agentId.trim() : "";
-  const forcedSessionAgentId =
-    explicitAgentId.length > 0 ? undefined : parseAgentSessionKey(opts.sessionKey)?.agentId;
-  const agentId = normalizeAgentId(
-    explicitAgentId || forcedSessionAgentId || resolveDefaultAgentId(cfg),
-  );
+  const agentId = resolveHeartbeatRunAgentId({
+    cfg,
+    agentId: opts.agentId,
+    sessionKey: opts.sessionKey,
+  });
   const heartbeat = opts.heartbeat ?? resolveHeartbeatConfig(cfg, agentId);
   if (!areHeartbeatsEnabled()) {
     return { status: "skipped", reason: "disabled" };
@@ -1143,20 +1162,17 @@ export function startHeartbeatRunner(opts: {
     const now = startedAt;
     let ran = false;
 
-    if (requestedSessionKey || requestedAgentId) {
-      const targetAgentId = requestedAgentId ?? resolveAgentIdFromSessionKey(requestedSessionKey);
-      const targetAgent = state.agents.get(targetAgentId);
-      if (!targetAgent) {
-        scheduleNext();
-        return { status: "skipped", reason: "disabled" };
-      }
+    const runTargetAgent = async (
+      targetAgent: HeartbeatAgentState,
+      sessionKey?: string,
+    ): Promise<HeartbeatRunResult> => {
       try {
         const res = await runOnce({
           cfg: state.cfg,
           agentId: targetAgent.agentId,
           heartbeat: targetAgent.heartbeat,
           reason,
-          sessionKey: requestedSessionKey,
+          sessionKey,
           deps: { runtime: state.runtime },
         });
         if (res.status !== "skipped" || res.reason !== "disabled") {
@@ -1173,6 +1189,50 @@ export function startHeartbeatRunner(opts: {
         scheduleNext();
         return { status: "failed", reason: errMsg };
       }
+    };
+
+    if (requestedSessionKey || requestedAgentId) {
+      let targetAgentId: string;
+      try {
+        targetAgentId = resolveHeartbeatRunAgentId({
+          cfg: state.cfg,
+          agentId: requestedAgentId,
+          sessionKey: requestedSessionKey,
+        });
+      } catch (err) {
+        const errMsg = formatErrorMessage(err);
+        log.error(`heartbeat runner: invalid targeted wake: ${errMsg}`, {
+          error: errMsg,
+        });
+        scheduleNext();
+        return { status: "failed", reason: errMsg };
+      }
+      const targetAgent = state.agents.get(targetAgentId);
+      if (!targetAgent) {
+        scheduleNext();
+        return { status: "skipped", reason: "disabled" };
+      }
+      return runTargetAgent(targetAgent, requestedSessionKey);
+    }
+
+    if (!isInterval) {
+      let targetAgentId: string;
+      try {
+        targetAgentId = requireEntrypointAgentId(state.cfg, "heartbeat");
+      } catch (err) {
+        const errMsg = formatErrorMessage(err);
+        log.error(`heartbeat runner: invalid heartbeat entrypoint: ${errMsg}`, {
+          error: errMsg,
+        });
+        scheduleNext();
+        return { status: "failed", reason: errMsg };
+      }
+      const targetAgent = state.agents.get(targetAgentId);
+      if (!targetAgent) {
+        scheduleNext();
+        return { status: "skipped", reason: "disabled" };
+      }
+      return runTargetAgent(targetAgent);
     }
 
     for (const agent of state.agents.values()) {

@@ -29,9 +29,7 @@ export async function getAgentLocalStatuses(cfg: OpenClawConfig) {
       })();
       const bootstrapPending =
         workspaceDir != null ? await fileExists(path.join(workspaceDir, "BOOTSTRAP.md")) : null;
-      const sessionsPath = resolveStorePath(cfg.session?.store, {
-        agentId: agent.id,
-      });
+      const sessionsPath = resolveStorePath({ config: cfg, agentId: agent.id });
       const store = (() => {
         try {
           return loadSessionStore(sessionsPath);

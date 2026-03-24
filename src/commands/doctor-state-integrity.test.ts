@@ -41,7 +41,7 @@ function restoreEnv(snapshot: EnvSnapshot) {
 function setupSessionState(cfg: OpenClawConfig, env: NodeJS.ProcessEnv, homeDir: string) {
   const agentId = "main";
   const sessionsDir = resolveSessionTranscriptsDirForAgent(agentId, env, () => homeDir);
-  const storePath = resolveStorePath(cfg.session?.store, { agentId });
+  const storePath = resolveStorePath({ agentId, config: cfg });
   fs.mkdirSync(sessionsDir, { recursive: true });
   fs.mkdirSync(path.dirname(storePath), { recursive: true });
 }
@@ -70,7 +70,7 @@ function writeSessionStore(
   sessions: Record<string, { sessionId: string; updatedAt: number }>,
 ) {
   setupSessionState(cfg, process.env, process.env.HOME ?? "");
-  const storePath = resolveStorePath(cfg.session?.store, { agentId: "main" });
+  const storePath = resolveStorePath({ agentId: "main", config: cfg });
   fs.writeFileSync(storePath, JSON.stringify(sessions, null, 2));
 }
 

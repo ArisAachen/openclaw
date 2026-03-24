@@ -47,7 +47,21 @@ describe("heartbeat transcript pruning", () => {
   }) {
     await withTempTelegramHeartbeatSandbox(
       async ({ tmpDir, storePath, replySpy }) => {
-        const sessionKey = resolveMainSessionKey(undefined);
+        const cfg: OpenClawConfig = {
+          agents: {
+            defaults: {
+              state: tmpDir,
+              workspace: tmpDir,
+              heartbeat: { every: "5m", target: "telegram" },
+            },
+          },
+          entrypoints: {
+            heartbeat: { agentId: "main" },
+          },
+          channels: { telegram: { allowFrom: ["*"] } },
+          session: { store: storePath },
+        };
+        const sessionKey = resolveMainSessionKey(cfg);
         const transcriptPath = path.join(tmpDir, `${params.sessionId}.jsonl`);
         const originalContent = await createTranscriptWithContent(transcriptPath, params.sessionId);
         const originalSize = (await fs.stat(transcriptPath)).size;
@@ -61,19 +75,14 @@ describe("heartbeat transcript pruning", () => {
 
         replySpy.mockResolvedValueOnce(params.reply);
 
-        const cfg = {
-          version: 1,
-          model: "test-model",
-          agent: { workspace: tmpDir },
-          sessionStore: storePath,
-          channels: { telegram: {} },
-        } as unknown as OpenClawConfig;
-
         await runHeartbeatOnce({
-          agentId: undefined,
           reason: "test",
           cfg,
-          deps: { sendTelegram: vi.fn() },
+          deps: {
+            sendTelegram: vi.fn(),
+            getQueueSize: () => 0,
+            nowMs: () => 0,
+          },
         });
 
         const finalSize = (await fs.stat(transcriptPath)).size;

@@ -113,7 +113,6 @@ export async function ensureDevGatewayConfig(opts: { reset?: boolean }) {
       list: [
         {
           id: "dev",
-          default: true,
           workspace,
           identity: {
             name: DEV_IDENTITY_NAME,

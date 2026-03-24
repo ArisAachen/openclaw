@@ -155,7 +155,7 @@ openclaw models auth order set --provider anthropic anthropic:default
 openclaw models auth order clear --provider anthropic
 ```
 
-Use `--agent <id>` to target a specific agent; omit it to use the configured default agent.
+Use `--agent <id>` to target a specific agent; omit it to use the resolved CLI agent.
 
 ## Troubleshooting
 

@@ -1,5 +1,6 @@
 import os from "node:os";
 import path from "node:path";
+import { resolveEntrypointAgentId } from "../agents/agent-scope.js";
 import { resolveRequiredHomeDir } from "../infra/home-dir.js";
 import { DEFAULT_AGENT_ID, normalizeAgentId } from "../routing/session-key.js";
 import { resolveUserPath } from "../utils.js";
@@ -33,10 +34,6 @@ function collectReferencedAgentIds(cfg: OpenClawConfig): string[] {
   const ids = new Set<string>();
 
   const agents = Array.isArray(cfg.agents?.list) ? cfg.agents?.list : [];
-  const defaultAgentId =
-    agents.find((agent) => agent?.default)?.id ?? agents[0]?.id ?? DEFAULT_AGENT_ID;
-  ids.add(normalizeAgentId(defaultAgentId));
-
   for (const entry of agents) {
     if (entry?.id) {
       ids.add(normalizeAgentId(entry.id));
@@ -53,6 +50,17 @@ function collectReferencedAgentIds(cfg: OpenClawConfig): string[] {
     }
   }
 
+  for (const key of Object.keys(cfg.entrypoints ?? {})) {
+    const agentId = resolveEntrypointAgentId(cfg, key);
+    if (agentId) {
+      ids.add(agentId);
+    }
+  }
+
+  if (ids.size === 0) {
+    ids.add(DEFAULT_AGENT_ID);
+  }
+
   return [...ids];
 }
 
@@ -63,18 +71,22 @@ function resolveEffectiveAgentDir(
 ): string {
   const id = normalizeAgentId(agentId);
   const configured = Array.isArray(cfg.agents?.list)
-    ? cfg.agents?.list.find((agent) => normalizeAgentId(agent.id) === id)?.agentDir
+    ? cfg.agents?.list.find((agent) => normalizeAgentId(agent.id) === id)?.state
     : undefined;
   const trimmed = configured?.trim();
   if (trimmed) {
     return resolveUserPath(trimmed);
+  }
+  const defaultsState = cfg.agents?.defaults?.state?.trim();
+  if (defaultsState) {
+    return resolveUserPath(defaultsState);
   }
   const env = deps?.env ?? process.env;
   const root = resolveStateDir(
     env,
     deps?.homedir ?? (() => resolveRequiredHomeDir(env, os.homedir)),
   );
-  return path.join(root, "agents", id, "agent");
+  return path.join(root, "agents", "state", id);
 }
 
 export function findDuplicateAgentDirs(
@@ -99,14 +111,14 @@ export function findDuplicateAgentDirs(
 
 export function formatDuplicateAgentDirError(dups: DuplicateAgentDir[]): string {
   const lines: string[] = [
-    "Duplicate agentDir detected (multi-agent config).",
-    "Each agent must have a unique agentDir; sharing it causes auth/session state collisions and token invalidation.",
+    "Duplicate state detected (multi-agent config).",
+    "Each agent must have a unique state path; sharing it causes auth/session state collisions and token invalidation.",
     "",
     "Conflicts:",
     ...dups.map((d) => `- ${d.agentDir}: ${d.agentIds.map((id) => `"${id}"`).join(", ")}`),
     "",
-    "Fix: remove the shared agents.list[].agentDir override (or give each agent its own directory).",
-    "If you want to share credentials, copy auth-profiles.json instead of sharing the entire agentDir.",
+    "Fix: remove the shared agents.list[].state override (or give each agent its own state path).",
+    "If you want to share credentials, point multiple agents at the same profile explicitly instead of sharing state.",
   ];
   return lines.join("\n");
 }

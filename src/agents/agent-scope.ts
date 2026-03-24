@@ -3,7 +3,6 @@ import path from "node:path";
 import type { OpenClawConfig } from "../config/config.js";
 import { resolveAgentModelFallbackValues } from "../config/model-input.js";
 import { resolveStateDir } from "../config/paths.js";
-import { createSubsystemLogger } from "../logging/subsystem.js";
 import {
   DEFAULT_AGENT_ID,
   normalizeAgentId,
@@ -12,8 +11,6 @@ import {
 } from "../routing/session-key.js";
 import { resolveUserPath } from "../utils.js";
 import { normalizeSkillFilter } from "./skills/filter.js";
-import { resolveDefaultAgentWorkspaceDir } from "./workspace.js";
-const log = createSubsystemLogger("agent-scope");
 
 /** Strip null bytes from paths to prevent ENOTDIR errors. */
 function stripNullBytes(s: string): string {
@@ -27,8 +24,9 @@ type AgentEntry = NonNullable<NonNullable<OpenClawConfig["agents"]>["list"]>[num
 
 type ResolvedAgentConfig = {
   name?: string;
+  state?: string;
+  profile?: string;
   workspace?: string;
-  agentDir?: string;
   model?: AgentEntry["model"];
   skills?: AgentEntry["skills"];
   memorySearch?: AgentEntry["memorySearch"];
@@ -40,8 +38,6 @@ type ResolvedAgentConfig = {
   sandbox?: AgentEntry["sandbox"];
   tools?: AgentEntry["tools"];
 };
-
-let defaultAgentWarned = false;
 
 export function listAgentEntries(cfg: OpenClawConfig): AgentEntry[] {
   const list = cfg.agents?.list;
@@ -69,43 +65,60 @@ export function listAgentIds(cfg: OpenClawConfig): string[] {
   return ids.length > 0 ? ids : [DEFAULT_AGENT_ID];
 }
 
-export function resolveDefaultAgentId(cfg: OpenClawConfig): string {
+export function resolveImplicitSingleAgentId(cfg: OpenClawConfig): string | undefined {
   const agents = listAgentEntries(cfg);
   if (agents.length === 0) {
     return DEFAULT_AGENT_ID;
   }
-  const defaults = agents.filter((agent) => agent?.default);
-  if (defaults.length > 1 && !defaultAgentWarned) {
-    defaultAgentWarned = true;
-    log.warn("Multiple agents marked default=true; using the first entry as default.");
-  }
-  const chosen = (defaults[0] ?? agents[0])?.id?.trim();
-  return normalizeAgentId(chosen || DEFAULT_AGENT_ID);
+  const ids = agents
+    .map((entry) => normalizeAgentId(entry.id))
+    .filter((id, index, list) => list.indexOf(id) === index);
+  return ids.length === 1 ? ids[0] : undefined;
 }
 
 export function resolveSessionAgentIds(params: {
   sessionKey?: string;
   config?: OpenClawConfig;
   agentId?: string;
+  entrypoint?: string;
 }): {
   defaultAgentId: string;
   sessionAgentId: string;
 } {
-  const defaultAgentId = resolveDefaultAgentId(params.config ?? {});
   const explicitAgentIdRaw =
     typeof params.agentId === "string" ? params.agentId.trim().toLowerCase() : "";
   const explicitAgentId = explicitAgentIdRaw ? normalizeAgentId(explicitAgentIdRaw) : null;
   const sessionKey = params.sessionKey?.trim();
   const normalizedSessionKey = sessionKey ? sessionKey.toLowerCase() : undefined;
   const parsed = normalizedSessionKey ? parseAgentSessionKey(normalizedSessionKey) : null;
+  const entrypointAgentId = params.entrypoint
+    ? resolveEntrypointAgentId(params.config ?? {}, params.entrypoint)
+    : undefined;
+  const implicitAgentId = resolveImplicitSingleAgentId(params.config ?? {});
+  const defaultAgentId =
+    entrypointAgentId ??
+    implicitAgentId ??
+    explicitAgentId ??
+    (parsed?.agentId ? normalizeAgentId(parsed.agentId) : undefined) ??
+    DEFAULT_AGENT_ID;
   const sessionAgentId =
-    explicitAgentId ?? (parsed?.agentId ? normalizeAgentId(parsed.agentId) : defaultAgentId);
+    explicitAgentId ??
+    (parsed?.agentId ? normalizeAgentId(parsed.agentId) : undefined) ??
+    entrypointAgentId ??
+    implicitAgentId;
+  if (!sessionAgentId) {
+    throw new Error(
+      "Cannot resolve agentId. Pass agentId explicitly, bind the route, resume a stored session, or configure the relevant entrypoint agentId.",
+    );
+  }
   return { defaultAgentId, sessionAgentId };
 }
 
 export function resolveSessionAgentId(params: {
   sessionKey?: string;
   config?: OpenClawConfig;
+  agentId?: string;
+  entrypoint?: string;
 }): string {
   return resolveSessionAgentIds(params).sessionAgentId;
 }
@@ -126,8 +139,9 @@ export function resolveAgentConfig(
   }
   return {
     name: typeof entry.name === "string" ? entry.name : undefined,
+    state: typeof entry.state === "string" ? entry.state : undefined,
+    profile: typeof entry.profile === "string" ? entry.profile : undefined,
     workspace: typeof entry.workspace === "string" ? entry.workspace : undefined,
-    agentDir: typeof entry.agentDir === "string" ? entry.agentDir : undefined,
     model:
       typeof entry.model === "string" || (entry.model && typeof entry.model === "object")
         ? entry.model
@@ -253,22 +267,89 @@ export function resolveEffectiveModelFallbacks(params: {
   return agentFallbacksOverride ?? defaultFallbacks;
 }
 
-export function resolveAgentWorkspaceDir(cfg: OpenClawConfig, agentId: string) {
+export function resolveOptionalAgentWorkspaceDir(cfg: OpenClawConfig, agentId: string) {
   const id = normalizeAgentId(agentId);
   const configured = resolveAgentConfig(cfg, id)?.workspace?.trim();
   if (configured) {
     return stripNullBytes(resolveUserPath(configured));
   }
-  const defaultAgentId = resolveDefaultAgentId(cfg);
-  if (id === defaultAgentId) {
-    const fallback = cfg.agents?.defaults?.workspace?.trim();
-    if (fallback) {
-      return stripNullBytes(resolveUserPath(fallback));
-    }
-    return stripNullBytes(resolveDefaultAgentWorkspaceDir(process.env));
+  const fallback = cfg.agents?.defaults?.workspace?.trim();
+  if (fallback) {
+    return stripNullBytes(resolveUserPath(fallback));
   }
-  const stateDir = resolveStateDir(process.env);
-  return stripNullBytes(path.join(stateDir, `workspace-${id}`));
+  return undefined;
+}
+
+export function resolveAgentWorkspaceDir(cfg: OpenClawConfig, agentId: string) {
+  const id = normalizeAgentId(agentId);
+  const workspaceDir = resolveOptionalAgentWorkspaceDir(cfg, id);
+  if (workspaceDir) {
+    return workspaceDir;
+  }
+  throw new Error(
+    `Missing workspace for agent "${id}". Set agents.list[].workspace or agents.defaults.workspace.`,
+  );
+}
+
+function resolveBuiltInAgentStateDir(agentId: string): string {
+  return path.join(resolveStateDir(process.env), "agents", "state", agentId);
+}
+
+function resolveBuiltInAgentProfileDir(agentId: string): string {
+  return path.join(resolveStateDir(process.env), "agents", "profile", agentId);
+}
+
+export function resolveAgentStateDir(cfg: OpenClawConfig, agentId: string) {
+  const id = normalizeAgentId(agentId);
+  const configured = resolveAgentConfig(cfg, id)?.state?.trim();
+  if (configured) {
+    return stripNullBytes(resolveUserPath(configured));
+  }
+  const fallback = cfg.agents?.defaults?.state?.trim();
+  if (fallback) {
+    return stripNullBytes(resolveUserPath(fallback));
+  }
+  return stripNullBytes(resolveBuiltInAgentStateDir(id));
+}
+
+export function resolveAgentProfileDir(cfg: OpenClawConfig, agentId: string) {
+  const id = normalizeAgentId(agentId);
+  const configured = resolveAgentConfig(cfg, id)?.profile?.trim();
+  if (configured) {
+    return stripNullBytes(resolveUserPath(configured));
+  }
+  const fallback = cfg.agents?.defaults?.profile?.trim();
+  if (fallback) {
+    return stripNullBytes(resolveUserPath(fallback));
+  }
+  return stripNullBytes(resolveBuiltInAgentProfileDir(id));
+}
+
+export function resolveEntrypointAgentId(
+  cfg: OpenClawConfig,
+  entrypoint: string,
+): string | undefined {
+  const key = entrypoint.trim();
+  if (!key) {
+    return undefined;
+  }
+  const agentId = cfg.entrypoints?.[key]?.agentId?.trim();
+  return agentId ? normalizeAgentId(agentId) : undefined;
+}
+
+export function requireEntrypointAgentId(cfg: OpenClawConfig, entrypoint: string): string {
+  const key = entrypoint.trim();
+  if (!key) {
+    throw new Error("Entrypoint name must not be empty.");
+  }
+  const agentId = resolveEntrypointAgentId(cfg, key);
+  if (!agentId) {
+    throw new Error(`Missing entrypoints.${key}.agentId.`);
+  }
+  if (!listAgentIds(cfg).includes(agentId)) {
+    throw new Error(`entrypoints.${key}.agentId "${agentId}" must reference a configured agent.`);
+  }
+  return agentId;
 }
 
 function normalizePathForComparison(input: string): string {
@@ -302,7 +383,12 @@ export function resolveAgentIdsByWorkspacePath(
 
   for (let index = 0; index < ids.length; index += 1) {
     const id = ids[index];
-    const workspaceDir = normalizePathForComparison(resolveAgentWorkspaceDir(cfg, id));
+    let workspaceDir: string;
+    try {
+      workspaceDir = normalizePathForComparison(resolveAgentWorkspaceDir(cfg, id));
+    } catch {
+      continue;
+    }
     if (!isPathWithinRoot(normalizedWorkspacePath, workspaceDir)) {
       continue;
     }
@@ -328,11 +414,5 @@ export function resolveAgentIdByWorkspacePath(
 }
 
 export function resolveAgentDir(cfg: OpenClawConfig, agentId: string) {
-  const id = normalizeAgentId(agentId);
-  const configured = resolveAgentConfig(cfg, id)?.agentDir?.trim();
-  if (configured) {
-    return resolveUserPath(configured);
-  }
-  const root = resolveStateDir(process.env);
-  return path.join(root, "agents", id, "agent");
+  return resolveAgentStateDir(cfg, agentId);
 }

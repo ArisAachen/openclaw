@@ -1,13 +1,12 @@
 import fs from "node:fs";
-import { resolveDefaultAgentId } from "../../agents/agent-scope.js";
 import { loadConfig } from "../../config/config.js";
 import {
+  resolveAgentMainSessionKey,
   loadSessionStore,
-  resolveMainSessionKey,
   type SessionEntry,
   updateSessionStore,
 } from "../../config/sessions.js";
-import { normalizeAgentId, parseAgentSessionKey } from "../../routing/session-key.js";
+import { requireGatewayUiAgentId } from "../entrypoint-agent.js";
 import { GATEWAY_CLIENT_IDS } from "../protocol/client-info.js";
 import {
   ErrorCodes,
@@ -65,7 +64,11 @@ function requireSessionKey(key: unknown, respond: RespondFn): string | null {
 
 function resolveGatewaySessionTargetFromKey(key: string) {
   const cfg = loadConfig();
-  const target = resolveGatewaySessionStoreTarget({ cfg, key });
+  const target = resolveGatewaySessionStoreTarget({
+    cfg,
+    key,
+    fallbackAgentId: requireGatewayUiAgentId(cfg),
+  });
   return { cfg, target, storePath: target.storePath };
 }
 
@@ -99,12 +102,14 @@ export const sessionsHandlers: GatewayRequestHandlers = {
     }
     const p = params;
     const cfg = loadConfig();
-    const { storePath, store } = loadCombinedSessionStoreForGateway(cfg);
+    const fallbackAgentId = requireGatewayUiAgentId(cfg);
+    const { storePath, store } = loadCombinedSessionStoreForGateway(cfg, { fallbackAgentId });
     const result = listSessionsFromStore({
       cfg,
       storePath,
       store,
       opts: p,
+      fallbackAgentId,
     });
     respond(true, result, undefined);
   },
@@ -131,12 +136,18 @@ export const sessionsHandlers: GatewayRequestHandlers = {
     }
 
     const cfg = loadConfig();
+    const fallbackAgentId = requireGatewayUiAgentId(cfg);
     const storeCache = new Map<string, Record<string, SessionEntry>>();
     const previews: SessionsPreviewEntry[] = [];
 
     for (const key of keys) {
       try {
-        const storeTarget = resolveGatewaySessionStoreTarget({ cfg, key, scanLegacyKeys: false });
+        const storeTarget = resolveGatewaySessionStoreTarget({
+          cfg,
+          key,
+          scanLegacyKeys: false,
+          fallbackAgentId,
+        });
         const store =
           storeCache.get(storeTarget.storePath) ?? loadSessionStore(storeTarget.storePath);
         storeCache.set(storeTarget.storePath, store);
@@ -144,6 +155,7 @@ export const sessionsHandlers: GatewayRequestHandlers = {
           cfg,
           key,
           store,
+          fallbackAgentId,
         });
         const entry = target.storeKeys.map((candidate) => store[candidate]).find(Boolean);
         if (!entry?.sessionId) {
@@ -177,7 +189,11 @@ export const sessionsHandlers: GatewayRequestHandlers = {
     const p = params;
     const cfg = loadConfig();
 
-    const resolved = await resolveSessionKeyFromResolveParams({ cfg, p });
+    const resolved = await resolveSessionKeyFromResolveParams({
+      cfg,
+      p,
+      fallbackAgentId: requireGatewayUiAgentId(cfg),
+    });
     if (!resolved.ok) {
       respond(false, undefined, resolved.error);
       return;
@@ -199,22 +215,26 @@ export const sessionsHandlers: GatewayRequestHandlers = {
 
     const { cfg, target, storePath } = resolveGatewaySessionTargetFromKey(key);
     const applied = await updateSessionStore(storePath, async (store) => {
-      const { primaryKey } = migrateAndPruneGatewaySessionStoreKey({ cfg, key, store });
+      const { primaryKey } = migrateAndPruneGatewaySessionStoreKey({
+        cfg,
+        key,
+        store,
+        fallbackAgentId: target.agentId,
+      });
       return await applySessionsPatchToStore({
         cfg,
         store,
         storeKey: primaryKey,
         patch: p,
         loadGatewayModelCatalog: context.loadGatewayModelCatalog,
+        fallbackAgentId: target.agentId,
       });
     });
     if (!applied.ok) {
       respond(false, undefined, applied.error);
       return;
     }
-    const parsed = parseAgentSessionKey(target.canonicalKey ?? key);
-    const agentId = normalizeAgentId(parsed?.agentId ?? resolveDefaultAgentId(cfg));
-    const resolved = resolveSessionModelRef(cfg, applied.entry, agentId);
+    const resolved = resolveSessionModelRef(cfg, applied.entry, target.agentId);
     const result: SessionsPatchResult = {
       ok: true,
       path: storePath,
@@ -263,7 +283,10 @@ export const sessionsHandlers: GatewayRequestHandlers = {
     }
 
     const { cfg, target, storePath } = resolveGatewaySessionTargetFromKey(key);
-    const mainKey = resolveMainSessionKey(cfg);
+    const mainKey =
+      cfg.session?.scope === "global"
+        ? "global"
+        : resolveAgentMainSessionKey({ cfg, agentId: target.agentId });
     if (target.canonicalKey === mainKey) {
       respond(
         false,
@@ -275,7 +298,9 @@ export const sessionsHandlers: GatewayRequestHandlers = {
 
     const deleteTranscript = typeof p.deleteTranscript === "boolean" ? p.deleteTranscript : true;
 
-    const { entry, legacyKey, canonicalKey } = loadSessionEntry(key);
+    const { entry, legacyKey, canonicalKey } = loadSessionEntry(key, {
+      fallbackAgentId: target.agentId,
+    });
     const mutationCleanupError = await cleanupSessionBeforeMutation({
       cfg,
       key,
@@ -291,7 +316,12 @@ export const sessionsHandlers: GatewayRequestHandlers = {
     }
     const sessionId = entry?.sessionId;
     const deleted = await updateSessionStore(storePath, (store) => {
-      const { primaryKey } = migrateAndPruneGatewaySessionStoreKey({ cfg, key, store });
+      const { primaryKey } = migrateAndPruneGatewaySessionStoreKey({
+        cfg,
+        key,
+        store,
+        fallbackAgentId: target.agentId,
+      });
       const hadEntry = Boolean(store[primaryKey]);
       if (hadEntry) {
         delete store[primaryKey];
@@ -360,7 +390,12 @@ export const sessionsHandlers: GatewayRequestHandlers = {
     const { cfg, target, storePath } = resolveGatewaySessionTargetFromKey(key);
     // Lock + read in a short critical section; transcript work happens outside.
     const compactTarget = await updateSessionStore(storePath, (store) => {
-      const { entry, primaryKey } = migrateAndPruneGatewaySessionStoreKey({ cfg, key, store });
+      const { entry, primaryKey } = migrateAndPruneGatewaySessionStoreKey({
+        cfg,
+        key,
+        store,
+        fallbackAgentId: target.agentId,
+      });
       return { entry, primaryKey };
     });
     const entry = compactTarget.entry;

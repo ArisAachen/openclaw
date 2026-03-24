@@ -5,32 +5,64 @@ import { resolveSessionAgentIds } from "./agent-scope.js";
 describe("resolveSessionAgentIds", () => {
   const cfg = {
     agents: {
-      list: [{ id: "main" }, { id: "beta", default: true }],
+      list: [{ id: "main" }, { id: "beta" }],
+    },
+    entrypoints: {
+      gateway_ui: { agentId: "main" },
     },
   } as OpenClawConfig;
 
-  it("falls back to the configured default when sessionKey is missing", () => {
+  it("throws when agent resolution is ambiguous and no entrypoint is provided", () => {
+    expect(() =>
+      resolveSessionAgentIds({
+        config: cfg,
+      }),
+    ).toThrow(/Cannot resolve agentId/);
+  });
+
+  it("throws when a non-agent session key is ambiguous and no entrypoint is provided", () => {
+    expect(() =>
+      resolveSessionAgentIds({
+        sessionKey: "telegram:slash:123",
+        config: cfg,
+      }),
+    ).toThrow(/Cannot resolve agentId/);
+  });
+
+  it("throws for global sessions when no entrypoint is provided", () => {
+    expect(() =>
+      resolveSessionAgentIds({
+        sessionKey: "global",
+        config: cfg,
+      }),
+    ).toThrow(/Cannot resolve agentId/);
+  });
+
+  it("uses the entrypoint agent when provided", () => {
     const { defaultAgentId, sessionAgentId } = resolveSessionAgentIds({
       config: cfg,
+      entrypoint: "gateway_ui",
     });
-    expect(defaultAgentId).toBe("beta");
-    expect(sessionAgentId).toBe("beta");
+    expect(defaultAgentId).toBe("main");
+    expect(sessionAgentId).toBe("main");
   });
 
-  it("falls back to the configured default when sessionKey is non-agent", () => {
+  it("uses the sole configured agent when the config is unambiguous", () => {
     const { sessionAgentId } = resolveSessionAgentIds({
-      sessionKey: "telegram:slash:123",
-      config: cfg,
+      config: {
+        agents: {
+          list: [{ id: "solo" }],
+        },
+      } as OpenClawConfig,
     });
-    expect(sessionAgentId).toBe("beta");
+    expect(sessionAgentId).toBe("solo");
   });
 
-  it("falls back to the configured default for global sessions", () => {
+  it("uses the built-in single agent when no agents are configured", () => {
     const { sessionAgentId } = resolveSessionAgentIds({
-      sessionKey: "global",
-      config: cfg,
+      config: {} as OpenClawConfig,
     });
-    expect(sessionAgentId).toBe("beta");
+    expect(sessionAgentId).toBe("main");
   });
 
   it("keeps the agent id for provider-qualified agent sessions", () => {

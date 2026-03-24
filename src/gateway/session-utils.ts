@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { resolveAgentWorkspaceDir, resolveDefaultAgentId } from "../agents/agent-scope.js";
+import { resolveAgentWorkspaceDir } from "../agents/agent-scope.js";
 import { lookupContextTokens } from "../agents/context.js";
 import { DEFAULT_CONTEXT_TOKENS, DEFAULT_MODEL, DEFAULT_PROVIDER } from "../agents/defaults.js";
 import {
@@ -18,7 +18,6 @@ import {
   resolveAllAgentSessionStoreTargetsSync,
   resolveAgentMainSessionKey,
   resolveFreshSessionTotalTokens,
-  resolveMainSessionKey,
   resolveStorePath,
   type SessionEntry,
   type SessionStoreTarget,
@@ -27,6 +26,7 @@ import {
 import { openBoundaryFileSync } from "../infra/boundary-file-read.js";
 import {
   normalizeAgentId,
+  DEFAULT_AGENT_ID,
   normalizeMainKey,
   parseAgentSessionKey,
 } from "../routing/session-key.js";
@@ -40,6 +40,7 @@ import {
   resolveAvatarMime,
 } from "../shared/avatar-policy.js";
 import { normalizeSessionDeliveryFields } from "../utils/delivery-context.js";
+import { resolveGatewayUiAgentId } from "./entrypoint-agent.js";
 import { readSessionTitleFieldsFromTranscript } from "./session-utils.fs.js";
 import type {
   GatewayAgentRow,
@@ -177,10 +178,14 @@ export function deriveSessionTitle(
   return undefined;
 }
 
-export function loadSessionEntry(sessionKey: string) {
+export function loadSessionEntry(sessionKey: string, params: { fallbackAgentId?: string } = {}) {
   const cfg = loadConfig();
-  const canonicalKey = resolveSessionStoreKey({ cfg, sessionKey });
-  const agentId = resolveSessionStoreAgentId(cfg, canonicalKey);
+  const canonicalKey = resolveSessionStoreKey({
+    cfg,
+    sessionKey,
+    fallbackAgentId: params.fallbackAgentId,
+  });
+  const agentId = resolveSessionStoreAgentId(cfg, canonicalKey, params.fallbackAgentId);
   const { storePath, store, match } = resolveGatewaySessionStoreLookup({
     cfg,
     key: sessionKey.trim(),
@@ -267,11 +272,13 @@ export function migrateAndPruneGatewaySessionStoreKey(params: {
   cfg: ReturnType<typeof loadConfig>;
   key: string;
   store: Record<string, SessionEntry>;
+  fallbackAgentId?: string;
 }) {
   const target = resolveGatewaySessionStoreTarget({
     cfg: params.cfg,
     key: params.key,
     store: params.store,
+    fallbackAgentId: params.fallbackAgentId,
   });
   const primaryKey = target.canonicalKey;
   if (!params.store[primaryKey]) {
@@ -320,13 +327,9 @@ export function parseGroupKey(
   return null;
 }
 
-function isStorePathTemplate(store?: string): boolean {
-  return typeof store === "string" && store.includes("{agentId}");
-}
-
 function listExistingAgentIdsFromDisk(): string[] {
   const root = resolveStateDir();
-  const agentsDir = path.join(root, "agents");
+  const agentsDir = path.join(root, "agents", "state");
   try {
     const entries = fs.readdirSync(agentsDir, { withFileTypes: true });
     return entries
@@ -338,9 +341,32 @@ function listExistingAgentIdsFromDisk(): string[] {
   }
 }
 
-function listConfiguredAgentIds(cfg: OpenClawConfig): string[] {
+function resolveGatewayFallbackAgentId(cfg: OpenClawConfig, fallbackAgentId?: string): string {
+  const explicit = fallbackAgentId?.trim();
+  if (explicit) {
+    return normalizeAgentId(explicit);
+  }
+  const entrypointAgentId = resolveGatewayUiAgentId(cfg);
+  if (entrypointAgentId) {
+    return normalizeAgentId(entrypointAgentId);
+  }
+  const configuredAgents = (cfg.agents?.list ?? [])
+    .map((entry) => entry?.id?.trim())
+    .filter((id): id is string => Boolean(id));
+  if (configuredAgents.length === 0) {
+    return DEFAULT_AGENT_ID;
+  }
+  if (configuredAgents.length === 1) {
+    return normalizeAgentId(configuredAgents[0]);
+  }
+  throw new Error(
+    "Missing entrypoints.gateway_ui.agentId. Configure the gateway/UI entrypoint explicitly when multiple agents are configured.",
+  );
+}
+
+function listConfiguredAgentIds(cfg: OpenClawConfig, fallbackAgentId?: string): string[] {
   const ids = new Set<string>();
-  const defaultId = normalizeAgentId(resolveDefaultAgentId(cfg));
+  const defaultId = resolveGatewayFallbackAgentId(cfg, fallbackAgentId);
   ids.add(defaultId);
 
   for (const entry of cfg.agents?.list ?? []) {
@@ -360,13 +386,16 @@ function listConfiguredAgentIds(cfg: OpenClawConfig): string[] {
     : sorted;
 }
 
-export function listAgentsForGateway(cfg: OpenClawConfig): {
+export function listAgentsForGateway(
+  cfg: OpenClawConfig,
+  params: { fallbackAgentId?: string } = {},
+): {
   defaultId: string;
   mainKey: string;
   scope: SessionScope;
   agents: GatewayAgentRow[];
 } {
-  const defaultId = normalizeAgentId(resolveDefaultAgentId(cfg));
+  const defaultId = resolveGatewayFallbackAgentId(cfg, params.fallbackAgentId);
   const mainKey = normalizeMainKey(cfg.session?.mainKey);
   const scope = cfg.session?.scope ?? "per-sender";
   const configuredById = new Map<
@@ -401,7 +430,7 @@ export function listAgentsForGateway(cfg: OpenClawConfig): {
       .filter(Boolean),
   );
   const allowedIds = explicitIds.size > 0 ? new Set([...explicitIds, defaultId]) : null;
-  let agentIds = listConfiguredAgentIds(cfg).filter((id) =>
+  let agentIds = listConfiguredAgentIds(cfg, params.fallbackAgentId).filter((id) =>
     allowedIds ? allowedIds.has(id) : true,
   );
   if (mainKey && !agentIds.includes(mainKey) && (!allowedIds || allowedIds.has(mainKey))) {
@@ -429,13 +458,14 @@ function canonicalizeSessionKeyForAgent(agentId: string, key: string): string {
   return `agent:${normalizeAgentId(agentId)}:${lowered}`;
 }
 
-function resolveDefaultStoreAgentId(cfg: OpenClawConfig): string {
-  return normalizeAgentId(resolveDefaultAgentId(cfg));
+function resolveDefaultStoreAgentId(cfg: OpenClawConfig, fallbackAgentId?: string): string {
+  return resolveGatewayFallbackAgentId(cfg, fallbackAgentId);
 }
 
 export function resolveSessionStoreKey(params: {
   cfg: OpenClawConfig;
   sessionKey: string;
+  fallbackAgentId?: string;
 }): string {
   const raw = (params.sessionKey ?? "").trim();
   if (!raw) {
@@ -464,21 +494,31 @@ export function resolveSessionStoreKey(params: {
   const lowered = raw.toLowerCase();
   const rawMainKey = normalizeMainKey(params.cfg.session?.mainKey);
   if (lowered === "main" || lowered === rawMainKey) {
-    return resolveMainSessionKey(params.cfg);
+    if (params.cfg.session?.scope === "global") {
+      return "global";
+    }
+    return resolveAgentMainSessionKey({
+      cfg: params.cfg,
+      agentId: resolveDefaultStoreAgentId(params.cfg, params.fallbackAgentId),
+    });
   }
-  const agentId = resolveDefaultStoreAgentId(params.cfg);
+  const agentId = resolveDefaultStoreAgentId(params.cfg, params.fallbackAgentId);
   return canonicalizeSessionKeyForAgent(agentId, lowered);
 }
 
-function resolveSessionStoreAgentId(cfg: OpenClawConfig, canonicalKey: string): string {
+function resolveSessionStoreAgentId(
+  cfg: OpenClawConfig,
+  canonicalKey: string,
+  fallbackAgentId?: string,
+): string {
   if (canonicalKey === "global" || canonicalKey === "unknown") {
-    return resolveDefaultStoreAgentId(cfg);
+    return resolveDefaultStoreAgentId(cfg, fallbackAgentId);
   }
   const parsed = parseAgentSessionKey(canonicalKey);
   if (parsed?.agentId) {
     return normalizeAgentId(parsed.agentId);
   }
-  return resolveDefaultStoreAgentId(cfg);
+  return resolveDefaultStoreAgentId(cfg, fallbackAgentId);
 }
 
 export function canonicalizeSpawnedByForAgent(
@@ -533,22 +573,19 @@ function resolveGatewaySessionStoreCandidates(
   cfg: OpenClawConfig,
   agentId: string,
 ): SessionStoreTarget[] {
-  const storeConfig = cfg.session?.store;
-  const defaultTarget = {
-    agentId,
-    storePath: resolveStorePath(storeConfig, { agentId }),
-  };
-  if (!isStorePathTemplate(storeConfig)) {
-    return [defaultTarget];
+  const normalizedAgentId = normalizeAgentId(agentId);
+  const discoveredTargets = resolveAllAgentSessionStoreTargetsSync(cfg).filter(
+    (target) => normalizeAgentId(target.agentId) === normalizedAgentId,
+  );
+  if (discoveredTargets.length > 0) {
+    return discoveredTargets;
   }
-  const targets = new Map<string, SessionStoreTarget>();
-  targets.set(defaultTarget.storePath, defaultTarget);
-  for (const target of resolveAllAgentSessionStoreTargetsSync(cfg)) {
-    if (target.agentId === agentId) {
-      targets.set(target.storePath, target);
-    }
-  }
-  return [...targets.values()];
+  return [
+    {
+      agentId: normalizedAgentId,
+      storePath: resolveStorePath({ agentId: normalizedAgentId, config: cfg }),
+    },
+  ];
 }
 
 function resolveGatewaySessionStoreLookup(params: {
@@ -566,7 +603,10 @@ function resolveGatewaySessionStoreLookup(params: {
   const candidates = resolveGatewaySessionStoreCandidates(params.cfg, params.agentId);
   const fallback = candidates[0] ?? {
     agentId: params.agentId,
-    storePath: resolveStorePath(params.cfg.session?.store, { agentId: params.agentId }),
+    storePath: resolveStorePath({
+      agentId: params.agentId,
+      config: params.cfg,
+    }),
   };
   let selectedStorePath = fallback.storePath;
   let selectedStore = params.initialStore ?? loadSessionStore(fallback.storePath);
@@ -606,6 +646,7 @@ export function resolveGatewaySessionStoreTarget(params: {
   key: string;
   scanLegacyKeys?: boolean;
   store?: Record<string, SessionEntry>;
+  fallbackAgentId?: string;
 }): {
   agentId: string;
   storePath: string;
@@ -616,8 +657,9 @@ export function resolveGatewaySessionStoreTarget(params: {
   const canonicalKey = resolveSessionStoreKey({
     cfg: params.cfg,
     sessionKey: key,
+    fallbackAgentId: params.fallbackAgentId,
   });
-  const agentId = resolveSessionStoreAgentId(params.cfg, canonicalKey);
+  const agentId = resolveSessionStoreAgentId(params.cfg, canonicalKey, params.fallbackAgentId);
   const { storePath, store } = resolveGatewaySessionStoreLookup({
     cfg: params.cfg,
     key,
@@ -689,29 +731,13 @@ function mergeSessionEntryIntoCombined(params: {
   }
 }
 
-export function loadCombinedSessionStoreForGateway(cfg: OpenClawConfig): {
+export function loadCombinedSessionStoreForGateway(
+  cfg: OpenClawConfig,
+  _params: { fallbackAgentId?: string } = {},
+): {
   storePath: string;
   store: Record<string, SessionEntry>;
 } {
-  const storeConfig = cfg.session?.store;
-  if (storeConfig && !isStorePathTemplate(storeConfig)) {
-    const storePath = resolveStorePath(storeConfig);
-    const defaultAgentId = normalizeAgentId(resolveDefaultAgentId(cfg));
-    const store = loadSessionStore(storePath);
-    const combined: Record<string, SessionEntry> = {};
-    for (const [key, entry] of Object.entries(store)) {
-      const canonicalKey = canonicalizeSessionKeyForAgent(defaultAgentId, key);
-      mergeSessionEntryIntoCombined({
-        cfg,
-        combined,
-        entry,
-        agentId: defaultAgentId,
-        canonicalKey,
-      });
-    }
-    return { storePath, store: combined };
-  }
-
   const targets = resolveAllAgentSessionStoreTargetsSync(cfg);
   const combined: Record<string, SessionEntry> = {};
   for (const target of targets) {
@@ -730,8 +756,7 @@ export function loadCombinedSessionStoreForGateway(cfg: OpenClawConfig): {
     }
   }
 
-  const storePath =
-    typeof storeConfig === "string" && storeConfig.trim() ? storeConfig.trim() : "(multiple)";
+  const storePath = targets.length === 1 ? (targets[0]?.storePath ?? "(multiple)") : "(multiple)";
   return { storePath, store: combined };
 }
 
@@ -848,6 +873,7 @@ export function listSessionsFromStore(params: {
   storePath: string;
   store: Record<string, SessionEntry>;
   opts: import("./protocol/index.js").SessionsListParams;
+  fallbackAgentId?: string;
 }): SessionsListResult {
   const { cfg, storePath, store, opts } = params;
   const now = Date.now();
@@ -932,7 +958,9 @@ export function listSessionsFromStore(params: {
         originLabel;
       const deliveryFields = normalizeSessionDeliveryFields(entry);
       const parsedAgent = parseAgentSessionKey(key);
-      const sessionAgentId = normalizeAgentId(parsedAgent?.agentId ?? resolveDefaultAgentId(cfg));
+      const sessionAgentId = parsedAgent?.agentId
+        ? normalizeAgentId(parsedAgent.agentId)
+        : resolveDefaultStoreAgentId(cfg, params.fallbackAgentId);
       const resolvedModel = resolveSessionModelIdentityRef(cfg, entry, sessionAgentId);
       const modelProvider = resolvedModel.provider;
       const model = resolvedModel.model ?? DEFAULT_MODEL;
@@ -999,8 +1027,9 @@ export function listSessionsFromStore(params: {
     if (entry?.sessionId) {
       if (includeDerivedTitles || includeLastMessage) {
         const parsed = parseAgentSessionKey(s.key);
-        const agentId =
-          parsed && parsed.agentId ? normalizeAgentId(parsed.agentId) : resolveDefaultAgentId(cfg);
+        const agentId = parsed?.agentId
+          ? normalizeAgentId(parsed.agentId)
+          : resolveDefaultStoreAgentId(cfg, params.fallbackAgentId);
         const fields = readSessionTitleFieldsFromTranscript(
           entry.sessionId,
           storePath,

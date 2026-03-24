@@ -37,7 +37,7 @@ export function extractDeliveryInfo(sessionKey: string | undefined): {
   let deliveryContext: { channel?: string; to?: string; accountId?: string } | undefined;
   try {
     const cfg = loadConfig();
-    const storePath = resolveStorePath(cfg.session?.store);
+    const storePath = resolveStorePath({ config: cfg });
     const store = loadSessionStore(storePath);
     let entry = store[sessionKey];
     if (!entry?.deliveryContext && baseSessionKey !== sessionKey) {

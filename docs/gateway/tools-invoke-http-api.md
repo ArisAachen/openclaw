@@ -44,7 +44,7 @@ Fields:
 - `tool` (string, required): tool name to invoke.
 - `action` (string, optional): mapped into args if the tool schema supports `action` and the args payload omitted it.
 - `args` (object, optional): tool-specific arguments.
-- `sessionKey` (string, optional): target session key. If omitted or `"main"`, the Gateway uses the configured main session key (honors `session.mainKey` and default agent, or `global` in global scope).
+- `sessionKey` (string, optional): target session key. If omitted or `"main"`, the Gateway uses the resolved main session key for the target surface (honors `session.mainKey` and the relevant entrypoint agent, or `global` in global scope).
 - `dryRun` (boolean, optional): reserved for future use; currently ignored.
 
 ## Policy + routing behavior

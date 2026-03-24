@@ -224,7 +224,7 @@ export const sendHandlers: GatewayRequestHandlers = {
         const sessionAgentId = providedSessionKey
           ? resolveSessionAgentId({ sessionKey: providedSessionKey, config: cfg })
           : undefined;
-        const defaultAgentId = resolveSessionAgentId({ config: cfg });
+        const defaultAgentId = resolveSessionAgentId({ config: cfg, entrypoint: "gateway_ui" });
         const effectiveAgentId = explicitAgentId ?? sessionAgentId ?? defaultAgentId;
         // If callers omit sessionKey, derive a target session key from the outbound route.
         const derivedRoute = !providedSessionKey

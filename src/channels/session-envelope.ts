@@ -7,9 +7,7 @@ export function resolveInboundSessionEnvelopeContext(params: {
   agentId: string;
   sessionKey: string;
 }) {
-  const storePath = resolveStorePath(params.cfg.session?.store, {
-    agentId: params.agentId,
-  });
+  const storePath = resolveStorePath({ config: params.cfg, agentId: params.agentId });
   return {
     storePath,
     envelopeOptions: resolveEnvelopeFormatOptions(params.cfg),

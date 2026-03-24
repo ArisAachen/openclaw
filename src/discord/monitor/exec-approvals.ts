@@ -200,7 +200,7 @@ function resolveExecApprovalAccountId(params: {
   }
   try {
     const agentId = resolveAgentIdFromSessionKey(sessionKey);
-    const storePath = resolveStorePath(params.cfg.session?.store, { agentId });
+    const storePath = resolveStorePath({ config: params.cfg, agentId });
     const store = loadSessionStore(storePath);
     const entry = store[sessionKey];
     const channel = normalizeMessageChannel(entry?.origin?.provider ?? entry?.lastChannel);

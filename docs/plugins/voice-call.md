@@ -307,6 +307,12 @@ Auto-responses use the agent system. Tune with:
 - `responseModel`
 - `responseSystemPrompt`
 - `responseTimeoutMs`
+- `entrypoints.voice_call.agentId` to pin inbound auto-responses to a specific agent
+
+If `entrypoints.voice_call.agentId` is unset, voice-call auto-responses only
+resolve implicitly when exactly one agent is configured. With zero configured
+agents, the built-in `main` agent is used. With multiple configured agents,
+voice-call throws a configuration error instead of guessing.
 
 ## CLI
 

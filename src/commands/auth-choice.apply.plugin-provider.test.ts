@@ -27,11 +27,9 @@ vi.mock("../agents/auth-profiles.js", () => ({
   upsertAuthProfile,
 }));
 
-const resolveDefaultAgentId = vi.hoisted(() => vi.fn(() => "default"));
 const resolveAgentWorkspaceDir = vi.hoisted(() => vi.fn(() => "/tmp/workspace"));
 const resolveAgentDir = vi.hoisted(() => vi.fn(() => "/tmp/agent"));
 vi.mock("../agents/agent-scope.js", () => ({
-  resolveDefaultAgentId,
   resolveAgentDir,
   resolveAgentWorkspaceDir,
 }));
@@ -41,8 +39,10 @@ vi.mock("../agents/workspace.js", () => ({
   resolveDefaultAgentWorkspaceDir,
 }));
 
+const resolveCliAgentId = vi.hoisted(() => vi.fn(() => "default"));
 const resolveOpenClawAgentDir = vi.hoisted(() => vi.fn(() => "/tmp/agent"));
 vi.mock("../agents/agent-paths.js", () => ({
+  resolveCliAgentId,
   resolveOpenClawAgentDir,
 }));
 

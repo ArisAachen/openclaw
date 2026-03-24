@@ -3,12 +3,11 @@ import { logWarn } from "../logger.js";
 import { redactIdentifier } from "../logging/redact-identifier.js";
 import {
   classifySessionKeyShape,
-  DEFAULT_AGENT_ID,
   normalizeAgentId,
   parseAgentSessionKey,
 } from "../routing/session-key.js";
 import { resolveUserPath } from "../utils.js";
-import { resolveAgentWorkspaceDir, resolveDefaultAgentId } from "./agent-scope.js";
+import { resolveAgentWorkspaceDir, resolveImplicitSingleAgentId } from "./agent-scope.js";
 import { sanitizeForPromptLiteral } from "./sanitize-for-prompt.js";
 
 export type WorkspaceFallbackReason = "missing" | "blank" | "invalid_type";
@@ -44,10 +43,15 @@ function resolveRunAgentId(params: {
     return { agentId: explicit, agentIdSource: "explicit" };
   }
 
-  const defaultAgentId = resolveDefaultAgentId(params.config ?? {});
+  const defaultAgentId = resolveImplicitSingleAgentId(params.config ?? {});
   if (shape === "missing" || shape === "legacy_or_alias") {
+    if (!defaultAgentId) {
+      throw new Error(
+        "Cannot resolve agentId for workspace fallback. Pass agentId explicitly, use an agent-scoped session key, or configure the relevant entrypoint agentId.",
+      );
+    }
     return {
-      agentId: defaultAgentId || DEFAULT_AGENT_ID,
+      agentId: defaultAgentId,
       agentIdSource: "default",
     };
   }
@@ -61,8 +65,13 @@ function resolveRunAgentId(params: {
   }
 
   // Defensive fallback, should be unreachable for non-malformed shapes.
+  if (!defaultAgentId) {
+    throw new Error(
+      "Cannot resolve agentId for workspace fallback. Pass agentId explicitly, use an agent-scoped session key, or configure the relevant entrypoint agentId.",
+    );
+  }
   return {
-    agentId: defaultAgentId || DEFAULT_AGENT_ID,
+    agentId: defaultAgentId,
     agentIdSource: "default",
   };
 }

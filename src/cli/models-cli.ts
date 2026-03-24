@@ -42,7 +42,7 @@ export function registerModelsCli(program: Command) {
     .option("--status-plain", "Plain output (alias for `models status --plain`)", false)
     .option(
       "--agent <id>",
-      "Agent id to inspect (overrides OPENCLAW_AGENT_DIR/PI_CODING_AGENT_DIR)",
+      "Agent id to inspect (otherwise uses entrypoints.cli.agentId or the sole configured agent)",
     )
     .addHelpText(
       "after",
@@ -90,7 +90,7 @@ export function registerModelsCli(program: Command) {
     .option("--probe-max-tokens <n>", "Probe max tokens (best-effort)")
     .option(
       "--agent <id>",
-      "Agent id to inspect (overrides OPENCLAW_AGENT_DIR/PI_CODING_AGENT_DIR)",
+      "Agent id to inspect (otherwise uses entrypoints.cli.agentId or the sole configured agent)",
     )
     .action(async (opts, command) => {
       const agent =
@@ -384,7 +384,7 @@ export function registerModelsCli(program: Command) {
     .command("get")
     .description("Show per-agent auth order override (from auth-profiles.json)")
     .requiredOption("--provider <name>", "Provider id (e.g. anthropic)")
-    .option("--agent <id>", "Agent id (default: configured default agent)")
+    .option("--agent <id>", "Agent id (default: resolved CLI agent)")
     .option("--json", "Output JSON", false)
     .action(async (opts, command) => {
       const agent =
@@ -405,7 +405,7 @@ export function registerModelsCli(program: Command) {
     .command("set")
     .description("Set per-agent auth order override (locks rotation to this list)")
     .requiredOption("--provider <name>", "Provider id (e.g. anthropic)")
-    .option("--agent <id>", "Agent id (default: configured default agent)")
+    .option("--agent <id>", "Agent id (default: resolved CLI agent)")
     .argument("<profileIds...>", "Auth profile ids (e.g. anthropic:default)")
     .action(async (profileIds: string[], opts, command) => {
       const agent =
@@ -426,7 +426,7 @@ export function registerModelsCli(program: Command) {
     .command("clear")
     .description("Clear per-agent auth order override (fall back to config/round-robin)")
     .requiredOption("--provider <name>", "Provider id (e.g. anthropic)")
-    .option("--agent <id>", "Agent id (default: configured default agent)")
+    .option("--agent <id>", "Agent id (default: resolved CLI agent)")
     .action(async (opts, command) => {
       const agent =
         resolveOptionFromCommand<string>(command, "agent") ?? (opts.agent as string | undefined);

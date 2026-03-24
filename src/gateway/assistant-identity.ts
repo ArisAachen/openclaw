@@ -1,4 +1,4 @@
-import { resolveAgentWorkspaceDir, resolveDefaultAgentId } from "../agents/agent-scope.js";
+import { resolveAgentProfileDir, resolveEntrypointAgentId } from "../agents/agent-scope.js";
 import { resolveAgentIdentity } from "../agents/identity.js";
 import { loadAgentIdentity } from "../commands/agents.config.js";
 import type { OpenClawConfig } from "../config/config.js";
@@ -83,10 +83,13 @@ export function resolveAssistantIdentity(params: {
   agentId?: string | null;
   workspaceDir?: string | null;
 }): AssistantIdentity {
-  const agentId = normalizeAgentId(params.agentId ?? resolveDefaultAgentId(params.cfg));
-  const workspaceDir = params.workspaceDir ?? resolveAgentWorkspaceDir(params.cfg, agentId);
+  const resolvedAgentId =
+    params.agentId?.trim() || resolveEntrypointAgentId(params.cfg, "gateway_ui");
+  const agentId = normalizeAgentId(resolvedAgentId || DEFAULT_ASSISTANT_IDENTITY.agentId);
+  const workspaceDir =
+    params.workspaceDir ?? (resolvedAgentId ? resolveAgentProfileDir(params.cfg, agentId) : null);
   const configAssistant = params.cfg.ui?.assistant;
-  const agentIdentity = resolveAgentIdentity(params.cfg, agentId);
+  const agentIdentity = resolvedAgentId ? resolveAgentIdentity(params.cfg, agentId) : undefined;
   const fileIdentity = workspaceDir ? loadAgentIdentity(workspaceDir) : null;
 
   const name =

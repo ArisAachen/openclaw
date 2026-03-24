@@ -1,5 +1,5 @@
 import type { AcpConfig } from "./types.acp.js";
-import type { AgentBinding, AgentsConfig } from "./types.agents.js";
+import type { AgentBinding, AgentEntrypointConfig, AgentsConfig } from "./types.agents.js";
 import type { ApprovalsConfig } from "./types.approvals.js";
 import type { AuthConfig } from "./types.auth.js";
 import type { DiagnosticsConfig, LoggingConfig, SessionConfig, WebConfig } from "./types.base.js";
@@ -99,6 +99,7 @@ export type OpenClawConfig = {
   agents?: AgentsConfig;
   tools?: ToolsConfig;
   bindings?: AgentBinding[];
+  entrypoints?: Record<string, AgentEntrypointConfig>;
   broadcast?: BroadcastConfig;
   audio?: AudioConfig;
   media?: {

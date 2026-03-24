@@ -1,5 +1,6 @@
 import type { Command } from "commander";
-import { resolveAgentConfig, resolveDefaultAgentId } from "../../agents/agent-scope.js";
+import { resolveCliAgentId } from "../../agents/agent-paths.js";
+import { resolveAgentConfig } from "../../agents/agent-scope.js";
 import { loadConfig } from "../../config/config.js";
 import { randomIdempotencyKey } from "../../gateway/call.js";
 import {
@@ -351,7 +352,7 @@ export function registerNodesInvokeCommands(nodes: Command) {
         (value: string, prev: string[] = []) => [...prev, value],
       )
       .option("--raw <command>", "Run a raw shell command string (sh -lc / cmd.exe /c)")
-      .option("--agent <id>", "Agent id (default: configured default agent)")
+      .option("--agent <id>", "Agent id (default: resolved CLI agent)")
       .option("--ask <mode>", "Exec ask mode (off|on-miss|always)")
       .option("--security <mode>", "Exec security mode (deny|allowlist|full)")
       .option("--command-timeout <ms>", "Command timeout (ms)")
@@ -361,7 +362,7 @@ export function registerNodesInvokeCommands(nodes: Command) {
       .action(async (command: string[], opts: NodesRunOpts) => {
         await runNodesCommand("run", async () => {
           const cfg = loadConfig();
-          const agentId = opts.agent?.trim() || resolveDefaultAgentId(cfg);
+          const agentId = opts.agent?.trim() || resolveCliAgentId(cfg);
           const execDefaults = resolveExecDefaults(cfg, agentId);
           const raw = typeof opts.raw === "string" ? opts.raw.trim() : "";
           if (raw && Array.isArray(command) && command.length > 0) {

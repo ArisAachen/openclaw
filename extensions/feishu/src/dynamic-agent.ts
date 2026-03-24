@@ -100,7 +100,7 @@ export async function maybeCreateDynamicAgent(params: {
     ...cfg,
     agents: {
       ...cfg.agents,
-      list: [...(cfg.agents?.list ?? []), { id: agentId, workspace, agentDir }],
+      list: [...(cfg.agents?.list ?? []), { id: agentId, workspace, state: agentDir }],
     },
     bindings: [
       ...existingBindings,

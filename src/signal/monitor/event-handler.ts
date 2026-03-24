@@ -131,9 +131,7 @@ export function createSignalEventHandler(deps: SignalEventHandlerDeps) {
       groupId: entry.groupId,
       senderPeerId: entry.senderPeerId,
     });
-    const storePath = resolveStorePath(deps.cfg.session?.store, {
-      agentId: route.agentId,
-    });
+    const storePath = resolveStorePath({ config: deps.cfg, agentId: route.agentId });
     const envelopeOptions = resolveEnvelopeFormatOptions(deps.cfg);
     const previousTimestamp = readSessionUpdatedAt({
       storePath,

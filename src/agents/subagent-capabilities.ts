@@ -81,7 +81,7 @@ function resolveSessionCapabilityEntry(params: {
   if (!parsed?.agentId) {
     return undefined;
   }
-  const storePath = resolveStorePath(params.cfg.session?.store, { agentId: parsed.agentId });
+  const storePath = resolveStorePath({ config: params.cfg, agentId: parsed.agentId });
   const store = readSessionStore(storePath);
   return store[params.sessionKey] ?? findEntryBySessionId(store, params.sessionKey);
 }

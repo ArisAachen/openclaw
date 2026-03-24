@@ -1,4 +1,4 @@
-import { resolveDefaultAgentId } from "../agents/agent-scope.js";
+import { resolveCliAgentId } from "../agents/agent-paths.js";
 import { resolveChannelDefaultAccountId } from "../channels/plugins/helpers.js";
 import { getChannelPlugin, listChannelPlugins } from "../channels/plugins/index.js";
 import type { ChannelAccountSnapshot } from "../channels/plugins/types.js";
@@ -112,7 +112,7 @@ const resolveHeartbeatSummary = (cfg: ReturnType<typeof loadConfig>, agentId: st
   resolveHeartbeatSummaryForAgent(cfg, agentId);
 
 const resolveAgentOrder = (cfg: ReturnType<typeof loadConfig>) => {
-  const defaultAgentId = resolveDefaultAgentId(cfg);
+  const defaultAgentId = resolveCliAgentId(cfg);
   const entries = Array.isArray(cfg.agents?.list) ? cfg.agents.list : [];
   const seen = new Set<string>();
   const ordered: Array<{ id: string; name?: string }> = [];
@@ -355,7 +355,7 @@ export async function getHealthSnapshot(params?: {
   const channelBindings = buildChannelAccountBindings(cfg);
   const sessionCache = new Map<string, HealthSummary["sessions"]>();
   const agents: AgentHealthSummary[] = ordered.map((entry) => {
-    const storePath = resolveStorePath(cfg.session?.store, { agentId: entry.id });
+    const storePath = resolveStorePath({ config: cfg, agentId: entry.id });
     const sessions = sessionCache.get(storePath) ?? buildSessionSummary(storePath);
     sessionCache.set(storePath, sessions);
     return {
@@ -372,7 +372,7 @@ export async function getHealthSnapshot(params?: {
     : 0;
   const sessions =
     defaultAgent?.sessions ??
-    buildSessionSummary(resolveStorePath(cfg.session?.store, { agentId: defaultAgentId }));
+    buildSessionSummary(resolveStorePath({ config: cfg, agentId: defaultAgentId }));
 
   const start = Date.now();
   const cappedTimeout = timeoutMs === undefined ? DEFAULT_TIMEOUT_MS : Math.max(50, timeoutMs);
@@ -561,7 +561,7 @@ export async function healthCommand(
     const defaultAgentId = summary.defaultAgentId ?? localAgents.defaultAgentId;
     const agents = Array.isArray(summary.agents) ? summary.agents : [];
     const fallbackAgents = localAgents.ordered.map((entry) => {
-      const storePath = resolveStorePath(cfg.session?.store, { agentId: entry.id });
+      const storePath = resolveStorePath({ config: cfg, agentId: entry.id });
       return {
         agentId: entry.id,
         name: entry.name,
