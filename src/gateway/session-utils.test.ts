@@ -146,19 +146,23 @@ describe("gateway session utils", () => {
       agents: { members: [{ id: "ops" }, { id: "review" }] },
     } as OpenClawConfig;
     expect(() => resolveSessionStoreKey({ cfg, sessionKey: "main" })).toThrow(
-      "Missing entrypoints.gateway_ui.agentId",
+      "Cannot resolve gateway/UI agentId",
     );
     expect(() => resolveSessionStoreKey({ cfg, sessionKey: "discord:group:123" })).toThrow(
-      "Missing entrypoints.gateway_ui.agentId",
+      "Cannot resolve gateway/UI agentId",
     );
   });
 
-  test("resolveSessionStoreKey falls back to main when agents.members is missing", () => {
+  test("resolveSessionStoreKey rejects bare keys when agents.members is missing", () => {
     const cfg = {
       session: { mainKey: "work" },
     } as OpenClawConfig;
-    expect(resolveSessionStoreKey({ cfg, sessionKey: "main" })).toBe("agent:main:work");
-    expect(resolveSessionStoreKey({ cfg, sessionKey: "thread-1" })).toBe("agent:main:thread-1");
+    expect(() => resolveSessionStoreKey({ cfg, sessionKey: "main" })).toThrow(
+      "Cannot resolve gateway/UI agentId",
+    );
+    expect(() => resolveSessionStoreKey({ cfg, sessionKey: "thread-1" })).toThrow(
+      "Cannot resolve gateway/UI agentId",
+    );
   });
 
   test("resolveSessionStoreKey normalizes session key casing", () => {

@@ -58,11 +58,12 @@ describe("resolveSessionAgentIds", () => {
     expect(sessionAgentId).toBe("solo");
   });
 
-  it("uses the built-in single agent when no agents are configured", () => {
-    const { sessionAgentId } = resolveSessionAgentIds({
-      config: {} as OpenClawConfig,
-    });
-    expect(sessionAgentId).toBe("main");
+  it("throws when no agents are configured and no entrypoint can resolve the route", () => {
+    expect(() =>
+      resolveSessionAgentIds({
+        config: {} as OpenClawConfig,
+      }),
+    ).toThrow(/Cannot resolve agentId/);
   });
 
   it("keeps the agent id for provider-qualified agent sessions", () => {

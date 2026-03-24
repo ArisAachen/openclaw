@@ -4,7 +4,6 @@ import type { OpenClawConfig } from "../config/config.js";
 import { resolveAgentModelFallbackValues } from "../config/model-input.js";
 import { resolveStateDir } from "../config/paths.js";
 import {
-  DEFAULT_AGENT_ID,
   normalizeAgentId,
   parseAgentSessionKey,
   resolveAgentIdFromSessionKey,
@@ -49,9 +48,6 @@ export function listAgentEntries(cfg: OpenClawConfig): AgentEntry[] {
 
 export function listAgentIds(cfg: OpenClawConfig): string[] {
   const agents = listAgentEntries(cfg);
-  if (agents.length === 0) {
-    return [DEFAULT_AGENT_ID];
-  }
   const seen = new Set<string>();
   const ids: string[] = [];
   for (const entry of agents) {
@@ -62,14 +58,11 @@ export function listAgentIds(cfg: OpenClawConfig): string[] {
     seen.add(id);
     ids.push(id);
   }
-  return ids.length > 0 ? ids : [DEFAULT_AGENT_ID];
+  return ids;
 }
 
 export function resolveImplicitSingleAgentId(cfg: OpenClawConfig): string | undefined {
   const agents = listAgentEntries(cfg);
-  if (agents.length === 0) {
-    return DEFAULT_AGENT_ID;
-  }
   const ids = agents
     .map((entry) => normalizeAgentId(entry.id))
     .filter((id, index, list) => list.indexOf(id) === index);
@@ -95,12 +88,6 @@ export function resolveSessionAgentIds(params: {
     ? resolveEntrypointAgentId(params.config ?? {}, params.entrypoint)
     : undefined;
   const implicitAgentId = resolveImplicitSingleAgentId(params.config ?? {});
-  const defaultAgentId =
-    entrypointAgentId ??
-    implicitAgentId ??
-    explicitAgentId ??
-    (parsed?.agentId ? normalizeAgentId(parsed.agentId) : undefined) ??
-    DEFAULT_AGENT_ID;
   const sessionAgentId =
     explicitAgentId ??
     (parsed?.agentId ? normalizeAgentId(parsed.agentId) : undefined) ??
@@ -111,6 +98,7 @@ export function resolveSessionAgentIds(params: {
       "Cannot resolve agentId. Pass agentId explicitly, bind the route, resume a stored session, or configure the relevant entrypoint agentId.",
     );
   }
+  const defaultAgentId = entrypointAgentId ?? implicitAgentId ?? sessionAgentId;
   return { defaultAgentId, sessionAgentId };
 }
 

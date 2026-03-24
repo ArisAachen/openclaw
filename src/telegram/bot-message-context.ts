@@ -94,8 +94,7 @@ export const buildTelegramMessageContext = async ({
   const requiresExplicitAccountBinding = (
     candidate: ReturnType<typeof resolveTelegramConversationRoute>["route"],
   ): boolean =>
-    candidate.accountId !== DEFAULT_ACCOUNT_ID &&
-    (candidate.matchedBy === "default" || candidate.matchedBy === "built_in_zero_agent");
+    candidate.accountId !== DEFAULT_ACCOUNT_ID && !candidate.matchedBy.startsWith("binding.");
   const isNamedAccountFallback = requiresExplicitAccountBinding(route);
   // Named-account groups still require an explicit binding; DMs get a
   // per-account fallback session key below to preserve isolation.

@@ -26,7 +26,6 @@ import {
 import { openBoundaryFileSync } from "../infra/boundary-file-read.js";
 import {
   normalizeAgentId,
-  DEFAULT_AGENT_ID,
   normalizeMainKey,
   parseAgentSessionKey,
 } from "../routing/session-key.js";
@@ -353,14 +352,11 @@ function resolveGatewayFallbackAgentId(cfg: OpenClawConfig, fallbackAgentId?: st
   const configuredAgents = (cfg.agents?.members ?? [])
     .map((entry) => entry?.id?.trim())
     .filter((id): id is string => Boolean(id));
-  if (configuredAgents.length === 0) {
-    return DEFAULT_AGENT_ID;
-  }
   if (configuredAgents.length === 1) {
     return normalizeAgentId(configuredAgents[0]);
   }
   throw new Error(
-    "Missing entrypoints.gateway_ui.agentId. Configure the gateway/UI entrypoint explicitly when multiple agents are configured.",
+    "Cannot resolve gateway/UI agentId. Configure entrypoints.gateway_ui.agentId or define exactly one agents.members entry.",
   );
 }
 

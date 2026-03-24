@@ -9,7 +9,13 @@ vi.mock("../channels/session.js", () => ({
 
 describe("buildTelegramMessageContext named-account DM fallback", () => {
   const baseCfg = {
-    agents: { defaults: { model: "anthropic/claude-opus-4-5", workspace: "/tmp/openclaw" } },
+    agents: {
+      defaults: { model: "anthropic/claude-opus-4-5", workspace: "/tmp/openclaw" },
+      members: [{ id: "home" }],
+    },
+    entrypoints: {
+      telegram: { agentId: "home" },
+    },
     channels: { telegram: {} },
     messages: { groupChat: { mentionPatterns: [] } },
   };
@@ -61,29 +67,29 @@ describe("buildTelegramMessageContext named-account DM fallback", () => {
     });
 
     expect(ctx).not.toBeNull();
-    expect(ctx?.route.matchedBy).toBe("built_in_zero_agent");
+    expect(ctx?.route.matchedBy).toBe("entrypoint");
     expect(ctx?.route.accountId).toBe("atlas");
   });
 
   it("uses a per-account session key for named-account DMs", async () => {
     const ctx = await buildNamedAccountDmContext();
 
-    expect(ctx?.ctxPayload?.SessionKey).toBe("agent:main:telegram:atlas:direct:814912386");
+    expect(ctx?.ctxPayload?.SessionKey).toBe("agent:home:telegram:atlas:direct:814912386");
   });
 
   it("keeps named-account fallback lastRoute on the isolated DM session", async () => {
     const ctx = await buildNamedAccountDmContext();
 
-    expect(ctx?.ctxPayload?.SessionKey).toBe("agent:main:telegram:atlas:direct:814912386");
-    expect(getLastUpdateLastRoute()?.sessionKey).toBe("agent:main:telegram:atlas:direct:814912386");
+    expect(ctx?.ctxPayload?.SessionKey).toBe("agent:home:telegram:atlas:direct:814912386");
+    expect(getLastUpdateLastRoute()?.sessionKey).toBe("agent:home:telegram:atlas:direct:814912386");
   });
 
   it("isolates sessions between named accounts that share the default agent", async () => {
     const atlas = await buildNamedAccountDmContext("atlas", 1);
     const skynet = await buildNamedAccountDmContext("skynet", 2);
 
-    expect(atlas?.ctxPayload?.SessionKey).toBe("agent:main:telegram:atlas:direct:814912386");
-    expect(skynet?.ctxPayload?.SessionKey).toBe("agent:main:telegram:skynet:direct:814912386");
+    expect(atlas?.ctxPayload?.SessionKey).toBe("agent:home:telegram:atlas:direct:814912386");
+    expect(skynet?.ctxPayload?.SessionKey).toBe("agent:home:telegram:skynet:direct:814912386");
     expect(atlas?.ctxPayload?.SessionKey).not.toBe(skynet?.ctxPayload?.SessionKey);
   });
 
@@ -110,7 +116,7 @@ describe("buildTelegramMessageContext named-account DM fallback", () => {
       },
     });
 
-    expect(ctx?.ctxPayload?.SessionKey).toBe("agent:main:telegram:atlas:direct:alice-shared");
+    expect(ctx?.ctxPayload?.SessionKey).toBe("agent:home:telegram:atlas:direct:alice-shared");
   });
 
   it("still drops named-account group messages without an explicit binding", async () => {
@@ -147,6 +153,6 @@ describe("buildTelegramMessageContext named-account DM fallback", () => {
       },
     });
 
-    expect(ctx?.ctxPayload?.SessionKey).toBe("agent:main:main");
+    expect(ctx?.ctxPayload?.SessionKey).toBe("agent:home:main");
   });
 });

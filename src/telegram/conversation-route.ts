@@ -44,6 +44,7 @@ export function resolveTelegramConversationRoute(params: {
     cfg: params.cfg,
     channel: "telegram",
     accountId: params.accountId,
+    entrypoint: "telegram",
     peer: {
       kind: params.isGroup ? "group" : "direct",
       id: peerId,

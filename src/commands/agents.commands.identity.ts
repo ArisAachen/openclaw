@@ -6,7 +6,7 @@ import { DEFAULT_IDENTITY_FILENAME } from "../agents/workspace.js";
 import { writeConfigFile } from "../config/config.js";
 import { logConfigUpdated } from "../config/logging.js";
 import type { IdentityConfig } from "../config/types.js";
-import { DEFAULT_AGENT_ID, normalizeAgentId } from "../routing/session-key.js";
+import { normalizeAgentId } from "../routing/session-key.js";
 import type { RuntimeEnv } from "../runtime.js";
 import { defaultRuntime } from "../runtime.js";
 import { resolveUserPath, shortenHomePath } from "../utils.js";
@@ -55,8 +55,7 @@ function resolveAgentIdByWorkspace(
   workspaceDir: string,
 ): string[] {
   const list = listAgentEntries(cfg);
-  const ids =
-    list.length > 0 ? list.map((entry) => normalizeAgentId(entry.id)) : [DEFAULT_AGENT_ID];
+  const ids = list.map((entry) => normalizeAgentId(entry.id));
   const normalizedTarget = normalizeWorkspacePath(workspaceDir);
   return ids.filter(
     (id) => normalizeWorkspacePath(resolveAgentWorkspaceDir(cfg, id)) === normalizedTarget,

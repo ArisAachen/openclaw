@@ -8,7 +8,6 @@ import { listBindings } from "./bindings.js";
 import {
   buildAgentMainSessionKey,
   buildAgentPeerSessionKey,
-  DEFAULT_AGENT_ID,
   DEFAULT_ACCOUNT_ID,
   DEFAULT_MAIN_KEY,
   normalizeAccountId,
@@ -58,8 +57,7 @@ export type ResolvedAgentRoute = {
     | "binding.account"
     | "binding.channel"
     | "entrypoint"
-    | "default"
-    | "built_in_zero_agent";
+    | "default";
 };
 
 type NormalizedResolveRouteInput = {
@@ -923,11 +921,6 @@ export function resolveAgentRoute(input: ResolveAgentRouteInput): ResolvedAgentR
     return choose(entrypointAgentId, "entrypoint");
   }
 
-  const configuredAgents = input.cfg.agents?.members;
-  if (!Array.isArray(configuredAgents) || configuredAgents.length === 0) {
-    return choose(DEFAULT_AGENT_ID, "built_in_zero_agent");
-  }
-
   throw new Error(
     `No agent route matched for channel=${channel} accountId=${accountId || "-"}${entrypoint ? ` entrypoint=${entrypoint}` : ""}.`,
   );
@@ -965,10 +958,6 @@ export function listVisibleAgentIdsForRoute(input: ResolveAgentRouteInput): stri
     : undefined;
   if (entrypointAgentId) {
     return [resolveExistingAgentIdOrThrow(input.cfg, entrypointAgentId)];
-  }
-
-  if (!Array.isArray(input.cfg.agents?.members) || input.cfg.agents.members.length === 0) {
-    return [DEFAULT_AGENT_ID];
   }
 
   return [];

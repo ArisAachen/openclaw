@@ -46,6 +46,17 @@ describe("resolveAgentRoute", () => {
     expect(route.matchedBy).toBe("entrypoint");
   });
 
+  test("throws when no bindings match and no entrypoint is available", () => {
+    expect(() =>
+      resolveAgentRoute({
+        cfg: {},
+        channel: "whatsapp",
+        accountId: null,
+        peer: { kind: "direct", id: "+15551234567" },
+      }),
+    ).toThrow(/No agent route matched/);
+  });
+
   test("dmScope controls direct-message session key isolation", () => {
     const cases = [
       { dmScope: "per-peer" as const, expected: "agent:main:direct:+15551234567" },
@@ -550,6 +561,17 @@ describe("listVisibleAgentIdsForRoute", () => {
     expect(
       listVisibleAgentIdsForRoute({
         cfg,
+        channel: "mattermost",
+        accountId: "team",
+        peer: { kind: "channel", id: "proj-alpha" },
+      }),
+    ).toEqual([]);
+  });
+
+  test("returns an empty list when no agents or entrypoint are available", () => {
+    expect(
+      listVisibleAgentIdsForRoute({
+        cfg: {},
         channel: "mattermost",
         accountId: "team",
         peer: { kind: "channel", id: "proj-alpha" },

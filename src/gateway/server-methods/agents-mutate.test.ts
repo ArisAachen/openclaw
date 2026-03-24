@@ -301,7 +301,7 @@ describe("agents.create", () => {
     );
   });
 
-  it("rejects creating an agent with reserved 'main' id", async () => {
+  it("allows creating an agent with id 'main'", async () => {
     const { respond, promise } = makeCall("agents.create", {
       name: "main",
       workspace: "/tmp/ws",
@@ -309,9 +309,13 @@ describe("agents.create", () => {
     await promise;
 
     expect(respond).toHaveBeenCalledWith(
-      false,
+      true,
+      expect.objectContaining({
+        ok: true,
+        agentId: "main",
+        name: "main",
+      }),
       undefined,
-      expect.objectContaining({ message: expect.stringContaining("reserved") }),
     );
   });
 
@@ -465,18 +469,18 @@ describe("agents.delete", () => {
     expect(mocks.fsAccess).not.toHaveBeenCalled();
   });
 
-  it("rejects deleting the main agent", async () => {
+  it("allows deleting the main agent", async () => {
     const { respond, promise } = makeCall("agents.delete", {
       agentId: "main",
     });
     await promise;
 
     expect(respond).toHaveBeenCalledWith(
-      false,
+      true,
+      { ok: true, agentId: "main", removedBindings: 2 },
       undefined,
-      expect.objectContaining({ message: expect.stringContaining("cannot be deleted") }),
     );
-    expect(mocks.writeConfigFile).not.toHaveBeenCalled();
+    expect(mocks.writeConfigFile).toHaveBeenCalled();
   });
 
   it("rejects deleting a nonexistent agent", async () => {

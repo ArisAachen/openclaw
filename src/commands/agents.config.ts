@@ -12,7 +12,7 @@ import {
 } from "../agents/identity-file.js";
 import { listRouteBindings } from "../config/bindings.js";
 import type { OpenClawConfig } from "../config/config.js";
-import { DEFAULT_AGENT_ID, normalizeAgentId } from "../routing/session-key.js";
+import { normalizeAgentId } from "../routing/session-key.js";
 
 export type AgentSummary = {
   id: string;
@@ -84,10 +84,7 @@ export function loadAgentIdentity(workspace: string): AgentIdentity | null {
 export function buildAgentSummaries(cfg: OpenClawConfig): AgentSummary[] {
   const cliAgentId = resolveCliAgentIdOrUndefined(cfg);
   const configuredAgents = listAgentEntries(cfg);
-  const orderedIds =
-    configuredAgents.length > 0
-      ? configuredAgents.map((agent) => normalizeAgentId(agent.id))
-      : [DEFAULT_AGENT_ID];
+  const orderedIds = configuredAgents.map((agent) => normalizeAgentId(agent.id));
   const bindingCounts = new Map<string, number>();
   for (const binding of listRouteBindings(cfg)) {
     const agentId = normalizeAgentId(binding.agentId);
