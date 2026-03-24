@@ -139,7 +139,7 @@ describe("listSkillCommandsForAgents", () => {
     const commands = listSkillCommandsForAgents({
       cfg: {
         agents: {
-          list: [
+          members: [
             { id: "main", workspace: mainWorkspace },
             { id: "research", workspace: researchWorkspace },
           ],
@@ -160,7 +160,7 @@ describe("listSkillCommandsForAgents", () => {
     const commands = listSkillCommandsForAgents({
       cfg: {
         agents: {
-          list: [{ id: "research", workspace: researchWorkspace, skills: ["extra-skill"] }],
+          members: [{ id: "research", workspace: researchWorkspace, skills: ["extra-skill"] }],
         },
       },
       agentIds: ["research"],
@@ -180,7 +180,7 @@ describe("listSkillCommandsForAgents", () => {
     const commands = listSkillCommandsForAgents({
       cfg: {
         agents: {
-          list: [
+          members: [
             { id: "main", workspace: mainWorkspace, skills: ["demo-skill"] },
             { id: "research", workspace: researchWorkspace, skills: ["extra-skill"] },
           ],
@@ -201,7 +201,7 @@ describe("listSkillCommandsForAgents", () => {
     const commands = listSkillCommandsForAgents({
       cfg: {
         agents: {
-          list: [
+          members: [
             { id: "main", workspace: sharedWorkspace, skills: ["demo-skill"] },
             { id: "research", workspace: sharedWorkspace, skills: ["extra-skill"] },
           ],
@@ -222,7 +222,7 @@ describe("listSkillCommandsForAgents", () => {
     const commands = listSkillCommandsForAgents({
       cfg: {
         agents: {
-          list: [
+          members: [
             { id: "agent-a", workspace: sharedWorkspace, skills: ["extra-skill"] },
             { id: "agent-b", workspace: sharedWorkspace, skills: ["extra-skill", "demo-skill"] },
           ],
@@ -244,7 +244,7 @@ describe("listSkillCommandsForAgents", () => {
     const commands = listSkillCommandsForAgents({
       cfg: {
         agents: {
-          list: [
+          members: [
             { id: "restricted", workspace: sharedWorkspace, skills: ["extra-skill"] },
             { id: "unrestricted", workspace: sharedWorkspace },
           ],
@@ -266,7 +266,7 @@ describe("listSkillCommandsForAgents", () => {
     const commands = listSkillCommandsForAgents({
       cfg: {
         agents: {
-          list: [
+          members: [
             { id: "locked", workspace: sharedWorkspace, skills: [] },
             { id: "partial", workspace: sharedWorkspace, skills: ["extra-skill"] },
           ],
@@ -287,7 +287,7 @@ describe("listSkillCommandsForAgents", () => {
     const commands = listSkillCommandsForAgents({
       cfg: {
         agents: {
-          list: [
+          members: [
             { id: "valid", workspace: validWorkspace },
             { id: "broken", workspace: missingWorkspace },
           ],

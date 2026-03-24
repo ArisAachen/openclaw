@@ -227,10 +227,7 @@ describe("buildStatusMessage", () => {
     const text = buildStatusMessage({
       config: {
         agents: {
-          list: [
-            { id: "main", default: true },
-            { id: "discord", sandbox: { mode: "all" } },
-          ],
+          members: [{ id: "main" }, { id: "discord", sandbox: { mode: "all" } }],
         },
       } as unknown as OpenClawConfig,
       agent: {},
@@ -538,6 +535,7 @@ describe("buildStatusMessage", () => {
       params.dir,
       ".openclaw",
       "agents",
+      "state",
       params.agentId,
       "sessions",
       `${params.sessionId}.jsonl`,

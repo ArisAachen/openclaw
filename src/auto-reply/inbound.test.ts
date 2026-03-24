@@ -422,7 +422,7 @@ describe("mention helpers", () => {
           groupChat: { mentionPatterns: ["\\bglobal\\b"] },
         },
         agents: {
-          list: [
+          members: [
             {
               id: "work",
               groupChat: { mentionPatterns: ["\\bworkbot\\b"] },

@@ -9,7 +9,7 @@ import {
   resetSubagentRegistryForTests,
 } from "../../agents/subagent-registry.js";
 import type { OpenClawConfig } from "../../config/config.js";
-import { updateSessionStore, type SessionEntry } from "../../config/sessions.js";
+import { resolveStorePath, updateSessionStore, type SessionEntry } from "../../config/sessions.js";
 import * as internalHooks from "../../hooks/internal-hooks.js";
 import { clearPluginCommands, registerPluginCommand } from "../../plugins/commands.js";
 import { typedCases } from "../../test-utils/typed-cases.js";
@@ -537,7 +537,9 @@ describe("/compact command", () => {
     const cfg = {
       commands: { text: true },
       channels: { whatsapp: { allowFrom: ["*"] } },
-      session: { store: "/tmp/openclaw-session-store.json" },
+      agents: {
+        members: [{ id: "main", state: path.join(testWorkspaceDir, "state-compact") }],
+      },
     } as OpenClawConfig;
     const params = buildParams("/compact: focus on decisions", cfg, {
       From: "+15550001",
@@ -1355,7 +1357,7 @@ describe("/models command", () => {
       commands: { text: true },
       agents: {
         defaults: { model: { primary: "anthropic/claude-opus-4-5" } },
-        list: [{ id: "support", model: "localai/ultra-chat" }],
+        members: [{ id: "support", model: "localai/ultra-chat" }],
       },
     } as unknown as OpenClawConfig;
     const params = buildPolicyParams("/models", scopedCfg, {
@@ -1630,7 +1632,14 @@ describe("handleCommands subagents", () => {
       createdAt: 1000,
       startedAt: 1000,
     });
-    const storePath = path.join(testWorkspaceDir, "sessions-subagents-usage.json");
+    const cfg = {
+      commands: { text: true },
+      channels: { whatsapp: { allowFrom: ["*"] } },
+      agents: {
+        members: [{ id: "main", state: path.join(testWorkspaceDir, "state-subagents-usage") }],
+      },
+    } as OpenClawConfig;
+    const storePath = resolveStorePath({ config: cfg, agentId: "main" });
     await updateSessionStore(storePath, (store) => {
       store["agent:main:subagent:usage"] = {
         sessionId: "child-session-usage",
@@ -1641,11 +1650,6 @@ describe("handleCommands subagents", () => {
         model: "opencode/claude-opus-4-6",
       };
     });
-    const cfg = {
-      commands: { text: true },
-      channels: { whatsapp: { allowFrom: ["*"] } },
-      session: { store: storePath },
-    } as OpenClawConfig;
     const params = buildParams("/subagents list", cfg);
     const result = await handleCommands(params);
     expect(result.shouldContinue).toBe(false);
@@ -1895,7 +1899,14 @@ describe("handleCommands subagents", () => {
       }
       return {};
     });
-    const storePath = path.join(testWorkspaceDir, "sessions-subagents-steer.json");
+    const cfg = {
+      commands: { text: true },
+      channels: { whatsapp: { allowFrom: ["*"] } },
+      agents: {
+        members: [{ id: "main", state: path.join(testWorkspaceDir, "state-subagents-steer") }],
+      },
+    } as OpenClawConfig;
+    const storePath = resolveStorePath({ config: cfg, agentId: "main" });
     await updateSessionStore(storePath, (store) => {
       store["agent:main:subagent:abc"] = {
         sessionId: "child-session-steer",
@@ -1912,11 +1923,6 @@ describe("handleCommands subagents", () => {
       createdAt: 1000,
       startedAt: 1000,
     });
-    const cfg = {
-      commands: { text: true },
-      channels: { whatsapp: { allowFrom: ["*"] } },
-      session: { store: storePath },
-    } as OpenClawConfig;
     const params = buildParams("/steer 1 check timer.ts instead", cfg);
     const result = await handleCommands(params);
     expect(result.shouldContinue).toBe(false);
