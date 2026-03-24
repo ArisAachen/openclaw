@@ -224,6 +224,16 @@ export const FIELD_HELP: Record<string, string> = {
     "Optional ACP session mode default for this agent (persistent or oneshot).",
   "agents.list[].runtime.acp.cwd":
     "Optional default working directory for this agent's ACP sessions.",
+  "agents.list[].identity.displayName":
+    "Human-facing formal role name used for UI, semantic reference parsing, and default collaboration context display. Prefer explicit displayName over legacy identity.name for new configs.",
+  "agents.list[].identity.label":
+    "Optional secondary label for this agent, typically English or system-oriented text used for dashboards and cross-language operator views.",
+  "agents.list[].identity.publicMention":
+    "Canonical public mention for this agent. This value must start with @ and is used when the runtime needs one stable outward mention form for the role.",
+  "agents.list[].identity.mentionAliases":
+    "Explicit wake aliases for this agent. Every entry must start with @ and is used only for formal direct mention detection, not general semantic reference parsing.",
+  "agents.list[].identity.semanticAliases":
+    "Semantic reference aliases for this agent. Entries must not start with @ and are used to detect role references in text without automatically waking the agent.",
   "agents.list[].identity.avatar":
     "Avatar image path (relative to the agent workspace only) or a remote URL/data URL.",
   "agents.defaults.heartbeat.suppressToolErrorWarnings":

@@ -277,11 +277,48 @@ export const DmConfigSchema = z
 export const IdentitySchema = z
   .object({
     name: z.string().optional(),
+    displayName: z.string().optional(),
+    label: z.string().optional(),
+    publicMention: z.string().optional(),
+    mentionAliases: z.array(z.string()).optional(),
+    semanticAliases: z.array(z.string()).optional(),
     theme: z.string().optional(),
     emoji: z.string().optional(),
     avatar: z.string().optional(),
   })
   .strict()
+  .superRefine((value, ctx) => {
+    const publicMention = value.publicMention?.trim();
+    if (publicMention && !publicMention.startsWith("@")) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["publicMention"],
+        message: "publicMention must start with @.",
+      });
+    }
+
+    for (const [index, alias] of (value.mentionAliases ?? []).entries()) {
+      const trimmed = alias.trim();
+      if (!trimmed.startsWith("@")) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["mentionAliases", index],
+          message: "mentionAliases entries must start with @.",
+        });
+      }
+    }
+
+    for (const [index, alias] of (value.semanticAliases ?? []).entries()) {
+      const trimmed = alias.trim();
+      if (trimmed.startsWith("@")) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["semanticAliases", index],
+          message: "semanticAliases entries must not start with @.",
+        });
+      }
+    }
+  })
   .optional();
 
 export const QueueModeSchema = z.union([

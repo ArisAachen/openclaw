@@ -10,6 +10,37 @@ export function resolveAgentIdentity(
   return resolveAgentConfig(cfg, agentId)?.identity;
 }
 
+export function resolveIdentityDisplayName(
+  cfg: OpenClawConfig,
+  agentId: string,
+): string | undefined {
+  const identity = resolveAgentIdentity(cfg, agentId);
+  return identity?.displayName?.trim() || identity?.name?.trim() || undefined;
+}
+
+export function resolveIdentityLabel(cfg: OpenClawConfig, agentId: string): string | undefined {
+  return resolveAgentIdentity(cfg, agentId)?.label?.trim() || undefined;
+}
+
+export function resolveIdentityPublicMention(
+  cfg: OpenClawConfig,
+  agentId: string,
+): string | undefined {
+  return resolveAgentIdentity(cfg, agentId)?.publicMention?.trim() || undefined;
+}
+
+export function resolveIdentityMentionAliases(cfg: OpenClawConfig, agentId: string): string[] {
+  return (resolveAgentIdentity(cfg, agentId)?.mentionAliases ?? [])
+    .map((value) => value.trim())
+    .filter(Boolean);
+}
+
+export function resolveIdentitySemanticAliases(cfg: OpenClawConfig, agentId: string): string[] {
+  return (resolveAgentIdentity(cfg, agentId)?.semanticAliases ?? [])
+    .map((value) => value.trim())
+    .filter(Boolean);
+}
+
 export function resolveAckReaction(
   cfg: OpenClawConfig,
   agentId: string,
@@ -49,7 +80,7 @@ export function resolveIdentityNamePrefix(
   cfg: OpenClawConfig,
   agentId: string,
 ): string | undefined {
-  const name = resolveAgentIdentity(cfg, agentId)?.name?.trim();
+  const name = resolveIdentityDisplayName(cfg, agentId);
   if (!name) {
     return undefined;
   }
@@ -58,7 +89,7 @@ export function resolveIdentityNamePrefix(
 
 /** Returns just the identity name (without brackets) for template context. */
 export function resolveIdentityName(cfg: OpenClawConfig, agentId: string): string | undefined {
-  return resolveAgentIdentity(cfg, agentId)?.name?.trim() || undefined;
+  return resolveIdentityDisplayName(cfg, agentId);
 }
 
 export function resolveMessagePrefix(

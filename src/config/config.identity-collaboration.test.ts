@@ -1,0 +1,203 @@
+import { describe, expect, it } from "vitest";
+import { validateConfigObject } from "./config.js";
+
+describe("config identity collaboration fields", () => {
+  it("accepts structured collaboration identity fields", () => {
+    const res = validateConfigObject({
+      agents: {
+        defaults: {
+          workspace: "/tmp/openclaw-workspace",
+        },
+        list: [
+          {
+            id: "product_manager",
+            identity: {
+              displayName: "产品经理",
+              label: "Product Manager",
+              publicMention: "@产品经理",
+              mentionAliases: ["@产品", "@PM"],
+              semanticAliases: ["产品", "PM"],
+            },
+          },
+        ],
+      },
+    });
+
+    expect(res.ok).toBe(true);
+  });
+
+  it("rejects publicMention without @", () => {
+    const res = validateConfigObject({
+      agents: {
+        list: [
+          {
+            id: "product_manager",
+            identity: {
+              displayName: "产品经理",
+              publicMention: "产品经理",
+            },
+          },
+        ],
+      },
+    });
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(
+        res.issues.some(
+          (issue) =>
+            issue.path === "agents.list.0.identity.publicMention" &&
+            issue.message.includes("must start with @"),
+        ),
+      ).toBe(true);
+    }
+  });
+
+  it("rejects mentionAliases without @", () => {
+    const res = validateConfigObject({
+      agents: {
+        list: [
+          {
+            id: "product_manager",
+            identity: {
+              displayName: "产品经理",
+              mentionAliases: ["产品"],
+            },
+          },
+        ],
+      },
+    });
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(
+        res.issues.some(
+          (issue) =>
+            issue.path === "agents.list.0.identity.mentionAliases.0" &&
+            issue.message.includes("must start with @"),
+        ),
+      ).toBe(true);
+    }
+  });
+
+  it("rejects semanticAliases that start with @", () => {
+    const res = validateConfigObject({
+      agents: {
+        list: [
+          {
+            id: "product_manager",
+            identity: {
+              displayName: "产品经理",
+              semanticAliases: ["@产品经理"],
+            },
+          },
+        ],
+      },
+    });
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(
+        res.issues.some(
+          (issue) =>
+            issue.path === "agents.list.0.identity.semanticAliases.0" &&
+            issue.message.includes("must not start with @"),
+        ),
+      ).toBe(true);
+    }
+  });
+
+  it("rejects duplicate explicit mention tokens across agents", () => {
+    const res = validateConfigObject({
+      agents: {
+        list: [
+          {
+            id: "product_manager",
+            identity: {
+              displayName: "产品经理",
+              publicMention: "@产品经理",
+            },
+          },
+          {
+            id: "architect",
+            identity: {
+              displayName: "架构师",
+              mentionAliases: ["@产品经理"],
+            },
+          },
+        ],
+      },
+    });
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(
+        res.issues.some(
+          (issue) =>
+            issue.path === "agents.list.1.identity.mentionAliases.0" &&
+            issue.message.includes('conflicts with agent "product_manager"'),
+        ),
+      ).toBe(true);
+    }
+  });
+
+  it("rejects duplicate semantic tokens across agents", () => {
+    const res = validateConfigObject({
+      agents: {
+        list: [
+          {
+            id: "product_manager",
+            identity: {
+              displayName: "产品经理",
+            },
+          },
+          {
+            id: "architect",
+            identity: {
+              displayName: "架构师",
+              semanticAliases: ["产品经理"],
+            },
+          },
+        ],
+      },
+    });
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(
+        res.issues.some(
+          (issue) =>
+            issue.path === "agents.list.1.identity.semanticAliases.0" &&
+            issue.message.includes('conflicts with agent "product_manager"'),
+        ),
+      ).toBe(true);
+    }
+  });
+
+  it("rejects duplicate semantic tokens within the same agent", () => {
+    const res = validateConfigObject({
+      agents: {
+        list: [
+          {
+            id: "product_manager",
+            identity: {
+              displayName: "产品经理",
+              semanticAliases: ["产品经理"],
+            },
+          },
+        ],
+      },
+    });
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(
+        res.issues.some(
+          (issue) =>
+            issue.path === "agents.list.0.identity.semanticAliases.0" &&
+            issue.message.includes('is duplicated within agent "product_manager"'),
+        ),
+      ).toBe(true);
+    }
+  });
+});

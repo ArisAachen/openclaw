@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { OpenClawConfig } from "../config/config.js";
-import { resolveAckReaction } from "./identity.js";
+import {
+  resolveAckReaction,
+  resolveIdentityDisplayName,
+  resolveIdentityMentionAliases,
+  resolveIdentityName,
+  resolveIdentityPublicMention,
+  resolveIdentitySemanticAliases,
+} from "./identity.js";
 
 describe("resolveAckReaction", () => {
   it("prefers account-level overrides", () => {
@@ -75,5 +82,45 @@ describe("resolveAckReaction", () => {
     };
 
     expect(resolveAckReaction(cfg, "main", { channel: "telegram" })).toBe("");
+  });
+});
+
+describe("structured identity helpers", () => {
+  const cfg: OpenClawConfig = {
+    agents: {
+      list: [
+        {
+          id: "main",
+          identity: {
+            name: "Legacy Name",
+            displayName: "Display Name",
+            publicMention: "@主代理",
+            mentionAliases: ["@主", "@main"],
+            semanticAliases: ["主代理", "main"],
+          },
+        },
+      ],
+    },
+  };
+
+  it("prefers displayName over legacy name", () => {
+    expect(resolveIdentityDisplayName(cfg, "main")).toBe("Display Name");
+    expect(resolveIdentityName(cfg, "main")).toBe("Display Name");
+  });
+
+  it("resolves structured mention fields", () => {
+    expect(resolveIdentityPublicMention(cfg, "main")).toBe("@主代理");
+    expect(resolveIdentityMentionAliases(cfg, "main")).toEqual(["@主", "@main"]);
+    expect(resolveIdentitySemanticAliases(cfg, "main")).toEqual(["主代理", "main"]);
+  });
+
+  it("falls back to legacy name when displayName is absent", () => {
+    const legacyCfg: OpenClawConfig = {
+      agents: {
+        list: [{ id: "main", identity: { name: "Legacy Only" } }],
+      },
+    };
+
+    expect(resolveIdentityDisplayName(legacyCfg, "main")).toBe("Legacy Only");
   });
 });

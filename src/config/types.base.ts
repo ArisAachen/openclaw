@@ -230,6 +230,11 @@ export type AgentElevatedAllowFromConfig = Partial<Record<string, Array<string |
 
 export type IdentityConfig = {
   name?: string;
+  displayName?: string;
+  label?: string;
+  publicMention?: string;
+  mentionAliases?: string[];
+  semanticAliases?: string[];
   theme?: string;
   emoji?: string;
   /** Avatar image: workspace-relative path, http(s) URL, or data URI. */

@@ -3,12 +3,91 @@ import { AgentDefaultsSchema } from "./zod-schema.agent-defaults.js";
 import { AgentEntrySchema } from "./zod-schema.agent-runtime.js";
 import { TranscribeAudioSchema } from "./zod-schema.core.js";
 
+function normalizeIdentityToken(value: string | undefined): string {
+  return value?.trim().toLowerCase() ?? "";
+}
+
 export const AgentsSchema = z
   .object({
     defaults: z.lazy(() => AgentDefaultsSchema).optional(),
     list: z.array(AgentEntrySchema).optional(),
   })
   .strict()
+  .superRefine((value, ctx) => {
+    const explicitOwners = new Map<string, string>();
+    const semanticOwners = new Map<string, string>();
+    const list = value.list ?? [];
+
+    for (const [agentIndex, agent] of list.entries()) {
+      const identity = agent.identity;
+      if (!identity) {
+        continue;
+      }
+      const agentId = agent.id.trim() || `<agent:${agentIndex}>`;
+
+      const registerToken = (params: {
+        bucket: Map<string, string>;
+        raw: string | undefined;
+        path: (string | number)[];
+        kind: "explicit" | "semantic";
+      }) => {
+        const normalized = normalizeIdentityToken(params.raw);
+        if (!normalized) {
+          return;
+        }
+        const owner = params.bucket.get(normalized);
+        if (owner && owner !== agentId) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: params.path,
+            message: `${params.kind} identity token "${params.raw?.trim()}" conflicts with agent "${owner}".`,
+          });
+          return;
+        }
+        if (owner === agentId) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: params.path,
+            message: `${params.kind} identity token "${params.raw?.trim()}" is duplicated within agent "${agentId}".`,
+          });
+          return;
+        }
+        params.bucket.set(normalized, agentId);
+      };
+
+      registerToken({
+        bucket: explicitOwners,
+        raw: identity.publicMention,
+        path: ["list", agentIndex, "identity", "publicMention"],
+        kind: "explicit",
+      });
+
+      for (const [aliasIndex, alias] of (identity.mentionAliases ?? []).entries()) {
+        registerToken({
+          bucket: explicitOwners,
+          raw: alias,
+          path: ["list", agentIndex, "identity", "mentionAliases", aliasIndex],
+          kind: "explicit",
+        });
+      }
+
+      registerToken({
+        bucket: semanticOwners,
+        raw: identity.displayName ?? identity.name,
+        path: ["list", agentIndex, "identity", identity.displayName ? "displayName" : "name"],
+        kind: "semantic",
+      });
+
+      for (const [aliasIndex, alias] of (identity.semanticAliases ?? []).entries()) {
+        registerToken({
+          bucket: semanticOwners,
+          raw: alias,
+          path: ["list", agentIndex, "identity", "semanticAliases", aliasIndex],
+          kind: "semantic",
+        });
+      }
+    }
+  })
   .optional();
 
 export const EntrypointsSchema = z.record(
