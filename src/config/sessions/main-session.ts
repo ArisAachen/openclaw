@@ -16,7 +16,7 @@ export function resolveMainSessionKey(cfg?: {
   if (cfg?.session?.scope === "global") {
     return "global";
   }
-  const agents = cfg?.agents?.list ?? [];
+  const agents = cfg?.agents?.members ?? [];
   const defaultAgentId = agents[0]?.id ?? DEFAULT_AGENT_ID;
   const agentId = normalizeAgentId(defaultAgentId);
   const mainKey = normalizeMainKey(cfg?.session?.mainKey);

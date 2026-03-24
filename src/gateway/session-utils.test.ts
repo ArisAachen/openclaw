@@ -47,7 +47,7 @@ function createSingleAgentAvatarConfig(workspace: string): OpenClawConfig {
   return {
     session: { mainKey: "main" },
     agents: {
-      list: [{ id: "main", default: true, workspace, identity: { avatar: "avatar-link.png" } }],
+      members: [{ id: "main", workspace, identity: { avatar: "avatar-link.png" } }],
     },
   } as OpenClawConfig;
 }
@@ -117,7 +117,7 @@ describe("gateway session utils", () => {
   test("resolveSessionStoreKey maps main aliases to default agent main", () => {
     const cfg = {
       session: { mainKey: "work" },
-      agents: { list: [{ id: "ops", default: true }] },
+      agents: { members: [{ id: "ops" }] },
     } as OpenClawConfig;
     expect(resolveSessionStoreKey({ cfg, sessionKey: "main" })).toBe("agent:ops:work");
     expect(resolveSessionStoreKey({ cfg, sessionKey: "work" })).toBe("agent:ops:work");
@@ -130,7 +130,7 @@ describe("gateway session utils", () => {
   test("resolveSessionStoreKey canonicalizes bare keys to default agent", () => {
     const cfg = {
       session: { mainKey: "main" },
-      agents: { list: [{ id: "ops", default: true }] },
+      agents: { members: [{ id: "ops" }] },
     } as OpenClawConfig;
     expect(resolveSessionStoreKey({ cfg, sessionKey: "discord:group:123" })).toBe(
       "agent:ops:discord:group:123",
@@ -143,7 +143,7 @@ describe("gateway session utils", () => {
   test("resolveSessionStoreKey rejects ambiguous bare keys when multiple agents are configured", () => {
     const cfg = {
       session: { mainKey: "main" },
-      agents: { list: [{ id: "ops" }, { id: "review" }] },
+      agents: { members: [{ id: "ops" }, { id: "review" }] },
     } as OpenClawConfig;
     expect(() => resolveSessionStoreKey({ cfg, sessionKey: "main" })).toThrow(
       "Missing entrypoints.gateway_ui.agentId",
@@ -153,7 +153,7 @@ describe("gateway session utils", () => {
     );
   });
 
-  test("resolveSessionStoreKey falls back to main when agents.list is missing", () => {
+  test("resolveSessionStoreKey falls back to main when agents.members is missing", () => {
     const cfg = {
       session: { mainKey: "work" },
     } as OpenClawConfig;
@@ -164,7 +164,7 @@ describe("gateway session utils", () => {
   test("resolveSessionStoreKey normalizes session key casing", () => {
     const cfg = {
       session: { mainKey: "main" },
-      agents: { list: [{ id: "ops", default: true }] },
+      agents: { members: [{ id: "ops" }] },
     } as OpenClawConfig;
     // Bare keys with different casing must resolve to the same canonical key
     expect(resolveSessionStoreKey({ cfg, sessionKey: "CoP" })).toBe(
@@ -181,7 +181,7 @@ describe("gateway session utils", () => {
   test("resolveSessionStoreKey honors global scope", () => {
     const cfg = {
       session: { scope: "global", mainKey: "work" },
-      agents: { list: [{ id: "ops", default: true }] },
+      agents: { members: [{ id: "ops" }] },
     } as OpenClawConfig;
     expect(resolveSessionStoreKey({ cfg, sessionKey: "main" })).toBe("global");
     const target = resolveGatewaySessionStoreTarget({ cfg, key: "main" });
@@ -196,7 +196,7 @@ describe("gateway session utils", () => {
       fs.writeFileSync(storePath, JSON.stringify({}), "utf8");
       const cfg = {
         session: { mainKey: "main" },
-        agents: { list: [{ id: "ops" }] },
+        agents: { members: [{ id: "ops" }] },
       } as OpenClawConfig;
       const target = resolveGatewaySessionStoreTarget({ cfg, key: "main" });
       expect(target.canonicalKey).toBe("agent:ops:main");
@@ -216,7 +216,7 @@ describe("gateway session utils", () => {
       );
       const cfg = {
         session: { mainKey: "main" },
-        agents: { list: [{ id: "ops" }] },
+        agents: { members: [{ id: "ops" }] },
       } as OpenClawConfig;
       const target = resolveGatewaySessionStoreTarget({ cfg, key: "agent:ops:mysession" });
       expect(target.canonicalKey).toBe("agent:ops:mysession");
@@ -243,7 +243,7 @@ describe("gateway session utils", () => {
       );
       const cfg = {
         session: { mainKey: "main" },
-        agents: { list: [{ id: "ops" }] },
+        agents: { members: [{ id: "ops" }] },
       } as OpenClawConfig;
       const target = resolveGatewaySessionStoreTarget({ cfg, key: "agent:ops:mysession" });
       expect(target.storeKeys).toEqual(
@@ -263,7 +263,7 @@ describe("gateway session utils", () => {
       );
       const cfg = {
         session: { mainKey: "work" },
-        agents: { list: [{ id: "ops" }] },
+        agents: { members: [{ id: "ops" }] },
       } as OpenClawConfig;
       const target = resolveGatewaySessionStoreTarget({ cfg, key: "agent:ops:main" });
       expect(target.canonicalKey).toBe("agent:ops:work");
@@ -294,7 +294,7 @@ describe("gateway session utils", () => {
         session: {
           mainKey: "main",
         },
-        agents: { list: [{ id: "main" }] },
+        agents: { members: [{ id: "main" }] },
       } as OpenClawConfig;
 
       const target = resolveGatewaySessionStoreTarget({ cfg, key: "agent:retired-agent:main" });
@@ -331,7 +331,7 @@ describe("gateway session utils", () => {
             defaults: {
               workspace: path.join(stateDir, "workspace"),
             },
-            list: [{ id: "main" }],
+            members: [{ id: "main" }],
           },
         });
         clearConfigCache();
@@ -397,14 +397,14 @@ describe("gateway session utils", () => {
     );
   });
 
-  test("listAgentsForGateway keeps explicit agents.list scope over disk-only agents (scope boundary)", async () => {
+  test("listAgentsForGateway keeps explicit agents.members scope over disk-only agents (scope boundary)", async () => {
     await withStateDirEnv("openclaw-agent-list-scope-", async ({ stateDir }) => {
       fs.mkdirSync(path.join(stateDir, "agents", "main"), { recursive: true });
       fs.mkdirSync(path.join(stateDir, "agents", "codex"), { recursive: true });
 
       const cfg = {
         session: { mainKey: "main" },
-        agents: { list: [{ id: "main", default: true }] },
+        agents: { members: [{ id: "main" }] },
       } as OpenClawConfig;
 
       const { agents } = listAgentsForGateway(cfg);
@@ -683,7 +683,7 @@ describe("deriveSessionTitle", () => {
 describe("listSessionsFromStore search", () => {
   const baseCfg = {
     session: { mainKey: "main" },
-    agents: { list: [{ id: "main", default: true }] },
+    agents: { members: [{ id: "main" }] },
   } as OpenClawConfig;
 
   const makeStore = (): Record<string, SessionEntry> => ({
@@ -849,7 +849,7 @@ describe("listSessionsFromStore search", () => {
 });
 
 describe("loadCombinedSessionStoreForGateway includes disk-only agents (#32804)", () => {
-  test("ACP agent sessions are visible even when agents.list is configured", async () => {
+  test("ACP agent sessions are visible even when agents.members is configured", async () => {
     await withStateDirEnv("openclaw-acp-vis-", async ({ stateDir }) => {
       const agentsDir = path.join(stateDir, "agents", "state");
       const mainDir = path.join(agentsDir, "main", "sessions");
@@ -878,7 +878,7 @@ describe("loadCombinedSessionStoreForGateway includes disk-only agents (#32804)"
           mainKey: "main",
         },
         agents: {
-          list: [{ id: "main" }],
+          members: [{ id: "main" }],
         },
       } as OpenClawConfig;
 

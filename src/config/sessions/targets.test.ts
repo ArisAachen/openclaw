@@ -32,7 +32,7 @@ async function createAgentSessionStores(
 function createCustomRootCfg(customRoot: string, defaultAgentId = "ops"): OpenClawConfig {
   return {
     agents: {
-      list: [
+      members: [
         {
           id: defaultAgentId,
           state: path.join(customRoot, "agents", "state", defaultAgentId),
@@ -81,7 +81,7 @@ describe("resolveSessionStoreTargets", () => {
   it("resolves all configured agent stores", () => {
     const cfg: OpenClawConfig = {
       agents: {
-        list: [{ id: "main" }, { id: "work" }],
+        members: [{ id: "main" }, { id: "work" }],
       },
     };
 
@@ -106,7 +106,7 @@ describe("resolveSessionStoreTargets", () => {
   it("dedupes shared store paths for --all-agents", () => {
     const cfg: OpenClawConfig = {
       agents: {
-        list: [
+        members: [
           { id: "main", state: "/tmp/shared-state" },
           { id: "work", state: "/tmp/shared-state" },
         ],
@@ -121,7 +121,7 @@ describe("resolveSessionStoreTargets", () => {
   it("rejects unknown agent ids", () => {
     const cfg: OpenClawConfig = {
       agents: {
-        list: [{ id: "main" }, { id: "work" }],
+        members: [{ id: "main" }, { id: "work" }],
       },
     };
 
@@ -146,7 +146,7 @@ describe("resolveAllAgentSessionStoreTargets", () => {
 
       const cfg: OpenClawConfig = {
         agents: {
-          list: [{ id: "ops" }],
+          members: [{ id: "ops" }],
         },
       };
 

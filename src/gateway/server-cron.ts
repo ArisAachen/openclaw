@@ -267,11 +267,11 @@ export function buildGatewayCronService(params: {
       const { runtimeConfig, agentId, sessionKey } = resolveCronWakeTarget(opts);
       // Merge cron-supplied heartbeat overrides (e.g. target: "last") with the
       // fully resolved agent heartbeat config so cron-triggered heartbeats
-      // respect agent-specific overrides (agents.list[].heartbeat) before
+      // respect agent-specific overrides (agents.members[].heartbeat) before
       // falling back to agents.defaults.heartbeat.
       const agentEntry =
-        Array.isArray(runtimeConfig.agents?.list) &&
-        runtimeConfig.agents.list.find(
+        Array.isArray(runtimeConfig.agents?.members) &&
+        runtimeConfig.agents.members.find(
           (entry) =>
             entry && typeof entry.id === "string" && normalizeAgentId(entry.id) === agentId,
         );

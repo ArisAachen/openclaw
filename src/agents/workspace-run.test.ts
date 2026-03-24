@@ -22,7 +22,7 @@ describe("resolveRunWorkspaceDir", () => {
     const cfg = {
       agents: {
         defaults: { workspace: defaultWorkspace },
-        list: [{ id: "research", workspace: researchWorkspace }],
+        members: [{ id: "research", workspace: researchWorkspace }],
       },
     } satisfies OpenClawConfig;
 
@@ -95,9 +95,9 @@ describe("resolveRunWorkspaceDir", () => {
     const cfg = {
       agents: {
         defaults: { workspace: mainWorkspace },
-        list: [
+        members: [
           { id: "main", workspace: mainWorkspace },
-          { id: "research", workspace: researchWorkspace, default: true },
+          { id: "research", workspace: researchWorkspace },
         ],
       },
     } satisfies OpenClawConfig;

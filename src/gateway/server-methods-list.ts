@@ -37,7 +37,7 @@ const BASE_METHODS = [
   "talk.mode",
   "models.list",
   "tools.catalog",
-  "agents.list",
+  "agents.members",
   "agents.create",
   "agents.update",
   "agents.delete",

@@ -12,7 +12,7 @@ type TestAgentConfig = {
 
 type TestConfig = {
   agents?: {
-    list?: TestAgentConfig[];
+    members?: TestAgentConfig[];
   };
 };
 
@@ -76,9 +76,9 @@ vi.mock("./tools/sessions-helpers.js", () => ({
 
 vi.mock("./agent-scope.js", () => ({
   resolveAgentConfig: (cfg: TestConfig, agentId: string) =>
-    cfg.agents?.list?.find((entry) => entry.id === agentId),
+    cfg.agents?.members?.find((entry) => entry.id === agentId),
   resolveAgentWorkspaceDir: (cfg: TestConfig, agentId: string) =>
-    cfg.agents?.list?.find((entry) => entry.id === agentId)?.workspace ??
+    cfg.agents?.members?.find((entry) => entry.id === agentId)?.workspace ??
     `/tmp/workspace-${agentId}`,
 }));
 
@@ -89,7 +89,7 @@ function createConfigOverride(overrides?: Record<string, unknown>) {
       scope: "per-sender",
     },
     agents: {
-      list: [
+      members: [
         {
           id: "main",
           workspace: "/tmp/workspace-main",
@@ -142,7 +142,7 @@ describe("spawnSubagentDirect workspace inheritance", () => {
   it("uses the target agent workspace for cross-agent spawns", async () => {
     hoisted.configOverride = createConfigOverride({
       agents: {
-        list: [
+        members: [
           {
             id: "main",
             workspace: "/tmp/workspace-main",

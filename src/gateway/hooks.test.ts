@@ -36,7 +36,7 @@ describe("gateway hooks helpers", () => {
         hooks: { agentId: "main" },
       },
       agents: {
-        list: [{ id: "main" }, { id: "hooks" }],
+        members: [{ id: "main" }, { id: "hooks" }],
       },
     }) as OpenClawConfig;
 
@@ -53,7 +53,7 @@ describe("gateway hooks helpers", () => {
         hooks: { agentId: "main" },
       },
       agents: {
-        list: [{ id: "main" }],
+        members: [{ id: "main" }],
       },
       hooks: {
         enabled: true,
@@ -73,7 +73,7 @@ describe("gateway hooks helpers", () => {
         hooks: { agentId: "main" },
       },
       agents: {
-        list: [{ id: "main" }],
+        members: [{ id: "main" }],
       },
       hooks: { enabled: true, token: "x", path: "/" },
     } as OpenClawConfig;
@@ -180,7 +180,7 @@ describe("gateway hooks helpers", () => {
         hooks: { agentId: "main" },
       },
       agents: {
-        list: [{ id: "main" }, { id: "hooks" }],
+        members: [{ id: "main" }, { id: "hooks" }],
       },
     } as OpenClawConfig;
     const resolved = resolveHooksConfig(cfg);
@@ -225,7 +225,7 @@ describe("gateway hooks helpers", () => {
         hooks: { agentId: "main" },
       },
       agents: {
-        list: [{ id: "main" }],
+        members: [{ id: "main" }],
       },
       hooks: { enabled: true, token: "secret" },
     } as OpenClawConfig;
@@ -248,7 +248,7 @@ describe("gateway hooks helpers", () => {
         hooks: { agentId: "main" },
       },
       agents: {
-        list: [{ id: "main" }],
+        members: [{ id: "main" }],
       },
       hooks: { enabled: true, token: "secret", allowRequestSessionKey: true },
     } as OpenClawConfig;
@@ -271,7 +271,7 @@ describe("gateway hooks helpers", () => {
         hooks: { agentId: "main" },
       },
       agents: {
-        list: [{ id: "main" }],
+        members: [{ id: "main" }],
       },
       hooks: {
         enabled: true,
@@ -307,7 +307,7 @@ describe("gateway hooks helpers", () => {
         hooks: { agentId: "main" },
       },
       agents: {
-        list: [{ id: "main" }],
+        members: [{ id: "main" }],
       },
       hooks: {
         enabled: true,
@@ -353,7 +353,7 @@ describe("gateway hooks helpers", () => {
           hooks: { agentId: "main" },
         },
         agents: {
-          list: [{ id: "main" }],
+          members: [{ id: "main" }],
         },
         hooks: {
           enabled: true,
@@ -370,7 +370,7 @@ describe("gateway hooks helpers", () => {
           hooks: { agentId: "main" },
         },
         agents: {
-          list: [{ id: "main" }],
+          members: [{ id: "main" }],
         },
         hooks: {
           enabled: true,

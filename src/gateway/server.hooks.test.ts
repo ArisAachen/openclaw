@@ -51,7 +51,13 @@ async function postHook(
 
 function setMainAndHooksAgents(): void {
   testState.agentsConfig = {
-    list: [{ id: "main" }, { id: "hooks" }],
+    members: [{ id: "main" }, { id: "hooks" }],
+  };
+  testState.entrypointsConfig = {
+    gateway_ui: { agentId: "main" },
+    cli: { agentId: "main" },
+    hooks: { agentId: "main" },
+    cron: { agentId: "main" },
   };
 }
 
@@ -467,7 +473,7 @@ describe("gateway server hooks", () => {
       allowedAgentIds: [],
     };
     testState.agentsConfig = {
-      list: [{ id: "main" }, { id: "hooks" }],
+      members: [{ id: "main" }, { id: "hooks" }],
     };
     await withGatewayServer(async ({ port }) => {
       const resDenied = await postHook(port, "/hooks/agent", {

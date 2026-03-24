@@ -61,7 +61,7 @@ const METHOD_SCOPE_GROUPS: Record<OperatorScope, readonly string[]> = {
     "tts.providers",
     "models.list",
     "tools.catalog",
-    "agents.list",
+    "agents.members",
     "agent.identity.get",
     "skills.status",
     "voicewake.get",

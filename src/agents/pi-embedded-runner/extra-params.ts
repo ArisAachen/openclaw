@@ -53,8 +53,8 @@ export function resolveExtraParams(params: {
   const modelConfig = params.cfg?.agents?.defaults?.models?.[modelKey];
   const globalParams = modelConfig?.params ? { ...modelConfig.params } : undefined;
   const agentParams =
-    params.agentId && params.cfg?.agents?.list
-      ? params.cfg.agents.list.find((agent) => agent.id === params.agentId)?.params
+    params.agentId && params.cfg?.agents?.members
+      ? params.cfg.agents.members.find((agent) => agent.id === params.agentId)?.params
       : undefined;
 
   if (!globalParams && !agentParams) {

@@ -270,7 +270,8 @@ describe("broadcast", () => {
   it("accepts a broadcast peer map with strategy", () => {
     const res = validateConfigObject({
       agents: {
-        list: [{ id: "alfred" }, { id: "baerbel" }],
+        defaults: { workspace: "/workspace/projects" },
+        members: [{ id: "alfred" }, { id: "baerbel" }],
       },
       broadcast: {
         strategy: "parallel",
@@ -355,16 +356,20 @@ describe("config paths", () => {
 describe("config strict validation", () => {
   it("rejects unknown fields", async () => {
     const res = validateConfigObject({
-      agents: { list: [{ id: "pi" }] },
+      agents: {
+        defaults: { workspace: "/workspace/projects" },
+        members: [{ id: "pi" }],
+      },
       customUnknownField: { nested: "value" },
     });
     expect(res.ok).toBe(false);
   });
 
-  it("accepts documented agents.list[].params overrides", () => {
+  it("accepts documented agents.members[].params overrides", () => {
     const res = validateConfigObject({
       agents: {
-        list: [
+        defaults: { workspace: "/workspace/projects" },
+        members: [
           {
             id: "main",
             model: "anthropic/claude-opus-4-6",
@@ -380,7 +385,7 @@ describe("config strict validation", () => {
 
     expect(res.ok).toBe(true);
     if (res.ok) {
-      expect(res.config.agents?.list?.[0]?.params).toEqual({
+      expect(res.config.agents?.members?.[0]?.params).toEqual({
         cacheRetention: "none",
         temperature: 0.4,
         maxTokens: 8192,
@@ -391,7 +396,7 @@ describe("config strict validation", () => {
   it("flags legacy config entries without auto-migrating", async () => {
     await withTempHome(async (home) => {
       await writeOpenClawConfig(home, {
-        agents: { list: [{ id: "pi" }] },
+        agents: { members: [{ id: "pi" }] },
         routing: { allowFrom: ["+15555550123"] },
       });
 
