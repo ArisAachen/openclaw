@@ -25,6 +25,22 @@ describe("secrets plan validation", () => {
     expect(resolved?.pathSegments).toEqual(["channels", "telegram", "botToken"]);
   });
 
+  it("accepts Mattermost surface-scoped target types", () => {
+    const resolved = resolveValidatedPlanTarget({
+      type: "surfaces.mattermost.accounts.*.botToken",
+      path: "surfaces.mattermost.accounts.home.botToken",
+      pathSegments: ["surfaces", "mattermost", "accounts", "home", "botToken"],
+      accountId: "home",
+    });
+    expect(resolved?.pathSegments).toEqual([
+      "surfaces",
+      "mattermost",
+      "accounts",
+      "home",
+      "botToken",
+    ]);
+  });
+
   it("accepts model provider header targets with wildcard-backed paths", () => {
     const resolved = resolveValidatedPlanTarget({
       type: "models.providers.headers",

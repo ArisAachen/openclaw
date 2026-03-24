@@ -3,11 +3,15 @@ import { expect, vi } from "vitest";
 
 export function createMattermostTestConfig(): OpenClawConfig {
   return {
-    channels: {
+    surfaces: {
       mattermost: {
-        enabled: true,
-        botToken: "test-token",
-        baseUrl: "https://chat.example.com",
+        accounts: {
+          default: {
+            enabled: true,
+            botToken: "test-token",
+            baseUrl: "https://chat.example.com",
+          },
+        },
       },
     },
   };

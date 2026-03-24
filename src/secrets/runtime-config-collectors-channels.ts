@@ -1,5 +1,6 @@
 import type { OpenClawConfig } from "../config/config.js";
 import { coerceSecretRef, resolveSecretInputRef } from "../config/types.secrets.js";
+import { resolveMattermostSurfaceConfig } from "../surfaces/mattermost.js";
 import { collectTtsApiKeyAssignments } from "./runtime-config-collectors-tts.js";
 import {
   collectSecretInputAssignment,
@@ -570,25 +571,32 @@ function collectMattermostAssignments(params: {
   defaults: SecretDefaults | undefined;
   context: ResolverContext;
 }): void {
-  const channels = params.config.channels as Record<string, unknown> | undefined;
-  if (!isRecord(channels)) {
+  const mattermost = resolveMattermostSurfaceConfig(params.config);
+  if (!mattermost) {
     return;
   }
-  const mattermost = channels.mattermost;
-  if (!isRecord(mattermost)) {
+  const defaultsEnabled = mattermost.defaults?.enabled !== false;
+  const accounts = isRecord(mattermost.accounts) ? mattermost.accounts : undefined;
+  if (!accounts) {
     return;
   }
-  const surface = resolveChannelAccountSurface(mattermost);
-  collectSimpleChannelFieldAssignments({
-    channelKey: "mattermost",
-    field: "botToken",
-    channel: mattermost,
-    surface,
-    defaults: params.defaults,
-    context: params.context,
-    topInactiveReason: "no enabled account inherits this top-level Mattermost botToken.",
-    accountInactiveReason: "Mattermost account is disabled.",
-  });
+  for (const [accountId, account] of Object.entries(accounts)) {
+    if (!isRecord(account) || !hasOwnProperty(account, "botToken")) {
+      continue;
+    }
+    collectSecretInputAssignment({
+      value: account.botToken,
+      path: `surfaces.mattermost.accounts.${accountId}.botToken`,
+      expected: "string",
+      defaults: params.defaults,
+      context: params.context,
+      active: defaultsEnabled && account.enabled !== false,
+      inactiveReason: "Mattermost surface or account is disabled.",
+      apply: (value) => {
+        account.botToken = value;
+      },
+    });
+  }
 }
 
 function collectMatrixAssignments(params: {

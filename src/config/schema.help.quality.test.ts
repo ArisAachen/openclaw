@@ -548,7 +548,6 @@ const CHANNELS_AGENTS_TARGET_KEYS = [
   "channels.imessage",
   "channels.imessage.cliPath",
   "channels.irc",
-  "channels.mattermost",
   "channels.msteams",
   "channels.signal",
   "channels.signal.account",

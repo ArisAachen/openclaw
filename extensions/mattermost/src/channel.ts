@@ -291,7 +291,7 @@ export const mattermostPlugin: ChannelPlugin<ResolvedMattermostAccount> = {
       return resolveMattermostReplyToMode(account, kind);
     },
   },
-  reload: { configPrefixes: ["surfaces.mattermost", "channels.mattermost"] },
+  reload: { configPrefixes: ["surfaces.mattermost"] },
   configSchema: buildChannelConfigSchema(MattermostConfigSchema),
   config: {
     listAccountIds: (cfg) => listMattermostAccountIds(cfg),

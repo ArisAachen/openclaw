@@ -4,7 +4,6 @@ import type {
   AgentMattermostSurfaceConfig,
   MattermostSurfaceAccountConfig,
   MattermostSurfaceConfig,
-  MattermostSurfaceDefaultsConfig,
 } from "../config/types.surfaces.js";
 import {
   DEFAULT_ACCOUNT_ID,
@@ -12,15 +11,6 @@ import {
   normalizeAgentId,
   normalizeOptionalAccountId,
 } from "../routing/session-key.js";
-
-type LegacyMattermostRoot = MattermostSurfaceDefaultsConfig & {
-  accounts?: Record<string, MattermostSurfaceAccountConfig>;
-  defaultAccount?: string;
-};
-
-type EffectiveMattermostSurfaceConfig = MattermostSurfaceConfig & {
-  legacyDefaultAccount?: string;
-};
 
 function listAgentEntries(cfg: OpenClawConfig) {
   return Array.isArray(cfg.agents?.members) ? cfg.agents.members : [];
@@ -37,42 +27,25 @@ function resolveAgentMattermostSurface(
   return entry?.surfaces?.mattermost;
 }
 
-function resolveLegacyMattermostRoot(
-  cfg: OpenClawConfig,
-): EffectiveMattermostSurfaceConfig | undefined {
-  const raw = cfg.channels?.mattermost as LegacyMattermostRoot | undefined;
-  if (!raw || typeof raw !== "object") {
-    return undefined;
-  }
-  const { accounts, defaultAccount, ...defaults } = raw;
-  return {
-    defaults,
-    accounts,
-    legacyDefaultAccount: normalizeOptionalAccountId(defaultAccount),
-  };
-}
-
 export function resolveMattermostSurfaceConfig(
   cfg: OpenClawConfig,
-): EffectiveMattermostSurfaceConfig | undefined {
+): MattermostSurfaceConfig | undefined {
   const configured = cfg.surfaces?.mattermost;
-  if (configured && typeof configured === "object") {
-    return configured;
-  }
-  return resolveLegacyMattermostRoot(cfg);
+  return configured && typeof configured === "object" ? configured : undefined;
 }
 
-export function resolveMattermostRuntimeConfigRoot(
-  cfg: OpenClawConfig,
-): LegacyMattermostRoot | undefined {
-  const effective = resolveMattermostSurfaceConfig(cfg);
-  if (!effective) {
+export function resolveMattermostRuntimeConfigRoot(cfg: OpenClawConfig):
+  | (NonNullable<MattermostSurfaceConfig["defaults"]> & {
+      accounts?: Record<string, MattermostSurfaceAccountConfig>;
+    })
+  | undefined {
+  const configured = resolveMattermostSurfaceConfig(cfg);
+  if (!configured) {
     return undefined;
   }
   return {
-    ...effective.defaults,
-    ...(effective.legacyDefaultAccount ? { defaultAccount: effective.legacyDefaultAccount } : {}),
-    ...(effective.accounts ? { accounts: effective.accounts } : {}),
+    ...configured.defaults,
+    ...(configured.accounts ? { accounts: configured.accounts } : {}),
   };
 }
 
@@ -108,14 +81,9 @@ export function hasMattermostSurfaceAccount(cfg: OpenClawConfig, accountId: stri
 }
 
 export function resolveDefaultMattermostSurfaceAccountId(cfg: OpenClawConfig): string {
-  const effective = resolveMattermostSurfaceConfig(cfg);
   const configuredIds = listConfiguredMattermostSurfaceAccountIds(cfg);
   if (configuredIds.length === 0) {
     return DEFAULT_ACCOUNT_ID;
-  }
-  const preferred = normalizeOptionalAccountId(effective?.legacyDefaultAccount);
-  if (preferred && configuredIds.includes(preferred)) {
-    return preferred;
   }
   if (configuredIds.includes(DEFAULT_ACCOUNT_ID)) {
     return DEFAULT_ACCOUNT_ID;

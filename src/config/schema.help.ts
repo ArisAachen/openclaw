@@ -760,14 +760,15 @@ export const FIELD_HELP: Record<string, string> = {
   "channels.slack.thread.initialHistoryLimit":
     "Maximum number of existing Slack thread messages to fetch when starting a new thread session (default: 20, set to 0 to disable).",
   "channels.mattermost.botToken":
-    "Bot token from Mattermost System Console -> Integrations -> Bot Accounts.",
+    "Legacy Mattermost bot token path. Do not configure new deployments here; use surfaces.mattermost.accounts.<accountId>.botToken instead.",
   "channels.mattermost.baseUrl":
-    "Base URL for your Mattermost server (e.g., https://chat.example.com).",
+    "Legacy Mattermost base URL path. Do not configure new deployments here; use surfaces.mattermost.defaults.baseUrl or surfaces.mattermost.accounts.<accountId>.baseUrl instead.",
   "channels.mattermost.chatmode":
-    'Reply to channel messages on mention ("oncall"), on trigger chars (">" or "!") ("onchar"), or on every message ("onmessage").',
-  "channels.mattermost.oncharPrefixes": 'Trigger prefixes for onchar mode (default: [">", "!"]).',
+    "Legacy Mattermost channel trigger mode path. Configure the canonical value under surfaces.mattermost.defaults.chatmode instead.",
+  "channels.mattermost.oncharPrefixes":
+    "Legacy Mattermost onchar prefixes path. Configure the canonical value under surfaces.mattermost.defaults.oncharPrefixes instead.",
   "channels.mattermost.requireMention":
-    "Require @mention in channels before responding (default: true).",
+    "Legacy Mattermost requireMention path. Configure the canonical value under surfaces.mattermost.defaults.requireMention instead.",
   "auth.profiles": "Named auth profiles (provider + mode + optional email).",
   "auth.order": "Ordered auth profile IDs per provider (used for automatic failover).",
   "auth.cooldowns":
@@ -1443,7 +1444,7 @@ export const FIELD_HELP: Record<string, string> = {
   "channels.msteams":
     "Microsoft Teams channel provider configuration and provider-specific policy toggles. Use this section to isolate Teams behavior from other enterprise chat providers.",
   "channels.mattermost":
-    "Mattermost channel provider configuration for bot credentials, base URL, and message trigger modes. Keep mention/trigger rules strict in high-volume team channels.",
+    "Legacy Mattermost channel root. Mattermost runtime configuration now lives under surfaces.mattermost, and agent exposure belongs under agents.members[].surfaces.mattermost.",
   "channels.irc":
     "IRC channel provider configuration and compatibility settings for classic IRC transport workflows. Use this section when bridging legacy chat infrastructure into OpenClaw.",
   "channels.defaults":
@@ -1493,7 +1494,7 @@ export const FIELD_HELP: Record<string, string> = {
   "channels.slack.capabilities.interactiveReplies":
     "Enable agent-authored Slack interactive reply directives (`[[slack_buttons: ...]]`, `[[slack_select: ...]]`). Default: false.",
   "channels.mattermost.configWrites":
-    "Allow Mattermost to write config in response to channel events/commands (default: true).",
+    "Legacy Mattermost configWrites path. Configure the canonical value under surfaces.mattermost.defaults.configWrites or per-account surfaces.mattermost.accounts.<accountId>.configWrites.",
   "channels.discord.configWrites":
     "Allow Discord to write config in response to channel events/commands (default: true).",
   "channels.discord.token":

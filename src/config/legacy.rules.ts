@@ -104,7 +104,7 @@ export const LEGACY_CONFIG_RULES: LegacyConfigRule[] = [
   },
   {
     path: ["routing", "agents"],
-    message: "routing.agents was moved; use agents.list instead (auto-migrated on load).",
+    message: "routing.agents was moved; use agents.members instead (auto-migrated on load).",
   },
   {
     path: ["routing", "defaultAgentId"],
@@ -124,7 +124,7 @@ export const LEGACY_CONFIG_RULES: LegacyConfigRule[] = [
   {
     path: ["routing", "groupChat", "mentionPatterns"],
     message:
-      "routing.groupChat.mentionPatterns was moved; use agents.list[].groupChat.mentionPatterns or messages.groupChat.mentionPatterns instead (auto-migrated on load).",
+      "routing.groupChat.mentionPatterns was moved; use agents.members[].groupChat.mentionPatterns or messages.groupChat.mentionPatterns instead (auto-migrated on load).",
   },
   {
     path: ["routing", "queue"],
@@ -142,7 +142,7 @@ export const LEGACY_CONFIG_RULES: LegacyConfigRule[] = [
   },
   {
     path: ["identity"],
-    message: "identity was moved; use agents.list[].identity instead (auto-migrated on load).",
+    message: "identity was moved; use agents.members[].identity instead (auto-migrated on load).",
   },
   {
     path: ["agent"],
@@ -208,5 +208,10 @@ export const LEGACY_CONFIG_RULES: LegacyConfigRule[] = [
     path: ["heartbeat"],
     message:
       "top-level heartbeat is not a valid config path; use agents.defaults.heartbeat (cadence/target/model settings) or channels.defaults.heartbeat (showOk/showAlerts/useIndicator).",
+  },
+  {
+    path: ["channels", "mattermost"],
+    message:
+      "channels.mattermost was removed; configure Mattermost under surfaces.mattermost and expose agents via agents.members[].surfaces.mattermost instead.",
   },
 ];

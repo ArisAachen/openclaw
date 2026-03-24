@@ -11,20 +11,6 @@ import {
 } from "./monitor.js";
 
 function resolveRequireMentionForTest(params: MattermostRequireMentionResolverInput): boolean {
-  const root = params.cfg.channels?.mattermost;
-  const accountGroups = root?.accounts?.[params.accountId]?.groups;
-  const groups = accountGroups ?? root?.groups;
-  const groupConfig = params.groupId ? groups?.[params.groupId] : undefined;
-  const defaultGroupConfig = groups?.["*"];
-  const configMention =
-    typeof groupConfig?.requireMention === "boolean"
-      ? groupConfig.requireMention
-      : typeof defaultGroupConfig?.requireMention === "boolean"
-        ? defaultGroupConfig.requireMention
-        : undefined;
-  if (typeof configMention === "boolean") {
-    return configMention;
-  }
   if (typeof params.requireMentionOverride === "boolean") {
     return params.requireMentionOverride;
   }
@@ -56,10 +42,12 @@ function evaluateMentionGateForMessage(params: { cfg: OpenClawConfig; threadRoot
 describe("mattermost mention gating", () => {
   it("accepts unmentioned root channel posts in onmessage mode", () => {
     const cfg: OpenClawConfig = {
-      channels: {
+      surfaces: {
         mattermost: {
-          chatmode: "onmessage",
-          groupPolicy: "open",
+          defaults: {
+            chatmode: "onmessage",
+            groupPolicy: "open",
+          },
         },
       },
     };
@@ -77,10 +65,12 @@ describe("mattermost mention gating", () => {
 
   it("accepts unmentioned thread replies in onmessage mode", () => {
     const cfg: OpenClawConfig = {
-      channels: {
+      surfaces: {
         mattermost: {
-          chatmode: "onmessage",
-          groupPolicy: "open",
+          defaults: {
+            chatmode: "onmessage",
+            groupPolicy: "open",
+          },
         },
       },
     };
@@ -97,10 +87,12 @@ describe("mattermost mention gating", () => {
 
   it("rejects unmentioned channel posts in oncall mode", () => {
     const cfg: OpenClawConfig = {
-      channels: {
+      surfaces: {
         mattermost: {
-          chatmode: "oncall",
-          groupPolicy: "open",
+          defaults: {
+            chatmode: "oncall",
+            groupPolicy: "open",
+          },
         },
       },
     };

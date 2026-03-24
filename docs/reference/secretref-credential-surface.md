@@ -26,7 +26,7 @@ Scope intent:
 - `models.providers.*.headers.*`
 - `skills.entries.*.apiKey`
 - `agents.defaults.memorySearch.remote.apiKey`
-- `agents.list[].memorySearch.remote.apiKey`
+- `agents.members[].memorySearch.remote.apiKey`
 - `talk.apiKey`
 - `talk.providers.*.apiKey`
 - `messages.tts.elevenlabs.apiKey`
@@ -75,8 +75,7 @@ Scope intent:
 - `channels.feishu.accounts.*.encryptKey`
 - `channels.feishu.accounts.*.verificationToken`
 - `channels.msteams.appPassword`
-- `channels.mattermost.botToken`
-- `channels.mattermost.accounts.*.botToken`
+- `surfaces.mattermost.accounts.*.botToken`
 - `channels.matrix.password`
 - `channels.matrix.accounts.*.password`
 - `channels.nextcloud-talk.botSecret`

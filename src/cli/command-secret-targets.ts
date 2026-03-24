@@ -10,16 +10,17 @@ function idsByPrefix(prefixes: readonly string[]): string[] {
 const COMMAND_SECRET_TARGETS = {
   memory: [
     "agents.defaults.memorySearch.remote.apiKey",
-    "agents.list[].memorySearch.remote.apiKey",
+    "agents.members[].memorySearch.remote.apiKey",
   ],
   qrRemote: ["gateway.remote.token", "gateway.remote.password"],
-  channels: idsByPrefix(["channels."]),
+  channels: idsByPrefix(["channels.", "surfaces."]),
   models: idsByPrefix(["models.providers."]),
   agentRuntime: idsByPrefix([
     "channels.",
+    "surfaces.",
     "models.providers.",
     "agents.defaults.memorySearch.remote.",
-    "agents.list[].memorySearch.remote.",
+    "agents.members[].memorySearch.remote.",
     "skills.entries.",
     "messages.tts.",
     "tools.web.search",
@@ -27,8 +28,9 @@ const COMMAND_SECRET_TARGETS = {
   ]),
   status: idsByPrefix([
     "channels.",
+    "surfaces.",
     "agents.defaults.memorySearch.remote.",
-    "agents.list[].memorySearch.remote.",
+    "agents.members[].memorySearch.remote.",
   ]),
 } as const;
 

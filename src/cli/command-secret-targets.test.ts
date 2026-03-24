@@ -1,14 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
   getAgentRuntimeCommandSecretTargetIds,
+  getChannelsCommandSecretTargetIds,
   getMemoryCommandSecretTargetIds,
+  getStatusCommandSecretTargetIds,
 } from "./command-secret-targets.js";
 
 describe("command secret target ids", () => {
   it("includes memorySearch remote targets for agent runtime commands", () => {
     const ids = getAgentRuntimeCommandSecretTargetIds();
     expect(ids.has("agents.defaults.memorySearch.remote.apiKey")).toBe(true);
-    expect(ids.has("agents.list[].memorySearch.remote.apiKey")).toBe(true);
+    expect(ids.has("agents.members[].memorySearch.remote.apiKey")).toBe(true);
+    expect(ids.has("surfaces.mattermost.accounts.*.botToken")).toBe(true);
     expect(ids.has("tools.web.fetch.firecrawl.apiKey")).toBe(true);
   });
 
@@ -17,8 +20,17 @@ describe("command secret target ids", () => {
     expect(ids).toEqual(
       new Set([
         "agents.defaults.memorySearch.remote.apiKey",
-        "agents.list[].memorySearch.remote.apiKey",
+        "agents.members[].memorySearch.remote.apiKey",
       ]),
+    );
+  });
+
+  it("includes surface-scoped Mattermost credentials in channel and status target sets", () => {
+    expect(getChannelsCommandSecretTargetIds().has("surfaces.mattermost.accounts.*.botToken")).toBe(
+      true,
+    );
+    expect(getStatusCommandSecretTargetIds().has("surfaces.mattermost.accounts.*.botToken")).toBe(
+      true,
     );
   });
 });

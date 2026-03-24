@@ -59,7 +59,7 @@ export function getInteractionCallbackUrl(accountId: string): string | undefined
   return callbackUrls.get(accountId);
 }
 
-type InteractionCallbackConfig = Pick<OpenClawConfig, "gateway" | "channels"> & {
+type InteractionCallbackConfig = Pick<OpenClawConfig, "gateway" | "surfaces"> & {
   interactions?: {
     callbackBaseUrl?: string;
   };
@@ -117,11 +117,9 @@ export function computeInteractionCallbackUrl(
   cfg?: InteractionCallbackConfig,
 ): string {
   const path = resolveInteractionCallbackPath(accountId);
-  // Prefer merged per-account config when available, but keep the top-level path for
-  // callers/tests that still pass the root Mattermost config shape directly.
   const callbackBaseUrl =
     cfg?.interactions?.callbackBaseUrl?.trim() ??
-    cfg?.channels?.mattermost?.interactions?.callbackBaseUrl?.trim();
+    cfg?.surfaces?.mattermost?.defaults?.interactions?.callbackBaseUrl?.trim();
   if (callbackBaseUrl) {
     return `${normalizeCallbackBaseUrl(callbackBaseUrl)}${path}`;
   }

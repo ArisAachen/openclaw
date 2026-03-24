@@ -95,7 +95,7 @@ function collectAgentMemorySearchAssignments(params: {
     : undefined;
   const defaultsEnabled = defaultsMemorySearch?.enabled !== false;
 
-  const list = Array.isArray(agents.list) ? agents.list : [];
+  const list = Array.isArray(agents.members) ? agents.members : [];
   let hasEnabledAgentWithoutOverride = false;
   for (const rawAgent of list) {
     if (!isRecord(rawAgent)) {
@@ -152,7 +152,7 @@ function collectAgentMemorySearchAssignments(params: {
     const enabled = rawAgent.enabled !== false && memorySearch.enabled !== false;
     collectSecretInputAssignment({
       value: remote.apiKey,
-      path: `agents.list.${index}.memorySearch.remote.apiKey`,
+      path: `agents.members.${index}.memorySearch.remote.apiKey`,
       expected: "string",
       defaults: params.defaults,
       context: params.context,

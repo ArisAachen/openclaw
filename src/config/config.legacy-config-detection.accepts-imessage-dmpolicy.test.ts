@@ -296,6 +296,24 @@ describe("legacy config detection", () => {
       expect(parsed.whatsapp).toBeTruthy();
     });
   });
+  it("flags channels.mattermost as legacy in snapshot", async () => {
+    await withSnapshotForConfig(
+      {
+        channels: {
+          mattermost: {
+            baseUrl: "https://chat.example.com",
+            botToken: "token",
+          },
+        },
+      },
+      async (ctx) => {
+        expect(ctx.snapshot.valid).toBe(false);
+        expect(
+          ctx.snapshot.legacyIssues.some((issue) => issue.path === "channels.mattermost"),
+        ).toBe(true);
+      },
+    );
+  });
   it("does not auto-migrate claude-cli auth profile mode on load", async () => {
     await withTempHome(async (home) => {
       const configPath = path.join(home, ".openclaw", "openclaw.json");

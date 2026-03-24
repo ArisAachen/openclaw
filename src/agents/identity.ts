@@ -1,4 +1,5 @@
 import type { OpenClawConfig, HumanDelayConfig, IdentityConfig } from "../config/config.js";
+import { resolveMattermostSurfaceConfig } from "../surfaces/mattermost.js";
 import { resolveAgentConfig } from "./agent-scope.js";
 
 const DEFAULT_ACK_REACTION = "👀";
@@ -122,6 +123,27 @@ function getChannelConfig(
     : undefined;
 }
 
+function getSurfaceResponsePrefixConfig(params: {
+  cfg: OpenClawConfig;
+  channel?: string;
+  accountId?: string;
+}): { accountPrefix?: string; channelPrefix?: string } | null {
+  if (params.channel !== "mattermost") {
+    return null;
+  }
+
+  const surface = resolveMattermostSurfaceConfig(params.cfg);
+  const accountPrefix =
+    params.accountId && surface?.accounts?.[params.accountId]
+      ? surface.accounts[params.accountId]?.responsePrefix
+      : undefined;
+  const channelPrefix = surface?.defaults?.responsePrefix;
+  return {
+    accountPrefix,
+    channelPrefix,
+  };
+}
+
 export function resolveResponsePrefix(
   cfg: OpenClawConfig,
   agentId: string,
@@ -129,9 +151,16 @@ export function resolveResponsePrefix(
 ): string | undefined {
   // L1: Channel account level
   if (opts?.channel && opts?.accountId) {
-    const channelCfg = getChannelConfig(cfg, opts.channel);
+    const surfaceConfig = getSurfaceResponsePrefixConfig({
+      cfg,
+      channel: opts.channel,
+      accountId: opts.accountId,
+    });
+    const channelCfg = surfaceConfig ? undefined : getChannelConfig(cfg, opts.channel);
     const accounts = channelCfg?.accounts as Record<string, Record<string, unknown>> | undefined;
-    const accountPrefix = accounts?.[opts.accountId]?.responsePrefix as string | undefined;
+    const accountPrefix =
+      surfaceConfig?.accountPrefix ??
+      (accounts?.[opts.accountId]?.responsePrefix as string | undefined);
     if (accountPrefix !== undefined) {
       if (accountPrefix === "auto") {
         return resolveIdentityNamePrefix(cfg, agentId);
@@ -142,8 +171,14 @@ export function resolveResponsePrefix(
 
   // L2: Channel level
   if (opts?.channel) {
-    const channelCfg = getChannelConfig(cfg, opts.channel);
-    const channelPrefix = channelCfg?.responsePrefix as string | undefined;
+    const surfaceConfig = getSurfaceResponsePrefixConfig({
+      cfg,
+      channel: opts.channel,
+      accountId: opts.accountId,
+    });
+    const channelCfg = surfaceConfig ? undefined : getChannelConfig(cfg, opts.channel);
+    const channelPrefix =
+      surfaceConfig?.channelPrefix ?? (channelCfg?.responsePrefix as string | undefined);
     if (channelPrefix !== undefined) {
       if (channelPrefix === "auto") {
         return resolveIdentityNamePrefix(cfg, agentId);

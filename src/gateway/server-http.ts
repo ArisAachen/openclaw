@@ -15,6 +15,7 @@ import { loadConfig } from "../config/config.js";
 import type { createSubsystemLogger } from "../logging/subsystem.js";
 import { safeEqualSecret } from "../security/secret-equal.js";
 import { handleSlackHttpRequest } from "../slack/http/index.js";
+import { resolveMattermostRuntimeConfigRoot } from "../surfaces/mattermost.js";
 import {
   AUTH_RATE_LIMIT_SCOPE_HOOK_AUTH,
   createAuthRateLimiter,
@@ -148,7 +149,9 @@ function resolveMattermostSlashCallbackPaths(
     }
   };
 
-  const mmRaw = configSnapshot.channels?.mattermost as Record<string, unknown> | undefined;
+  const mmRaw = resolveMattermostRuntimeConfigRoot(configSnapshot) as
+    | Record<string, unknown>
+    | undefined;
   const addMmCommands = (raw: unknown) => {
     if (raw == null || typeof raw !== "object") {
       return;

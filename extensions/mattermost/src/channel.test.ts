@@ -73,9 +73,11 @@ describe("mattermostPlugin", () => {
       }
 
       const cfg: OpenClawConfig = {
-        channels: {
+        surfaces: {
           mattermost: {
-            replyToMode: "all",
+            defaults: {
+              replyToMode: "all",
+            },
           },
         },
       };
@@ -123,11 +125,15 @@ describe("mattermostPlugin", () => {
 
     it("exposes react when mattermost is configured", () => {
       const cfg: OpenClawConfig = {
-        channels: {
+        surfaces: {
           mattermost: {
-            enabled: true,
-            botToken: "test-token",
-            baseUrl: "https://chat.example.com",
+            accounts: {
+              default: {
+                enabled: true,
+                botToken: "test-token",
+                baseUrl: "https://chat.example.com",
+              },
+            },
           },
         },
       };
@@ -141,9 +147,13 @@ describe("mattermostPlugin", () => {
 
     it("hides react when mattermost is not configured", () => {
       const cfg: OpenClawConfig = {
-        channels: {
+        surfaces: {
           mattermost: {
-            enabled: true,
+            accounts: {
+              default: {
+                enabled: true,
+              },
+            },
           },
         },
       };
@@ -154,12 +164,18 @@ describe("mattermostPlugin", () => {
 
     it("hides react when actions.reactions is false", () => {
       const cfg: OpenClawConfig = {
-        channels: {
+        surfaces: {
           mattermost: {
-            enabled: true,
-            botToken: "test-token",
-            baseUrl: "https://chat.example.com",
-            actions: { reactions: false },
+            defaults: {
+              actions: { reactions: false },
+            },
+            accounts: {
+              default: {
+                enabled: true,
+                botToken: "test-token",
+                baseUrl: "https://chat.example.com",
+              },
+            },
           },
         },
       };
@@ -171,10 +187,11 @@ describe("mattermostPlugin", () => {
 
     it("respects per-account actions.reactions in listActions", () => {
       const cfg: OpenClawConfig = {
-        channels: {
+        surfaces: {
           mattermost: {
-            enabled: true,
-            actions: { reactions: false },
+            defaults: {
+              actions: { reactions: false },
+            },
             accounts: {
               default: {
                 enabled: true,
@@ -193,10 +210,11 @@ describe("mattermostPlugin", () => {
 
     it("blocks react when default account disables reactions and accountId is omitted", async () => {
       const cfg: OpenClawConfig = {
-        channels: {
+        surfaces: {
           mattermost: {
-            enabled: true,
-            actions: { reactions: true },
+            defaults: {
+              actions: { reactions: true },
+            },
             accounts: {
               default: {
                 enabled: true,
@@ -331,10 +349,14 @@ describe("mattermostPlugin", () => {
         return;
       }
       const cfg = {
-        channels: {
+        surfaces: {
           mattermost: {
-            botToken: "resolved-bot-token",
-            baseUrl: "https://chat.example.com",
+            accounts: {
+              default: {
+                botToken: "resolved-bot-token",
+                baseUrl: "https://chat.example.com",
+              },
+            },
           },
         },
       } as OpenClawConfig;
@@ -370,9 +392,11 @@ describe("mattermostPlugin", () => {
 
     it("uses account responsePrefix overrides", () => {
       const cfg: OpenClawConfig = {
-        channels: {
+        surfaces: {
           mattermost: {
-            responsePrefix: "[Channel]",
+            defaults: {
+              responsePrefix: "[Channel]",
+            },
             accounts: {
               default: { responsePrefix: "[Account]" },
             },

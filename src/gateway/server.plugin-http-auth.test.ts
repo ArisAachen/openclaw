@@ -55,9 +55,11 @@ async function expectHealthzPluginShadow(params: {
 function createMattermostCallbackConfig(callbackPath: string) {
   return {
     gateway: { trustedProxies: [] },
-    channels: {
+    surfaces: {
       mattermost: {
-        commands: { callbackPath },
+        defaults: {
+          commands: { callbackPath },
+        },
       },
     },
   };

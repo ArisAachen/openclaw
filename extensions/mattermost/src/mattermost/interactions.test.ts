@@ -204,10 +204,12 @@ describe("resolveInteractionCallbackUrl", () => {
 
   it("uses interactions.callbackBaseUrl when configured", () => {
     const url = resolveInteractionCallbackUrl("default", {
-      channels: {
+      surfaces: {
         mattermost: {
-          interactions: {
-            callbackBaseUrl: "https://gateway.example.com/openclaw",
+          defaults: {
+            interactions: {
+              callbackBaseUrl: "https://gateway.example.com/openclaw",
+            },
           },
         },
       },
@@ -217,10 +219,12 @@ describe("resolveInteractionCallbackUrl", () => {
 
   it("trims trailing slashes from callbackBaseUrl", () => {
     const url = resolveInteractionCallbackUrl("acct", {
-      channels: {
+      surfaces: {
         mattermost: {
-          interactions: {
-            callbackBaseUrl: "https://gateway.example.com/root///",
+          defaults: {
+            interactions: {
+              callbackBaseUrl: "https://gateway.example.com/root///",
+            },
           },
         },
       },
@@ -231,7 +235,7 @@ describe("resolveInteractionCallbackUrl", () => {
   it("uses merged per-account interactions.callbackBaseUrl", () => {
     const cfg = {
       gateway: { port: 9999 },
-      channels: {
+      surfaces: {
         mattermost: {
           accounts: {
             acct: {
