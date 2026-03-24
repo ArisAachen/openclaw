@@ -240,13 +240,13 @@ async function resolveMattermostSendContext(
   const token = opts.botToken?.trim() || account.botToken?.trim();
   if (!token) {
     throw new Error(
-      `Mattermost bot token missing for account "${account.accountId}" (set channels.mattermost.accounts.${account.accountId}.botToken or MATTERMOST_BOT_TOKEN for default).`,
+      `Mattermost bot token missing for account "${account.accountId}" (set surfaces.mattermost.accounts.${account.accountId}.botToken or MATTERMOST_BOT_TOKEN for default).`,
     );
   }
   const baseUrl = normalizeMattermostBaseUrl(opts.baseUrl ?? account.baseUrl);
   if (!baseUrl) {
     throw new Error(
-      `Mattermost baseUrl missing for account "${account.accountId}" (set channels.mattermost.accounts.${account.accountId}.baseUrl or MATTERMOST_URL for default).`,
+      `Mattermost baseUrl missing for account "${account.accountId}" (set surfaces.mattermost.accounts.${account.accountId}.baseUrl or MATTERMOST_URL for default).`,
     );
   }
 

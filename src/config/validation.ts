@@ -18,6 +18,10 @@ import {
   isWindowsAbsolutePath,
 } from "../shared/avatar-policy.js";
 import { isCanonicalDottedDecimalIPv4, isLoopbackIpAddress } from "../shared/net/ip.js";
+import {
+  hasMattermostSurfaceAccount,
+  resolveMattermostAgentSurfaceAccountId,
+} from "../surfaces/mattermost.js";
 import { isRecord } from "../utils.js";
 import { findDuplicateAgentDirs, formatDuplicateAgentDirError } from "./agent-dirs.js";
 import { appendAllowedValuesHint, summarizeAllowedValues } from "./allowed-values.js";
@@ -308,6 +312,36 @@ function validateGatewayTailscaleBind(config: OpenClawConfig): ConfigValidationI
   ];
 }
 
+function validateMattermostSurfaceBindings(config: OpenClawConfig): ConfigValidationIssue[] {
+  const agents = config.agents?.members;
+  if (!Array.isArray(agents) || agents.length === 0) {
+    return [];
+  }
+
+  const issues: ConfigValidationIssue[] = [];
+  for (const [index, entry] of agents.entries()) {
+    const surface = entry?.surfaces?.mattermost;
+    if (surface?.enabled !== true) {
+      continue;
+    }
+
+    const accountId = resolveMattermostAgentSurfaceAccountId(config, entry.id);
+    if (accountId && hasMattermostSurfaceAccount(config, accountId)) {
+      continue;
+    }
+
+    issues.push({
+      path:
+        typeof surface.accountId === "string" && surface.accountId.trim()
+          ? `agents.members.${index}.surfaces.mattermost.accountId`
+          : `agents.members.${index}.surfaces.mattermost.enabled`,
+      message: `Agent "${normalizeAgentId(entry.id)}" enables Mattermost surface but no matching surfaces.mattermost.accounts entry exists for account "${accountId ?? normalizeAgentId(entry.id)}".`,
+    });
+  }
+
+  return issues;
+}
+
 /**
  * Validates config without applying runtime defaults.
  * Use this when you need the raw validated config (e.g., for writing back to file).
@@ -358,6 +392,12 @@ export function validateConfigObjectRaw(
   const workspaceIssues = validateAgentWorkspaceDefaults(validated.data as OpenClawConfig);
   if (workspaceIssues.length > 0) {
     return { ok: false, issues: workspaceIssues };
+  }
+  const mattermostSurfaceIssues = validateMattermostSurfaceBindings(
+    validated.data as OpenClawConfig,
+  );
+  if (mattermostSurfaceIssues.length > 0) {
+    return { ok: false, issues: mattermostSurfaceIssues };
   }
   const gatewayTailscaleBindIssues = validateGatewayTailscaleBind(validated.data as OpenClawConfig);
   if (gatewayTailscaleBindIssues.length > 0) {

@@ -1,5 +1,11 @@
 import { DEFAULT_ACCOUNT_ID, normalizeAccountId } from "openclaw/plugin-sdk/account-id";
-import { createAccountListHelpers, type OpenClawConfig } from "openclaw/plugin-sdk/mattermost";
+import type { OpenClawConfig } from "openclaw/plugin-sdk/mattermost";
+import {
+  listMattermostSurfaceAccountIds,
+  resolveDefaultMattermostSurfaceAccountId,
+  resolveMergedMattermostSurfaceAccountConfig,
+  resolveMattermostRuntimeConfigRoot,
+} from "../../../../src/surfaces/mattermost.js";
 import { normalizeResolvedSecretInputString, normalizeSecretInputString } from "../secret-input.js";
 import type {
   MattermostAccountConfig,
@@ -29,52 +35,8 @@ export type ResolvedMattermostAccount = {
   blockStreamingCoalesce?: MattermostAccountConfig["blockStreamingCoalesce"];
 };
 
-const {
-  listAccountIds: listMattermostAccountIds,
-  resolveDefaultAccountId: resolveDefaultMattermostAccountId,
-} = createAccountListHelpers("mattermost");
-export { listMattermostAccountIds, resolveDefaultMattermostAccountId };
-
-function resolveAccountConfig(
-  cfg: OpenClawConfig,
-  accountId: string,
-): MattermostAccountConfig | undefined {
-  const accounts = cfg.channels?.mattermost?.accounts;
-  if (!accounts || typeof accounts !== "object") {
-    return undefined;
-  }
-  return accounts[accountId] as MattermostAccountConfig | undefined;
-}
-
-function mergeMattermostAccountConfig(
-  cfg: OpenClawConfig,
-  accountId: string,
-): MattermostAccountConfig {
-  const {
-    accounts: _ignored,
-    defaultAccount: _ignoredDefaultAccount,
-    ...base
-  } = (cfg.channels?.mattermost ?? {}) as MattermostAccountConfig & {
-    accounts?: unknown;
-    defaultAccount?: unknown;
-  };
-  const account = resolveAccountConfig(cfg, accountId) ?? {};
-
-  // Shallow merging is fine for most keys, but `commands` should be merged
-  // so that account-specific overrides (callbackPath/callbackUrl) do not
-  // accidentally reset global settings like `native: true`.
-  const mergedCommands = {
-    ...(base.commands ?? {}),
-    ...(account.commands ?? {}),
-  };
-
-  const merged = { ...base, ...account };
-  if (Object.keys(mergedCommands).length > 0) {
-    merged.commands = mergedCommands;
-  }
-
-  return merged;
-}
+export const listMattermostAccountIds = listMattermostSurfaceAccountIds;
+export const resolveDefaultMattermostAccountId = resolveDefaultMattermostSurfaceAccountId;
 
 function resolveMattermostRequireMention(config: MattermostAccountConfig): boolean | undefined {
   if (config.chatmode === "oncall") {
@@ -95,8 +57,9 @@ export function resolveMattermostAccount(params: {
   allowUnresolvedSecretRef?: boolean;
 }): ResolvedMattermostAccount {
   const accountId = normalizeAccountId(params.accountId);
-  const baseEnabled = params.cfg.channels?.mattermost?.enabled !== false;
-  const merged = mergeMattermostAccountConfig(params.cfg, accountId);
+  const runtimeRoot = resolveMattermostRuntimeConfigRoot(params.cfg);
+  const baseEnabled = runtimeRoot?.enabled !== false;
+  const merged = resolveMergedMattermostSurfaceAccountConfig(params.cfg, accountId);
   const accountEnabled = merged.enabled !== false;
   const enabled = baseEnabled && accountEnabled;
 
@@ -107,7 +70,7 @@ export function resolveMattermostAccount(params: {
     ? normalizeSecretInputString(merged.botToken)
     : normalizeResolvedSecretInputString({
         value: merged.botToken,
-        path: `channels.mattermost.accounts.${accountId}.botToken`,
+        path: `surfaces.mattermost.accounts.${accountId}.botToken`,
       });
   const configUrl = merged.baseUrl?.trim();
   const botToken = configToken || envToken;

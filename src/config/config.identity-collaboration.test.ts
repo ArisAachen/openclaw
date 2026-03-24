@@ -200,4 +200,77 @@ describe("config identity collaboration fields", () => {
       ).toBe(true);
     }
   });
+
+  it("accepts Mattermost surfaces with default agentId to accountId mapping", () => {
+    const res = validateConfigObject({
+      agents: {
+        defaults: {
+          workspace: "/tmp/openclaw-workspace",
+        },
+        members: [
+          {
+            id: "product_manager",
+            surfaces: {
+              mattermost: {
+                enabled: true,
+              },
+            },
+          },
+        ],
+      },
+      surfaces: {
+        mattermost: {
+          accounts: {
+            product_manager: {
+              botToken: "tok-pm",
+              baseUrl: "https://chat.example.com",
+            },
+          },
+        },
+      },
+    });
+
+    expect(res.ok).toBe(true);
+  });
+
+  it("rejects Mattermost surface exposure when the mapped account is missing", () => {
+    const res = validateConfigObject({
+      agents: {
+        defaults: {
+          workspace: "/tmp/openclaw-workspace",
+        },
+        members: [
+          {
+            id: "product_manager",
+            surfaces: {
+              mattermost: {
+                enabled: true,
+              },
+            },
+          },
+        ],
+      },
+      surfaces: {
+        mattermost: {
+          accounts: {
+            architect: {
+              botToken: "tok-arch",
+              baseUrl: "https://chat.example.com",
+            },
+          },
+        },
+      },
+    });
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(
+        res.issues.some(
+          (issue) =>
+            issue.path === "agents.members.0.surfaces.mattermost.enabled" &&
+            issue.message.includes("no matching surfaces.mattermost.accounts entry exists"),
+        ),
+      ).toBe(true);
+    }
+  });
 });

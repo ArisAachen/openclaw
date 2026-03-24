@@ -27,6 +27,7 @@ import {
   SessionSchema,
   SessionSendPolicySchema,
 } from "./zod-schema.session.js";
+import { SurfacesSchema } from "./zod-schema.surfaces.js";
 
 const BrowserSnapshotDefaultsSchema = z
   .object({
@@ -500,6 +501,7 @@ export const OpenClawSchema = z
     commands: CommandsSchema,
     approvals: ApprovalsSchema,
     session: SessionSchema,
+    surfaces: SurfacesSchema,
     cron: z
       .object({
         enabled: z.boolean().optional(),
@@ -913,7 +915,7 @@ export const OpenClawSchema = z
   })
   .strict()
   .superRefine((cfg, ctx) => {
-    const agents = cfg.agents?.list ?? [];
+    const agents = cfg.agents?.members ?? [];
     if (agents.length === 0) {
       return;
     }
@@ -937,7 +939,7 @@ export const OpenClawSchema = z
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             path: ["broadcast", peerId, idx],
-            message: `Unknown agent id "${agentId}" (not in agents.list).`,
+            message: `Unknown agent id "${agentId}" (not in agents.members).`,
           });
         }
       }

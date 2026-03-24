@@ -11,6 +11,7 @@
 
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/mattermost";
+import { resolveMattermostRuntimeConfigRoot } from "../../../../src/surfaces/mattermost.js";
 import type { ResolvedMattermostAccount } from "./accounts.js";
 import { resolveSlashCommandConfig, type MattermostRegisteredCommand } from "./slash-commands.js";
 import { createSlashCommandHttpHandler } from "./slash-http.js";
@@ -149,7 +150,9 @@ export function deactivateSlashCommands(accountId?: string) {
  * by matching the inbound token against each account's registered tokens.
  */
 export function registerSlashCommandRoute(api: OpenClawPluginApi) {
-  const mmConfig = api.config.channels?.mattermost as Record<string, unknown> | undefined;
+  const mmConfig = resolveMattermostRuntimeConfigRoot(api.config) as
+    | Record<string, unknown>
+    | undefined;
 
   // Collect callback paths from both top-level and per-account config.
   // Command registration uses account.config.commands, so the HTTP route

@@ -788,6 +788,28 @@ export const FIELD_HELP: Record<string, string> = {
     'Controls the default transport used when agents collaborate: "internal_action" keeps collaboration internal to the runtime, while "public_mention" brings other agents in through a public surface mention.',
   "collaboration.defaultCollaborationVisibility":
     'Controls whether collaboration stays internal or becomes public by default when actions do not override visibility: "internal" or "public". Keep "internal" to let the owner summarize results outward after internal coordination.',
+  surfaces:
+    "Surface integration root for external transport/account mapping that should stay separate from agent identity and collaboration semantics. Use this section to declare shared Mattermost transport defaults and concrete bot accounts.",
+  "surfaces.mattermost":
+    "Mattermost surface integration root. Keep transport defaults under defaults, keep concrete bot credentials under accounts, and use agents.members[].surfaces.mattermost to expose individual agents on this surface.",
+  "surfaces.mattermost.defaults":
+    "Shared Mattermost transport and delivery defaults applied to accounts that do not override them. Use this for baseUrl, reply policy, DM/group policy, and interaction callback defaults rather than repeating the same values per account.",
+  "surfaces.mattermost.accounts":
+    "Mattermost bot-account map keyed by accountId. Keep concrete botToken values and per-account overrides here, and let agents.members[].surfaces.mattermost.accountId choose which bot identity an agent should use.",
+  "surfaces.mattermost.defaults.baseUrl":
+    "Default Mattermost server base URL used for API requests by accounts that do not override it. Use a fully qualified internal or public URL that the gateway can actually reach.",
+  "surfaces.mattermost.defaults.replyToMode":
+    'Default Mattermost thread-reply behavior for channel/group replies: "off", "first", or "all". This affects how replies are delivered on the surface, not which agent is chosen.',
+  "surfaces.mattermost.defaults.groupPolicy":
+    'Default Mattermost group-message gate: "open", "disabled", or "allowlist". This is a surface ingress policy and does not replace collaboration.groupWakePolicy.',
+  "surfaces.mattermost.defaults.dmPolicy":
+    'Default Mattermost DM gate: "pairing", "allowlist", "open", or "disabled". Use allowFrom when setting "open" so broad DM access stays explicit.',
+  "surfaces.mattermost.defaults.interactions":
+    "Default Mattermost interaction callback configuration for buttons and slash-command style entrypoints. Use callbackBaseUrl and allowedSourceIps here when the surface needs externally reachable callbacks.",
+  "surfaces.mattermost.accounts.*.botToken":
+    "Mattermost bot token for a concrete account entry. Keep this in the matching account object and prefer secret/env refs instead of hardcoding raw tokens.",
+  "surfaces.mattermost.accounts.*.baseUrl":
+    "Per-account Mattermost base URL override. Only set this when one account must use a different server than the shared defaults.",
   entrypoints:
     "Named entrypoint-to-agent mapping used when a caller does not provide an explicit agentId and no binding or session agent resolves first.",
   "entrypoints.*.agentId":
@@ -802,6 +824,14 @@ export const FIELD_HELP: Record<string, string> = {
     "Per-agent state directory override. Use this for agent-owned runtime state such as sessions, auth state, and local caches.",
   "agents.members[].profile":
     "Per-agent profile directory override. Use this when multiple agents should not share profile-scoped identity or credential material.",
+  "agents.members[].surfaces":
+    "Per-agent surface exposure overrides. Use this to declare whether an agent is visible on Mattermost and which concrete bot account it should speak through on that surface.",
+  "agents.members[].surfaces.mattermost":
+    "Mattermost exposure settings for a single agent. Keep this small: it should only answer whether the agent is visible and which Mattermost accountId it maps to.",
+  "agents.members[].surfaces.mattermost.enabled":
+    "Controls whether this agent is exposed on Mattermost at all. When true, routing can derive a default Mattermost binding for the agent from accountId or the agentId-to-accountId default rule.",
+  "agents.members[].surfaces.mattermost.accountId":
+    "Optional Mattermost account override for this agent. Omit it to use the default agentId -> accountId mapping, and set it only when the speaking bot identity differs from the agent id.",
   "agents.defaults.bootstrapMaxChars":
     "Max characters of each workspace bootstrap file injected into the system prompt before truncation (default: 20000).",
   "agents.defaults.bootstrapTotalMaxChars":

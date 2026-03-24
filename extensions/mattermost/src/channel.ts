@@ -21,6 +21,10 @@ import {
   type ChannelMessageActionName,
   type ChannelPlugin,
 } from "openclaw/plugin-sdk/mattermost";
+import {
+  hasMattermostSurfaceConfig,
+  resolveMattermostRuntimeConfigRoot,
+} from "../../../src/surfaces/mattermost.js";
 import { buildPassiveProbedChannelStatusSummary } from "../../shared/channel-status-summary.js";
 import { MattermostConfigSchema } from "./config-schema.js";
 import { resolveMattermostGroupRequireMention } from "./group-mentions.js";
@@ -60,7 +64,9 @@ const mattermostMessageActions: ChannelMessageActionAdapter = {
     }
 
     // React requires per-account reactions config check
-    const actionsConfig = cfg.channels?.mattermost?.actions as { reactions?: boolean } | undefined;
+    const actionsConfig = resolveMattermostRuntimeConfigRoot(cfg)?.actions as
+      | { reactions?: boolean }
+      | undefined;
     const baseReactions = actionsConfig?.reactions;
     const hasReactionCapableAccount = enabledAccounts.some((account) => {
       const accountActions = account.config.actions as { reactions?: boolean } | undefined;
@@ -84,7 +90,7 @@ const mattermostMessageActions: ChannelMessageActionAdapter = {
   handleAction: async ({ action, params, cfg, accountId }) => {
     if (action === "react") {
       // Check reactions gate: per-account config takes precedence over base config
-      const mmBase = cfg?.channels?.mattermost as Record<string, unknown> | undefined;
+      const mmBase = resolveMattermostRuntimeConfigRoot(cfg) as Record<string, unknown> | undefined;
       const accounts = mmBase?.accounts as Record<string, Record<string, unknown>> | undefined;
       const resolvedAccountId = accountId ?? resolveDefaultMattermostAccountId(cfg);
       const acctConfig = accounts?.[resolvedAccountId];
@@ -284,7 +290,7 @@ export const mattermostPlugin: ChannelPlugin<ResolvedMattermostAccount> = {
       return resolveMattermostReplyToMode(account, kind);
     },
   },
-  reload: { configPrefixes: ["channels.mattermost"] },
+  reload: { configPrefixes: ["surfaces.mattermost", "channels.mattermost"] },
   configSchema: buildChannelConfigSchema(MattermostConfigSchema),
   config: {
     listAccountIds: (cfg) => listMattermostAccountIds(cfg),
@@ -332,12 +338,12 @@ export const mattermostPlugin: ChannelPlugin<ResolvedMattermostAccount> = {
     collectWarnings: ({ account, cfg }) => {
       return collectAllowlistProviderRestrictSendersWarnings({
         cfg,
-        providerConfigPresent: cfg.channels?.mattermost !== undefined,
+        providerConfigPresent: hasMattermostSurfaceConfig(cfg),
         configuredGroupPolicy: account.config.groupPolicy,
         surface: "Mattermost channels",
         openScope: "any member",
-        groupPolicyPath: "channels.mattermost.groupPolicy",
-        groupAllowFromPath: "channels.mattermost.groupAllowFrom",
+        groupPolicyPath: "surfaces.mattermost.defaults.groupPolicy",
+        groupAllowFromPath: "surfaces.mattermost.defaults.groupAllowFrom",
       });
     },
   },

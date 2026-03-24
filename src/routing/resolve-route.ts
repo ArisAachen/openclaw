@@ -265,6 +265,8 @@ type EvaluatedBindingsCache = {
   byChannel: Map<string, EvaluatedBindingsByChannel>;
   byChannelAccount: Map<string, EvaluatedBinding[]>;
   byChannelAccountIndex: Map<string, EvaluatedBindingsIndex>;
+  agentsRef: OpenClawConfig["agents"];
+  surfacesRef: OpenClawConfig["surfaces"];
 };
 
 const evaluatedBindingsCacheByCfg = new WeakMap<OpenClawConfig, EvaluatedBindingsCache>();
@@ -275,6 +277,8 @@ const resolvedRouteCacheByCfg = new WeakMap<
     bindingsRef: OpenClawConfig["bindings"];
     agentsRef: OpenClawConfig["agents"];
     sessionRef: OpenClawConfig["session"];
+    entrypointsRef: OpenClawConfig["entrypoints"];
+    surfacesRef: OpenClawConfig["surfaces"];
     byKey: Map<string, ResolvedAgentRoute>;
   }
 >();
@@ -485,12 +489,19 @@ function getEvaluatedBindingsForChannelAccount(
   accountId: string,
 ): EvaluatedBinding[] {
   const bindingsRef = cfg.bindings;
+  const agentsRef = cfg.agents;
+  const surfacesRef = cfg.surfaces;
   const existing = evaluatedBindingsCacheByCfg.get(cfg);
   const cache =
-    existing && existing.bindingsRef === bindingsRef
+    existing &&
+    existing.bindingsRef === bindingsRef &&
+    existing.agentsRef === agentsRef &&
+    existing.surfacesRef === surfacesRef
       ? existing
       : {
           bindingsRef,
+          agentsRef,
+          surfacesRef,
           byChannel: buildEvaluatedBindingsByChannel(cfg),
           byChannelAccount: new Map<string, EvaluatedBinding[]>(),
           byChannelAccountIndex: new Map<string, EvaluatedBindingsIndex>(),
@@ -580,7 +591,9 @@ function resolveRouteCacheForConfig(cfg: OpenClawConfig): Map<string, ResolvedAg
     existing &&
     existing.bindingsRef === cfg.bindings &&
     existing.agentsRef === cfg.agents &&
-    existing.sessionRef === cfg.session
+    existing.sessionRef === cfg.session &&
+    existing.entrypointsRef === cfg.entrypoints &&
+    existing.surfacesRef === cfg.surfaces
   ) {
     return existing.byKey;
   }
@@ -589,6 +602,8 @@ function resolveRouteCacheForConfig(cfg: OpenClawConfig): Map<string, ResolvedAg
     bindingsRef: cfg.bindings,
     agentsRef: cfg.agents,
     sessionRef: cfg.session,
+    entrypointsRef: cfg.entrypoints,
+    surfacesRef: cfg.surfaces,
     byKey,
   });
   return byKey;

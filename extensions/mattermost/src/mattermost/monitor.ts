@@ -31,6 +31,7 @@ import {
   listSkillCommandsForAgents,
   type HistoryEntry,
 } from "openclaw/plugin-sdk/mattermost";
+import { hasMattermostSurfaceConfig } from "../../../../src/surfaces/mattermost.js";
 import { getMattermostRuntime } from "../runtime.js";
 import { resolveMattermostAccount, resolveMattermostReplyToMode } from "./accounts.js";
 import {
@@ -368,13 +369,13 @@ export async function monitorMattermostProvider(opts: MonitorMattermostOpts = {}
   const botToken = opts.botToken?.trim() || account.botToken?.trim();
   if (!botToken) {
     throw new Error(
-      `Mattermost bot token missing for account "${account.accountId}" (set channels.mattermost.accounts.${account.accountId}.botToken or MATTERMOST_BOT_TOKEN for default).`,
+      `Mattermost bot token missing for account "${account.accountId}" (set surfaces.mattermost.accounts.${account.accountId}.botToken or MATTERMOST_BOT_TOKEN for default).`,
     );
   }
   const baseUrl = normalizeMattermostBaseUrl(opts.baseUrl ?? account.baseUrl);
   if (!baseUrl) {
     throw new Error(
-      `Mattermost baseUrl missing for account "${account.accountId}" (set channels.mattermost.accounts.${account.accountId}.baseUrl or MATTERMOST_URL for default).`,
+      `Mattermost baseUrl missing for account "${account.accountId}" (set surfaces.mattermost.accounts.${account.accountId}.baseUrl or MATTERMOST_URL for default).`,
     );
   }
 
@@ -418,7 +419,7 @@ export async function monitorMattermostProvider(opts: MonitorMattermostOpts = {}
         // So treat loopback callback URLs as an advisory warning only.
         if (isLoopbackHost(callbackHost) && !isLoopbackHost(mmHost)) {
           runtime.error?.(
-            `mattermost: slash commands callbackUrl resolved to ${slashCallbackUrl} (loopback) while baseUrl is ${baseUrl}. This MAY be unreachable depending on your deployment. If native slash commands don't work, set channels.mattermost.commands.callbackUrl to a URL reachable from the Mattermost server (e.g. your public reverse proxy URL).`,
+            `mattermost: slash commands callbackUrl resolved to ${slashCallbackUrl} (loopback) while baseUrl is ${baseUrl}. This MAY be unreachable depending on your deployment. If native slash commands don't work, set surfaces.mattermost.defaults.commands.callbackUrl to a URL reachable from the Mattermost server (e.g. your public reverse proxy URL).`,
           );
         }
       } catch {
@@ -541,12 +542,12 @@ export async function monitorMattermostProvider(opts: MonitorMattermostOpts = {}
     const callbackHost = new URL(callbackUrl).hostname;
     if (isLoopbackHost(callbackHost) && !isLoopbackHost(mmHost)) {
       runtime.error?.(
-        `mattermost: interactions callbackUrl resolved to ${callbackUrl} (loopback) while baseUrl is ${baseUrl}. This MAY be unreachable depending on your deployment. If button clicks don't work, set channels.mattermost.interactions.callbackBaseUrl to a URL reachable from the Mattermost server (e.g. your public reverse proxy URL).`,
+        `mattermost: interactions callbackUrl resolved to ${callbackUrl} (loopback) while baseUrl is ${baseUrl}. This MAY be unreachable depending on your deployment. If button clicks don't work, set surfaces.mattermost.defaults.interactions.callbackBaseUrl to a URL reachable from the Mattermost server (e.g. your public reverse proxy URL).`,
       );
     }
     if (!isLoopbackHost(callbackHost) && allowedInteractionSourceIps.length === 0) {
       runtime.error?.(
-        `mattermost: interactions callbackUrl resolved to ${callbackUrl} without channels.mattermost.interactions.allowedSourceIps. For safety, non-loopback callback sources will be rejected until you allowlist the Mattermost server or trusted ingress IPs.`,
+        `mattermost: interactions callbackUrl resolved to ${callbackUrl} without surfaces.mattermost.defaults.interactions.allowedSourceIps. For safety, non-loopback callback sources will be rejected until you allowlist the Mattermost server or trusted ingress IPs.`,
       );
     }
   } catch {
@@ -768,7 +769,7 @@ export async function monitorMattermostProvider(opts: MonitorMattermostOpts = {}
   const defaultGroupPolicy = resolveDefaultGroupPolicy(cfg);
   const { groupPolicy, providerMissingFallbackApplied } =
     resolveAllowlistProviderRuntimeGroupPolicy({
-      providerConfigPresent: cfg.channels?.mattermost !== undefined,
+      providerConfigPresent: hasMattermostSurfaceConfig(cfg),
       groupPolicy: account.config.groupPolicy,
       defaultGroupPolicy,
     });

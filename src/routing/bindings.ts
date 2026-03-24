@@ -3,7 +3,17 @@ import { normalizeChatChannelId } from "../channels/registry.js";
 import { listRouteBindings } from "../config/bindings.js";
 import type { OpenClawConfig } from "../config/config.js";
 import type { AgentRouteBinding } from "../config/types.agents.js";
+import { buildDerivedMattermostRouteBindings } from "../surfaces/mattermost.js";
 import { normalizeAccountId, normalizeAgentId } from "./session-key.js";
+
+type RouteBindingsCache = {
+  bindingsRef: OpenClawConfig["bindings"];
+  agentsRef: OpenClawConfig["agents"];
+  surfacesRef: OpenClawConfig["surfaces"];
+  bindings: AgentRouteBinding[];
+};
+
+const routeBindingsCacheByCfg = new WeakMap<OpenClawConfig, RouteBindingsCache>();
 
 function normalizeBindingChannelId(raw?: string | null): string | null {
   const normalized = normalizeChatChannelId(raw);
@@ -15,7 +25,26 @@ function normalizeBindingChannelId(raw?: string | null): string | null {
 }
 
 export function listBindings(cfg: OpenClawConfig): AgentRouteBinding[] {
-  return listRouteBindings(cfg);
+  const existing = routeBindingsCacheByCfg.get(cfg);
+  if (
+    existing &&
+    existing.bindingsRef === cfg.bindings &&
+    existing.agentsRef === cfg.agents &&
+    existing.surfacesRef === cfg.surfaces
+  ) {
+    return existing.bindings;
+  }
+
+  const explicitBindings = listRouteBindings(cfg);
+  const derivedBindings = buildDerivedMattermostRouteBindings(cfg, explicitBindings);
+  const bindings = [...explicitBindings, ...derivedBindings];
+  routeBindingsCacheByCfg.set(cfg, {
+    bindingsRef: cfg.bindings,
+    agentsRef: cfg.agents,
+    surfacesRef: cfg.surfaces,
+    bindings,
+  });
+  return bindings;
 }
 
 function resolveNormalizedBindingMatch(binding: AgentRouteBinding): {

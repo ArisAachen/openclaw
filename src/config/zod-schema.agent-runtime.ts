@@ -11,6 +11,7 @@ import {
   ToolsMediaSchema,
 } from "./zod-schema.core.js";
 import { sensitive } from "./zod-schema.sensitive.js";
+import { AgentSurfacesSchema } from "./zod-schema.surfaces.js";
 
 export const HeartbeatSchema = z
   .object({
@@ -768,6 +769,7 @@ export const AgentEntrySchema = z
       })
       .strict()
       .optional(),
+    surfaces: AgentSurfacesSchema,
     sandbox: AgentSandboxSchema,
     params: z.record(z.string(), z.unknown()).optional(),
     tools: AgentToolsSchema,

@@ -971,6 +971,106 @@ describe("role-based agent routing", () => {
 });
 
 describe("binding evaluation cache scalability", () => {
+  test("derives default Mattermost bindings from agents.members surfaces", () => {
+    const cfg: OpenClawConfig = {
+      agents: {
+        members: [
+          {
+            id: "product_manager",
+            surfaces: {
+              mattermost: {
+                enabled: true,
+              },
+            },
+          },
+        ],
+      },
+      surfaces: {
+        mattermost: {
+          accounts: {
+            product_manager: {
+              botToken: "tok-pm",
+              baseUrl: "https://chat.example.com",
+            },
+          },
+        },
+      },
+    };
+
+    const route = resolveGatewayUiRoute({
+      cfg,
+      channel: "mattermost",
+      accountId: "product_manager",
+      peer: { kind: "channel", id: "chan-1" },
+    });
+
+    expect(route.agentId).toBe("product_manager");
+    expect(route.matchedBy).toBe("binding.account");
+    expect(
+      routingBindings.resolveBoundAccountIdForAgent(cfg, "mattermost", "product_manager"),
+    ).toBe("product_manager");
+  });
+
+  test("explicit Mattermost bindings suppress derived default account bindings for that agent", () => {
+    const cfg = withGatewayUiEntrypoint(
+      {
+        agents: {
+          members: [
+            {
+              id: "main",
+            },
+            {
+              id: "product_manager",
+              surfaces: {
+                mattermost: {
+                  enabled: true,
+                },
+              },
+            },
+          ],
+        },
+        surfaces: {
+          mattermost: {
+            accounts: {
+              product_manager: {
+                botToken: "tok-pm",
+                baseUrl: "https://chat.example.com",
+              },
+              home: {
+                botToken: "tok-home",
+                baseUrl: "https://chat.example.com",
+              },
+            },
+          },
+        },
+        bindings: [
+          {
+            agentId: "product_manager",
+            match: {
+              channel: "mattermost",
+              accountId: "home",
+              teamId: "team-1",
+            },
+          },
+        ],
+      },
+      "main",
+    );
+
+    const route = resolveGatewayUiRoute({
+      cfg,
+      channel: "mattermost",
+      accountId: "product_manager",
+      peer: { kind: "channel", id: "chan-1" },
+    });
+
+    expect(route.agentId).toBe("main");
+    expect(route.matchedBy).toBe("entrypoint");
+    expect(
+      routingBindings.resolveBoundAccountIdForAgent(cfg, "mattermost", "product_manager"),
+    ).toBe("home");
+  });
+
   test("does not rescan full bindings after channel/account cache rollover (#36915)", () => {
     const bindingCount = 2_205;
     const cfg: OpenClawConfig = {
