@@ -150,6 +150,7 @@ describe("buildInboundMetaSystemPrompt", () => {
     } as TemplateContext);
 
     const payload = parseInboundMetaPayload(prompt);
+    expect(prompt).toContain("[[action_plan:");
     expect(payload["collaboration"]).toEqual({
       surface: "mattermost",
       entrypoint: "message",

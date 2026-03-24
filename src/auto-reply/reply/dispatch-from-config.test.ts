@@ -164,6 +164,24 @@ function createDispatcher(): ReplyDispatcher {
   };
 }
 
+function buildCollaborationContextOverrides(
+  overrides: Partial<NonNullable<MsgContext["CollaborationContext"]>> = {},
+): Pick<MsgContext, "CollaborationContext"> {
+  return {
+    CollaborationContext: {
+      surface: "mattermost",
+      entrypoint: "message",
+      sessionId: "mattermost:team:alpha:channel:proj",
+      interactionKind: "group_message",
+      currentAgent: "product_manager",
+      availableAgents: ["product_manager", "architect"],
+      explicitMentions: ["product_manager"],
+      semanticReferences: [],
+      ...overrides,
+    },
+  };
+}
+
 function setNoAbort() {
   mocks.tryFastAbortFromMessage.mockResolvedValue(noAbortResult);
 }
@@ -1904,5 +1922,113 @@ describe("dispatchReplyFromConfig", () => {
     await dispatchReplyFromConfig({ ctx, cfg: emptyConfig, dispatcher, replyResolver });
     expect(blockReplySentTexts).not.toContain("Reasoning:\n_thinking..._");
     expect(blockReplySentTexts).toContain("The answer is 42");
+  });
+
+  it("skips group turns that are not woken by collaboration policy", async () => {
+    setNoAbort();
+    const dispatcher = createDispatcher();
+    const cfg = {
+      collaboration: {
+        groupWakePolicy: "explicit_mention_only",
+      },
+    } as OpenClawConfig;
+    const ctx = buildTestCtx({
+      ChatType: "group",
+      Provider: "mattermost",
+      Surface: "mattermost",
+      From: "mattermost:channel:proj",
+      To: "channel:proj",
+      ...buildCollaborationContextOverrides({
+        explicitMentions: [],
+        semanticReferences: ["architect"],
+      }),
+    });
+    const replyResolver = vi.fn(async () => ({ text: "hi" }) as ReplyPayload);
+
+    await dispatchReplyFromConfig({ ctx, cfg, dispatcher, replyResolver });
+
+    expect(replyResolver).not.toHaveBeenCalled();
+    expect(dispatcher.sendFinalReply).not.toHaveBeenCalled();
+  });
+
+  it("applies public mention delivery from collaboration action plans", async () => {
+    setNoAbort();
+    const dispatcher = createDispatcher();
+    const cfg = {
+      collaboration: {
+        agentToAgentTransport: "public_mention",
+      },
+    } as OpenClawConfig;
+    const ctx = buildTestCtx({
+      ChatType: "group",
+      Provider: "mattermost",
+      Surface: "mattermost",
+      From: "mattermost:channel:proj",
+      To: "channel:proj",
+      ...buildCollaborationContextOverrides({
+        semanticReferences: ["architect"],
+        GroupAgentMentions: [
+          {
+            agentId: "product_manager",
+            publicMention: "@产品经理",
+            displayName: "产品经理",
+          },
+          {
+            agentId: "architect",
+            publicMention: "@架构师",
+            displayName: "架构师",
+          },
+        ],
+      }),
+    });
+    const replyResolver = async () =>
+      ({
+        text: "请看一下这个方案",
+        channelData: {
+          collaboration: {
+            actionPlan: {
+              type: "collaborate",
+              owner: "product_manager",
+              targetAgentId: "architect",
+            },
+          },
+        },
+      }) satisfies ReplyPayload;
+
+    await dispatchReplyFromConfig({ ctx, cfg, dispatcher, replyResolver });
+
+    expect(dispatcher.sendFinalReply).toHaveBeenCalledWith({
+      text: "@架构师\n请看一下这个方案",
+    });
+  });
+
+  it("suppresses final replies when collaboration action plan resolves to noop", async () => {
+    setNoAbort();
+    const dispatcher = createDispatcher();
+    const ctx = buildTestCtx({
+      ChatType: "group",
+      Provider: "mattermost",
+      Surface: "mattermost",
+      From: "mattermost:channel:proj",
+      To: "channel:proj",
+      ...buildCollaborationContextOverrides(),
+    });
+    const replyResolver = async () =>
+      ({
+        text: "这条回复不应该发出",
+        channelData: {
+          collaboration: {
+            actionPlan: {
+              type: "noop",
+              owner: "product_manager",
+              replyMode: "no_reply",
+            },
+          },
+        },
+      }) satisfies ReplyPayload;
+
+    await dispatchReplyFromConfig({ ctx, cfg: emptyConfig, dispatcher, replyResolver });
+
+    expect(dispatcher.sendFinalReply).not.toHaveBeenCalled();
   });
 });

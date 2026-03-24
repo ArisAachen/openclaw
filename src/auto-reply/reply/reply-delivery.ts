@@ -31,6 +31,7 @@ export function normalizeReplyPayloadDirectives(params: {
     ? parseReplyDirectives(sourceText, {
         currentMessageId: params.currentMessageId,
         silentToken,
+        parseActionPlan: parseMode === "always",
       })
     : undefined;
 
@@ -41,6 +42,29 @@ export function normalizeReplyPayloadDirectives(params: {
 
   const mediaUrls = params.payload.mediaUrls ?? parsed?.mediaUrls;
   const mediaUrl = params.payload.mediaUrl ?? parsed?.mediaUrl ?? mediaUrls?.[0];
+  const payloadChannelData =
+    params.payload.channelData &&
+    typeof params.payload.channelData === "object" &&
+    !Array.isArray(params.payload.channelData)
+      ? params.payload.channelData
+      : undefined;
+  const collaborationChannelData =
+    payloadChannelData?.collaboration &&
+    typeof payloadChannelData.collaboration === "object" &&
+    !Array.isArray(payloadChannelData.collaboration)
+      ? (payloadChannelData.collaboration as Record<string, unknown>)
+      : undefined;
+  const shouldInjectActionPlan =
+    parsed?.actionPlan !== undefined && collaborationChannelData?.actionPlan === undefined;
+  const channelData = shouldInjectActionPlan
+    ? {
+        ...payloadChannelData,
+        collaboration: {
+          ...collaborationChannelData,
+          actionPlan: parsed?.actionPlan,
+        },
+      }
+    : params.payload.channelData;
 
   return {
     payload: {
@@ -48,6 +72,7 @@ export function normalizeReplyPayloadDirectives(params: {
       text,
       mediaUrls,
       mediaUrl,
+      channelData,
       replyToId: params.payload.replyToId ?? parsed?.replyToId,
       replyToTag: params.payload.replyToTag || parsed?.replyToTag,
       replyToCurrent: params.payload.replyToCurrent || parsed?.replyToCurrent,

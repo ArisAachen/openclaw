@@ -30,6 +30,10 @@ import { getReplyFromConfig } from "../reply.js";
 import type { FinalizedMsgContext } from "../templating.js";
 import type { GetReplyOptions, ReplyPayload } from "../types.js";
 import { formatAbortReplyText, tryFastAbortFromMessage } from "./abort.js";
+import {
+  applyCollaborationDeliveryToReplyPayload,
+  resolveCollaborationDispatchState,
+} from "./collaboration-dispatch.js";
 import { shouldBypassAcpDispatchForCommand, tryDispatchAcpReply } from "./dispatch-acp.js";
 import { shouldSkipDuplicateInbound } from "./inbound-dedupe.js";
 import type { ReplyDispatcher, ReplyDispatchKind } from "./reply-dispatcher.js";
@@ -183,6 +187,11 @@ export async function dispatchReplyFromConfig(params: {
     ctx.MessageSidFull ?? ctx.MessageSid ?? ctx.MessageSidFirst ?? ctx.MessageSidLast;
   const hookContext = deriveInboundMessageHookContext(ctx, { messageId: messageIdForHook });
   const { isGroup, groupId } = hookContext;
+  const collaborationState = resolveCollaborationDispatchState({
+    cfg,
+    ctx,
+    hasActiveOwner: Boolean(sessionStoreEntry.entry),
+  });
 
   // Trigger plugin hooks (fire-and-forget)
   if (hookRunner?.hasHooks("message_received")) {
@@ -206,6 +215,11 @@ export async function dispatchReplyFromConfig(params: {
       ),
       "dispatch-from-config: message_received internal hook failed",
     );
+  }
+
+  if (collaborationState && !collaborationState.routing.shouldHandle) {
+    recordProcessed("skipped", { reason: "collaboration_not_woken" });
+    return { queuedFinal: false, counts: dispatcher.getQueuedCounts() };
   }
 
   // Check if we should route replies to originating channel instead of dispatcher.
@@ -498,13 +512,24 @@ export async function dispatchReplyFromConfig(params: {
     let queuedFinal = false;
     let routedFinalCount = 0;
     for (const reply of replies) {
+      const collaborationReply = collaborationState
+        ? applyCollaborationDeliveryToReplyPayload({
+            cfg,
+            ctx,
+            payload: reply,
+            state: collaborationState,
+          })
+        : reply;
+      if (!collaborationReply) {
+        continue;
+      }
       // Suppress reasoning payloads from channel delivery — channels using this
       // generic dispatch path do not have a dedicated reasoning lane.
-      if (shouldSuppressReasoningPayload(reply)) {
+      if (shouldSuppressReasoningPayload(collaborationReply)) {
         continue;
       }
       const ttsReply = await maybeApplyTtsToPayload({
-        payload: reply,
+        payload: collaborationReply,
         cfg,
         channel: ttsChannel,
         kind: "final",
