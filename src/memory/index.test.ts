@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { resolveSessionTranscriptsDirForAgent } from "../config/sessions/paths.js";
 import { getMemorySearchManager, type MemoryIndexManager } from "./index.js";
 import "./test-runtime-mocks.js";
 
@@ -219,7 +220,7 @@ describe("memory index", () => {
             experimental: { sessionMemory: params.sessionMemory ?? false },
           },
         },
-        list: [{ id: "main", default: true }],
+        members: [{ id: "main" }],
       },
     };
   }
@@ -408,16 +409,15 @@ describe("memory index", () => {
 
   it("reindexes sessions when source config adds sessions to an existing index", async () => {
     const stateDir = sourceChangeStateDir;
-    const sessionDir = path.join(stateDir, "agents", "main", "sessions");
+    const previousStateDir = process.env.OPENCLAW_STATE_DIR;
+    process.env.OPENCLAW_STATE_DIR = stateDir;
+    const sessionDir = resolveSessionTranscriptsDirForAgent("main");
     await fs.rm(stateDir, { recursive: true, force: true });
     await fs.mkdir(sessionDir, { recursive: true });
     await fs.writeFile(
       path.join(sessionDir, "session-source-change.jsonl"),
       `${sourceChangeSessionLogLines}\n`,
     );
-
-    const previousStateDir = process.env.OPENCLAW_STATE_DIR;
-    process.env.OPENCLAW_STATE_DIR = stateDir;
 
     const firstCfg = createCfg({
       storePath: indexSourceChangePath,
@@ -463,12 +463,12 @@ describe("memory index", () => {
 
   it("targets explicit session files during post-compaction sync", async () => {
     const stateDir = path.join(fixtureRoot, `state-targeted-${randomUUID()}`);
-    const sessionDir = path.join(stateDir, "agents", "main", "sessions");
-    const firstSessionPath = path.join(sessionDir, "targeted-first.jsonl");
-    const secondSessionPath = path.join(sessionDir, "targeted-second.jsonl");
     const storePath = path.join(workspaceDir, `index-targeted-${randomUUID()}.sqlite`);
     const previousStateDir = process.env.OPENCLAW_STATE_DIR;
     process.env.OPENCLAW_STATE_DIR = stateDir;
+    const sessionDir = resolveSessionTranscriptsDirForAgent("main");
+    const firstSessionPath = path.join(sessionDir, "targeted-first.jsonl");
+    const secondSessionPath = path.join(sessionDir, "targeted-second.jsonl");
 
     await fs.mkdir(sessionDir, { recursive: true });
     await fs.writeFile(
@@ -556,12 +556,12 @@ describe("memory index", () => {
 
   it("preserves unrelated dirty sessions after targeted post-compaction sync", async () => {
     const stateDir = path.join(fixtureRoot, `state-targeted-dirty-${randomUUID()}`);
-    const sessionDir = path.join(stateDir, "agents", "main", "sessions");
-    const firstSessionPath = path.join(sessionDir, "targeted-dirty-first.jsonl");
-    const secondSessionPath = path.join(sessionDir, "targeted-dirty-second.jsonl");
     const storePath = path.join(workspaceDir, `index-targeted-dirty-${randomUUID()}.sqlite`);
     const previousStateDir = process.env.OPENCLAW_STATE_DIR;
     process.env.OPENCLAW_STATE_DIR = stateDir;
+    const sessionDir = resolveSessionTranscriptsDirForAgent("main");
+    const firstSessionPath = path.join(sessionDir, "targeted-dirty-first.jsonl");
+    const secondSessionPath = path.join(sessionDir, "targeted-dirty-second.jsonl");
 
     await fs.mkdir(sessionDir, { recursive: true });
     await fs.writeFile(
@@ -664,11 +664,11 @@ describe("memory index", () => {
 
   it("queues targeted session sync when another sync is already in progress", async () => {
     const stateDir = path.join(fixtureRoot, `state-targeted-queued-${randomUUID()}`);
-    const sessionDir = path.join(stateDir, "agents", "main", "sessions");
-    const sessionPath = path.join(sessionDir, "targeted-queued.jsonl");
     const storePath = path.join(workspaceDir, `index-targeted-queued-${randomUUID()}.sqlite`);
     const previousStateDir = process.env.OPENCLAW_STATE_DIR;
     process.env.OPENCLAW_STATE_DIR = stateDir;
+    const sessionDir = resolveSessionTranscriptsDirForAgent("main");
+    const sessionPath = path.join(sessionDir, "targeted-queued.jsonl");
 
     await fs.mkdir(sessionDir, { recursive: true });
     await fs.writeFile(
@@ -760,11 +760,11 @@ describe("memory index", () => {
 
   it("runs a full reindex after fallback activates during targeted sync", async () => {
     const stateDir = path.join(fixtureRoot, `state-targeted-fallback-${randomUUID()}`);
-    const sessionDir = path.join(stateDir, "agents", "main", "sessions");
-    const sessionPath = path.join(sessionDir, "targeted-fallback.jsonl");
     const storePath = path.join(workspaceDir, `index-targeted-fallback-${randomUUID()}.sqlite`);
     const previousStateDir = process.env.OPENCLAW_STATE_DIR;
     process.env.OPENCLAW_STATE_DIR = stateDir;
+    const sessionDir = resolveSessionTranscriptsDirForAgent("main");
+    const sessionPath = path.join(sessionDir, "targeted-fallback.jsonl");
 
     await fs.mkdir(sessionDir, { recursive: true });
     await fs.writeFile(

@@ -87,6 +87,7 @@ vi.mock("node:child_process", async (importOriginal) => {
 
 import { spawn as mockedSpawn } from "node:child_process";
 import type { OpenClawConfig } from "../config/config.js";
+import { resolveSessionTranscriptsDirForAgent } from "../config/sessions/paths.js";
 import { resolveMemoryBackendConfig } from "./backend-config.js";
 import { QmdMemoryManager } from "./qmd-manager.js";
 import { requireNodeSqlite } from "./sqlite.js";
@@ -148,7 +149,7 @@ describe("QmdMemoryManager", () => {
     // install explicit shim fixtures inline.
     cfg = {
       agents: {
-        list: [{ id: agentId, default: true, workspace: workspaceDir }],
+        members: [{ id: agentId, workspace: workspaceDir }],
       },
       memory: {
         backend: "qmd",
@@ -331,8 +332,8 @@ describe("QmdMemoryManager", () => {
     cfg = {
       ...cfg,
       agents: {
-        list: [
-          { id: agentId, default: true, workspace: workspaceDir },
+        members: [
+          { id: agentId, workspace: workspaceDir },
           { id: devAgentId, workspace: devWorkspaceDir },
         ],
       },
@@ -2240,7 +2241,7 @@ describe("QmdMemoryManager", () => {
   });
 
   it("reuses exported session markdown files when inputs are unchanged", async () => {
-    const sessionsDir = path.join(stateDir, "agents", agentId, "sessions");
+    const sessionsDir = resolveSessionTranscriptsDirForAgent(agentId);
     await fs.mkdir(sessionsDir, { recursive: true });
     const sessionFile = path.join(sessionsDir, "session-1.jsonl");
     const exportFile = path.join(stateDir, "agents", agentId, "qmd", "sessions", "session-1.md");

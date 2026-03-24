@@ -52,7 +52,7 @@ describe("memory manager sync failures", () => {
             sync: { watch: true, watchDebounceMs: 1, onSessionStart: false, onSearch: false },
           },
         },
-        list: [{ id: "main", default: true }],
+        members: [{ id: "main" }],
       },
     } as OpenClawConfig;
 

@@ -76,7 +76,7 @@ describe("memory watcher config", () => {
     return {
       agents: {
         defaults,
-        list: [{ id: "main", default: true }],
+        members: [{ id: "main" }],
       },
     } as OpenClawConfig;
   }

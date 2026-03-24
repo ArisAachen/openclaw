@@ -21,7 +21,7 @@ const fx = installEmbeddingManagerFixture({
           query: { minScore: 0, hybrid: { enabled: false } },
         },
       },
-      list: [{ id: "main", default: true }],
+      members: [{ id: "main" }],
     },
   }),
 });

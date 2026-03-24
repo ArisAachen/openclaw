@@ -61,7 +61,7 @@ describe("memory manager cache hydration", () => {
             sync: { watch: false, onSessionStart: false, onSearch: false },
           },
         },
-        list: [{ id: "main", default: true }],
+        members: [{ id: "main" }],
       },
     } as OpenClawConfig;
   }

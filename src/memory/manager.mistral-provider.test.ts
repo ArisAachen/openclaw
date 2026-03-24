@@ -53,7 +53,7 @@ function buildConfig(params: {
           query: { minScore: 0, hybrid: { enabled: false } },
         },
       },
-      list: [{ id: "main", default: true }],
+      members: [{ id: "main" }],
     },
   } as OpenClawConfig;
 }

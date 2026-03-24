@@ -55,7 +55,7 @@ describe("resolveMemoryBackendConfig", () => {
     const cfg = {
       agents: {
         defaults: { workspace: "/workspace/root" },
-        list: [{ id: "main", workspace: "/workspace/root" }],
+        members: [{ id: "main", workspace: "/workspace/root" }],
       },
       memory: {
         backend: "qmd",
@@ -81,8 +81,8 @@ describe("resolveMemoryBackendConfig", () => {
     const cfg = {
       agents: {
         defaults: { workspace: "/workspace/root" },
-        list: [
-          { id: "main", default: true, workspace: "/workspace/root" },
+        members: [
+          { id: "main", workspace: "/workspace/root" },
           { id: "dev", workspace: "/workspace/dev" },
         ],
       },

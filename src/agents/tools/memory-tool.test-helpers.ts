@@ -7,7 +7,7 @@ export function asOpenClawConfig(config: Partial<OpenClawConfig>): OpenClawConfi
 }
 
 export function createDefaultMemoryToolConfig(): OpenClawConfig {
-  return asOpenClawConfig({ agents: { list: [{ id: "main", default: true }] } });
+  return asOpenClawConfig({ agents: { members: [{ id: "main" }] } });
 }
 
 export function createMemorySearchToolOrThrow(params?: {
@@ -38,7 +38,7 @@ export function createAutoCitationsMemorySearchTool(agentSessionKey: string) {
   return createMemorySearchToolOrThrow({
     config: asOpenClawConfig({
       memory: { citations: "auto" },
-      agents: { list: [{ id: "main", default: true }] },
+      agents: { members: [{ id: "main" }] },
     }),
     agentSessionKey,
   });

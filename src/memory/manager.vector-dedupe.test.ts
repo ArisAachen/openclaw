@@ -63,7 +63,7 @@ describe("memory vector dedupe", () => {
             cache: { enabled: false },
           },
         },
-        list: [{ id: "main", default: true }],
+        members: [{ id: "main" }],
       },
     } as OpenClawConfig;
 

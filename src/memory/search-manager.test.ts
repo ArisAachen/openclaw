@@ -120,7 +120,7 @@ type SearchManager = NonNullable<SearchManagerResult["manager"]>;
 function createQmdCfg(agentId: string): OpenClawConfig {
   return {
     memory: { backend: "qmd", qmd: {} },
-    agents: { list: [{ id: agentId, default: true, workspace: "/tmp/workspace" }] },
+    agents: { members: [{ id: agentId, workspace: "/tmp/workspace" }] },
   };
 }
 

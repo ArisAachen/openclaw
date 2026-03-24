@@ -37,7 +37,7 @@ describe("memory search async sync", () => {
             remote: { batch: { enabled: false, wait: false } },
           },
         },
-        list: [{ id: "main", default: true }],
+        members: [{ id: "main" }],
       },
     }) as OpenClawConfig;
 

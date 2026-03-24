@@ -6,6 +6,7 @@ import { useFastShortTimeouts } from "../../test/helpers/fast-short-timeouts.js"
 import type { OpenClawConfig } from "../config/config.js";
 import { getMemorySearchManager, type MemoryIndexManager } from "./index.js";
 import { createOpenAIEmbeddingProviderMock } from "./test-embeddings-mock.js";
+import { mockPublicPinnedHostname } from "./test-helpers/ssrf.js";
 import "./test-runtime-mocks.js";
 
 const embedBatch = vi.fn(async (_texts: string[]) => [] as number[][]);
@@ -111,7 +112,7 @@ describe("memory indexing with OpenAI batches", () => {
             remote: { batch: { enabled: true, wait: true, pollIntervalMs: 1 } },
           },
         },
-        list: [{ id: "main", default: true }],
+        members: [{ id: "main" }],
       },
     } as OpenClawConfig;
   }
@@ -168,6 +169,7 @@ describe("memory indexing with OpenAI batches", () => {
 
   it("uses OpenAI batch uploads when enabled", async () => {
     const restoreTimeouts = useFastShortTimeouts();
+    const pinnedHostnameSpy = mockPublicPinnedHostname();
     const content = ["hello", "from", "batch"].join("\n\n");
     await fs.writeFile(path.join(memoryDir, "2026-01-07.md"), content);
 
@@ -194,12 +196,14 @@ describe("memory indexing with OpenAI batches", () => {
       expect(fetchMock).toHaveBeenCalled();
       expect(labels.some((label) => label.toLowerCase().includes("batch"))).toBe(true);
     } finally {
+      pinnedHostnameSpy.mockRestore();
       restoreTimeouts();
     }
   });
 
   it("retries OpenAI batch create on transient failures", async () => {
     const restoreTimeouts = useFastShortTimeouts();
+    const pinnedHostnameSpy = mockPublicPinnedHostname();
     const content = ["retry", "the", "batch"].join("\n\n");
     await fs.writeFile(path.join(memoryDir, "2026-01-08.md"), content);
 
@@ -227,12 +231,14 @@ describe("memory indexing with OpenAI batches", () => {
       expect(status.chunks).toBeGreaterThan(0);
       expect(state.batchCreates).toBe(2);
     } finally {
+      pinnedHostnameSpy.mockRestore();
       restoreTimeouts();
     }
   });
 
   it("tracks batch failures, resets on success, and disables after repeated failures", async () => {
     const restoreTimeouts = useFastShortTimeouts();
+    const pinnedHostnameSpy = mockPublicPinnedHostname();
     const memoryFile = path.join(memoryDir, "2026-01-09.md");
     await fs.writeFile(memoryFile, ["flaky", "batch"].join("\n\n"));
     let mtimeMs = Date.now();
@@ -315,6 +321,7 @@ describe("memory indexing with OpenAI batches", () => {
       expect(fetchMock.mock.calls.length).toBe(fetchCalls);
       expect(embedBatch).toHaveBeenCalled();
     } finally {
+      pinnedHostnameSpy.mockRestore();
       restoreTimeouts();
     }
   });
