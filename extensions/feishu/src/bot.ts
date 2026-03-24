@@ -1386,7 +1386,9 @@ export async function handleFeishuMessage(params: {
           ?.strategy || "parallel";
       const activeAgentId =
         ctx.mentionedBot || !requireMention ? normalizeAgentId(route.agentId) : null;
-      const agentIds = (cfg.agents?.list ?? []).map((a: { id: string }) => normalizeAgentId(a.id));
+      const agentIds = (cfg.agents?.members ?? []).map((a: { id: string }) =>
+        normalizeAgentId(a.id),
+      );
       const hasKnownAgents = agentIds.length > 0;
 
       log(
@@ -1396,7 +1398,7 @@ export async function handleFeishuMessage(params: {
       const dispatchForAgent = async (agentId: string) => {
         if (hasKnownAgents && !agentIds.includes(normalizeAgentId(agentId))) {
           log(
-            `feishu[${account.accountId}]: broadcast agent ${agentId} not found in agents.list; skipping`,
+            `feishu[${account.accountId}]: broadcast agent ${agentId} not found in agents.members; skipping`,
           );
           return;
         }

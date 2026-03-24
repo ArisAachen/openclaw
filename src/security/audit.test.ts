@@ -10,7 +10,7 @@ import {
   collectPluginsCodeSafetyFindings,
 } from "./audit-extra.js";
 import type { SecurityAuditOptions, SecurityAuditReport } from "./audit.js";
-import { runSecurityAudit } from "./audit.js";
+import { runSecurityAudit as runSecurityAuditBase } from "./audit.js";
 import * as skillScanner from "./skill-scanner.js";
 
 const isWindows = process.platform === "win32";
@@ -143,6 +143,42 @@ function successfulProbeResult(url: string) {
     presence: null,
     configSnapshot: null,
   };
+}
+
+const DEFAULT_AUDIT_WORKSPACE_DIR = path.join(os.tmpdir(), "openclaw-security-audit-workspace");
+
+function hasConfiguredAuditWorkspace(cfg: OpenClawConfig): boolean {
+  if (typeof cfg.agents?.defaults?.workspace === "string" && cfg.agents.defaults.workspace.trim()) {
+    return true;
+  }
+  return Boolean(
+    cfg.agents?.members?.some(
+      (entry) => typeof entry?.workspace === "string" && entry.workspace.trim(),
+    ),
+  );
+}
+
+function withAuditWorkspace(cfg: OpenClawConfig): OpenClawConfig {
+  if (hasConfiguredAuditWorkspace(cfg)) {
+    return cfg;
+  }
+  return {
+    ...cfg,
+    agents: {
+      ...cfg.agents,
+      defaults: {
+        ...cfg.agents?.defaults,
+        workspace: DEFAULT_AUDIT_WORKSPACE_DIR,
+      },
+    },
+  };
+}
+
+async function runSecurityAudit(opts: SecurityAuditOptions): Promise<SecurityAuditReport> {
+  return await runSecurityAuditBase({
+    ...opts,
+    config: withAuditWorkspace(opts.config),
+  });
 }
 
 async function audit(
@@ -466,7 +502,7 @@ description: test skill
                 mode: "off",
               },
             },
-            list: [
+            members: [
               {
                 id: "ops",
                 tools: {
@@ -504,7 +540,7 @@ description: test skill
             },
           },
           agents: {
-            list: [
+            members: [
               {
                 id: "ops",
                 tools: {
@@ -532,7 +568,7 @@ description: test skill
             },
           },
           agents: {
-            list: [
+            members: [
               {
                 id: "ops",
                 tools: {
@@ -575,7 +611,7 @@ description: test skill
         },
       },
       agents: {
-        list: [
+        members: [
           {
             id: "ops",
             tools: {
@@ -595,7 +631,7 @@ description: test skill
     expect(finding?.severity).toBe("warn");
     expect(finding?.detail).toContain(riskyGlobalTrustedDirs[0]);
     expect(finding?.detail).toContain(riskyGlobalTrustedDirs[1]);
-    expect(finding?.detail).toContain("agents.list.ops.tools.exec");
+    expect(finding?.detail).toContain("agents.members.ops.tools.exec");
   });
 
   it("does not warn for non-risky absolute safeBinTrustedDirs entries", async () => {
@@ -1029,7 +1065,7 @@ description: test skill
                 docker: { image: "ghcr.io/example/sandbox:latest" },
               },
             },
-            list: [{ id: "ops", sandbox: { mode: "all" } }],
+            members: [{ id: "ops", sandbox: { mode: "all" } }],
           },
         },
         expectedPresent: false,
@@ -1283,7 +1319,7 @@ description: test skill
         profile: "minimal",
       },
       agents: {
-        list: [
+        members: [
           {
             id: "owner",
             tools: { profile: "full" },

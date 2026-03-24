@@ -40,7 +40,7 @@ function makeModelSwitchConfig(home: string) {
   });
 }
 
-function makeMoonshotConfig(home: string, storePath: string) {
+function makeMoonshotConfig(home: string) {
   return {
     agents: {
       defaults: {
@@ -63,22 +63,17 @@ function makeMoonshotConfig(home: string, storePath: string) {
         },
       },
     },
-    session: { store: storePath },
   } as unknown as OpenClawConfig;
 }
 
 describe("directive behavior", () => {
   installDirectiveBehaviorE2EHooks();
 
-  async function runMoonshotModelDirective(params: {
-    home: string;
-    storePath: string;
-    body: string;
-  }) {
+  async function runMoonshotModelDirective(params: { home: string; body: string }) {
     return await getReplyFromConfig(
       { Body: params.body, From: "+1222", To: "+1222", CommandAuthorized: true },
       {},
-      makeMoonshotConfig(params.home, params.storePath),
+      makeMoonshotConfig(params.home),
     );
   }
 
@@ -97,12 +92,11 @@ describe("directive behavior", () => {
 
   it("supports unambiguous fuzzy model matches across /model forms", async () => {
     await withTempHome(async (home) => {
-      const storePath = path.join(home, "sessions.json");
+      const storePath = sessionStorePath(home);
 
       for (const body of ["/model kimi", "/model kimi-k2-0905-preview", "/model moonshot/kimi"]) {
         const res = await runMoonshotModelDirective({
           home,
-          storePath,
           body,
         });
         expectMoonshotSelectionFromResponse({ response: res, storePath });
@@ -115,7 +109,6 @@ describe("directive behavior", () => {
       for (const testCase of [
         {
           body: "/model minimax",
-          storePath: path.join(home, "sessions-global-fuzzy.json"),
           config: {
             agents: {
               defaults: {
@@ -149,7 +142,6 @@ describe("directive behavior", () => {
         },
         {
           body: "/model minimax/m2.5",
-          storePath: path.join(home, "sessions-provider-fuzzy.json"),
           config: {
             agents: {
               defaults: {
@@ -181,12 +173,9 @@ describe("directive behavior", () => {
         await getReplyFromConfig(
           { Body: testCase.body, From: "+1222", To: "+1222", CommandAuthorized: true },
           {},
-          {
-            ...testCase.config,
-            session: { store: testCase.storePath },
-          } as unknown as OpenClawConfig,
+          testCase.config as unknown as OpenClawConfig,
         );
-        assertModelSelection(testCase.storePath);
+        assertModelSelection(sessionStorePath(home));
       }
       expect(runEmbeddedPiAgent).not.toHaveBeenCalled();
     });
@@ -227,7 +216,6 @@ describe("directive behavior", () => {
               },
             },
           },
-          session: { store: storePath },
         },
       );
 
@@ -243,7 +231,7 @@ describe("directive behavior", () => {
   it("stores auth profile overrides on /model directive", async () => {
     await withTempHome(async (home) => {
       const storePath = sessionStorePath(home);
-      const authDir = path.join(home, ".openclaw", "agents", "main", "agent");
+      const authDir = path.join(home, ".openclaw", "agents", "state", "main");
       await fs.mkdir(authDir, { recursive: true, mode: 0o700 });
       await fs.writeFile(
         path.join(authDir, "auth-profiles.json"),

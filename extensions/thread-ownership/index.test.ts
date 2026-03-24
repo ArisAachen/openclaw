@@ -7,7 +7,7 @@ describe("thread-ownership plugin", () => {
     pluginConfig: {},
     config: {
       agents: {
-        list: [{ id: "test-agent", default: true, identity: { name: "TestBot" } }],
+        members: [{ id: "test-agent", identity: { name: "TestBot" } }],
       },
     },
     id: "thread-ownership",

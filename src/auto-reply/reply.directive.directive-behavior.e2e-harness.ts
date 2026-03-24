@@ -2,12 +2,11 @@ import path from "node:path";
 import { afterEach, beforeEach, expect, vi } from "vitest";
 import { withTempHome as withTempHomeBase } from "../../test/helpers/temp-home.js";
 import { loadModelCatalog } from "../agents/model-catalog.js";
-import { runEmbeddedPiAgent } from "../agents/pi-embedded.js";
 import { loadSessionStore } from "../config/sessions.js";
 import { runEmbeddedPiAgentMock } from "./reply.directive.directive-behavior.e2e-mocks.js";
 
 export { loadModelCatalog } from "../agents/model-catalog.js";
-export { runEmbeddedPiAgent } from "../agents/pi-embedded.js";
+export const runEmbeddedPiAgent = runEmbeddedPiAgentMock;
 
 export const MAIN_SESSION_KEY = "agent:main:main";
 
@@ -48,7 +47,7 @@ export function makeEmbeddedTextResult(text = "done") {
 }
 
 export function mockEmbeddedTextResult(text = "done") {
-  vi.mocked(runEmbeddedPiAgent).mockResolvedValue(makeEmbeddedTextResult(text));
+  runEmbeddedPiAgentMock.mockResolvedValue(makeEmbeddedTextResult(text));
 }
 
 export async function withTempHome<T>(fn: (home: string) => Promise<T>): Promise<T> {
@@ -67,7 +66,7 @@ export async function withTempHome<T>(fn: (home: string) => Promise<T>): Promise
 }
 
 export function sessionStorePath(home: string): string {
-  return path.join(home, "sessions.json");
+  return path.join(home, ".openclaw", "agents", "state", "main", "sessions", "sessions.json");
 }
 
 export function makeWhatsAppDirectiveConfig(
@@ -83,7 +82,6 @@ export function makeWhatsAppDirectiveConfig(
       },
     },
     channels: { whatsapp: { allowFrom: ["*"] } },
-    session: { store: sessionStorePath(home) },
     ...extra,
   };
 }
@@ -110,7 +108,6 @@ export function makeElevatedDirectiveConfig(home: string) {
         },
       },
       channels: { whatsapp: { allowFrom: ["+1222"] } },
-      session: { store: sessionStorePath(home) },
     },
   );
 }
@@ -124,6 +121,18 @@ export function assertModelSelection(
   expect(entry).toBeDefined();
   expect(entry?.modelOverride).toBe(selection.model);
   expect(entry?.providerOverride).toBe(selection.provider);
+}
+
+export function loadPrimarySessionEntry(storePath: string) {
+  const store = loadSessionStore(storePath);
+  const [sessionKey, entry] = Object.entries(store)[0] ?? [];
+  expect(sessionKey).toBeTruthy();
+  expect(entry).toBeDefined();
+  return {
+    store,
+    sessionKey,
+    entry,
+  };
 }
 
 export function assertElevatedOffStatusReply(text: string | undefined) {
@@ -151,7 +160,7 @@ export function makeRestrictedElevatedDisabledConfig(home: string) {
         model: "anthropic/claude-opus-4-5",
         workspace: path.join(home, "openclaw"),
       },
-      list: [
+      members: [
         {
           id: "restricted",
           tools: {
@@ -166,6 +175,5 @@ export function makeRestrictedElevatedDisabledConfig(home: string) {
       },
     },
     channels: { whatsapp: { allowFrom: ["+1222"] } },
-    session: { store: path.join(home, "sessions.json") },
   } as const;
 }

@@ -630,12 +630,12 @@ export async function collectPluginsTrustFindings(params: {
         agentId?: string;
         tools?: AgentToolsConfig;
       }> = [{ label: "default" }];
-      for (const entry of params.cfg.agents?.list ?? []) {
+      for (const entry of params.cfg.agents?.members ?? []) {
         if (!entry || typeof entry !== "object" || typeof entry.id !== "string") {
           continue;
         }
         contexts.push({
-          label: `agents.list.${entry.id}`,
+          label: `agents.members.${entry.id}`,
           agentId: entry.id,
           tools: entry.tools,
         });

@@ -24,7 +24,7 @@ export function collectWorkspaceDirs(cfg: OpenClawConfig | undefined): string[] 
   if (typeof defaults?.workspace === "string" && defaults.workspace.trim()) {
     dirs.add(resolveUserPath(defaults.workspace));
   }
-  const list = Array.isArray(cfg?.agents?.list) ? cfg?.agents?.list : [];
+  const list = Array.isArray(cfg?.agents?.members) ? cfg?.agents?.members : [];
   for (const agent of list) {
     const workspace = (agent as { workspace?: unknown }).workspace;
     if (typeof workspace === "string" && workspace.trim()) {

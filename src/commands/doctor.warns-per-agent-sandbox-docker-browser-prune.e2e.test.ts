@@ -24,7 +24,7 @@ describe("doctor command", () => {
               scope: "shared",
             },
           },
-          list: [
+          members: [
             {
               id: "work",
               workspace: "~/openclaw-work",
@@ -52,7 +52,7 @@ describe("doctor command", () => {
         }
         const normalized = message.replace(/\s+/g, " ").trim();
         return (
-          normalized.includes('agents.list (id "work") sandbox docker') &&
+          normalized.includes('agents.members (id "work") sandbox docker') &&
           normalized.includes('scope resolves to "shared"')
         );
       }),

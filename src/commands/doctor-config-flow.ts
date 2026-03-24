@@ -1393,7 +1393,7 @@ function collectExecSafeBinScopes(cfg: OpenClawConfig): ExecSafeBinScopeRef[] {
       });
     }
   }
-  const agents = Array.isArray(cfg.agents?.list) ? cfg.agents.list : [];
+  const agents = Array.isArray(cfg.agents?.members) ? cfg.agents.members : [];
   for (const agent of agents) {
     if (!agent || typeof agent !== "object" || typeof agent.id !== "string") {
       continue;
@@ -1407,7 +1407,7 @@ function collectExecSafeBinScopes(cfg: OpenClawConfig): ExecSafeBinScopeRef[] {
       continue;
     }
     scopes.push({
-      scopePath: `agents.list.${agent.id}.tools.exec`,
+      scopePath: `agents.members.${agent.id}.tools.exec`,
       safeBins,
       exec: agentExec,
       mergedProfiles:

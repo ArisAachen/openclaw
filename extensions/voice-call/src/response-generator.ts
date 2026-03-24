@@ -40,10 +40,10 @@ function normalizeAgentId(raw: string): string {
 }
 
 export function resolveVoiceCallAgentId(cfg: CoreConfig): string {
-  const configuredAgentIds = Array.isArray(cfg.agents?.list)
+  const configuredAgentIds = Array.isArray(cfg.agents?.members)
     ? Array.from(
         new Set(
-          cfg.agents.list
+          cfg.agents.members
             .map((entry) => (typeof entry?.id === "string" ? normalizeAgentId(entry.id) : ""))
             .filter(Boolean),
         ),

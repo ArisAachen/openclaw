@@ -30,7 +30,7 @@ export function normalizeExecSafeBinProfilesInConfig(cfg: OpenClawConfig): void 
   };
 
   normalizeExec(cfg.tools?.exec);
-  const agents = Array.isArray(cfg.agents?.list) ? cfg.agents.list : [];
+  const agents = Array.isArray(cfg.agents?.members) ? cfg.agents.members : [];
   for (const agent of agents) {
     normalizeExec(agent?.tools?.exec);
   }

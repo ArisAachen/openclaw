@@ -72,7 +72,7 @@ function resolveAgentRuntimeAcpDefaults(params: { cfg: OpenClawConfig; ownerAgen
   cwd?: string;
   backend?: string;
 } {
-  const agent = params.cfg.agents?.list?.find(
+  const agent = params.cfg.agents?.members?.find(
     (entry) => entry.id?.trim().toLowerCase() === params.ownerAgentId.toLowerCase(),
   );
   if (!agent || agent.runtime?.type !== "acp") {

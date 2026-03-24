@@ -249,7 +249,7 @@ export async function maybeRepairSandboxImages(
 
 export function noteSandboxScopeWarnings(cfg: OpenClawConfig) {
   const globalSandbox = cfg.agents?.defaults?.sandbox;
-  const agents = Array.isArray(cfg.agents?.list) ? cfg.agents.list : [];
+  const agents = Array.isArray(cfg.agents?.members) ? cfg.agents.members : [];
   const warnings: string[] = [];
 
   for (const agent of agents) {
@@ -285,7 +285,7 @@ export function noteSandboxScopeWarnings(cfg: OpenClawConfig) {
 
     warnings.push(
       [
-        `- agents.list (id "${agentId}") sandbox ${overrides.join("/")} overrides ignored.`,
+        `- agents.members (id "${agentId}") sandbox ${overrides.join("/")} overrides ignored.`,
         `  scope resolves to "shared".`,
       ].join("\n"),
     );

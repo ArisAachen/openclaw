@@ -54,7 +54,7 @@ export function createAgentsListTool(opts?: {
           .map((value) => normalizeAgentId(value)),
       );
 
-      const configuredAgents = Array.isArray(cfg.agents?.list) ? cfg.agents?.list : [];
+      const configuredAgents = Array.isArray(cfg.agents?.members) ? cfg.agents?.members : [];
       const configuredIds = configuredAgents.map((entry) => normalizeAgentId(entry.id));
       const configuredNameMap = new Map<string, string>();
       for (const entry of configuredAgents) {

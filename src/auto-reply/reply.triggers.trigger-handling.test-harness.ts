@@ -3,6 +3,7 @@ import os from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, expect, vi } from "vitest";
 import type { OpenClawConfig } from "../config/config.js";
+import { resolveStorePath } from "../config/sessions.js";
 
 // Avoid exporting vitest mock types (TS2742 under pnpm + d.ts emit).
 // oxlint-disable-next-line typescript/no-explicit-any
@@ -178,7 +179,9 @@ afterAll(async () => {
 export async function withTempHome<T>(fn: (home: string) => Promise<T>): Promise<T> {
   const home = join(suiteTempHomeRoot, `case-${++suiteTempHomeId}`);
   const snapshot = snapshotTempHomeEnv();
-  await fs.mkdir(join(home, ".openclaw", "agents", "main", "sessions"), { recursive: true });
+  await fs.mkdir(join(home, ".openclaw", "agents", "state", "main", "sessions"), {
+    recursive: true,
+  });
   setTempHomeEnv(home);
 
   try {
@@ -214,7 +217,6 @@ export function makeCfg(home: string): OpenClawConfig {
         debounceMs: 0,
       },
     },
-    session: { store: join(home, "sessions.json") },
   } as OpenClawConfig;
 }
 
@@ -233,17 +235,13 @@ export function installTriggerHandlingReplyHarness(
   installTriggerHandlingE2eTestHooks();
 }
 
-export function requireSessionStorePath(cfg: { session?: { store?: string } }): string {
-  const storePath = cfg.session?.store;
-  if (!storePath) {
-    throw new Error("expected session store path");
-  }
-  return storePath;
+export function requireSessionStorePath(cfg: OpenClawConfig): string {
+  return resolveStorePath({ config: cfg });
 }
 
-export async function readSessionStore(cfg: {
-  session?: { store?: string };
-}): Promise<Record<string, { elevatedLevel?: string }>> {
+export async function readSessionStore(
+  cfg: OpenClawConfig,
+): Promise<Record<string, { elevatedLevel?: string }>> {
   const storeRaw = await fs.readFile(requireSessionStorePath(cfg), "utf-8");
   return JSON.parse(storeRaw) as Record<string, { elevatedLevel?: string }>;
 }
@@ -293,10 +291,6 @@ export async function runDirectElevatedToggleAndLoadStore(params: {
     params.cfg,
   );
   const text = Array.isArray(res) ? res[0]?.text : res?.text;
-  const storePath = params.cfg.session?.store;
-  if (!storePath) {
-    throw new Error("session.store is required in test config");
-  }
   const store = await readSessionStore(params.cfg);
   return { text, store };
 }

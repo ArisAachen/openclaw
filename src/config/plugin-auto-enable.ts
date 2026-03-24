@@ -227,7 +227,7 @@ function collectModelRefs(cfg: OpenClawConfig): string[] {
   const defaults = cfg.agents?.defaults as Record<string, unknown> | undefined;
   collectFromAgent(defaults);
 
-  const list = cfg.agents?.list;
+  const list = cfg.agents?.members;
   if (Array.isArray(list)) {
     for (const entry of list) {
       if (isRecord(entry)) {

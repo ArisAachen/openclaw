@@ -60,7 +60,7 @@ describe("doctor config flow", () => {
     const result = await runDoctorConfigWithInput({
       config: {
         gateway: { auth: { mode: "token", token: 123 } },
-        agents: { list: [{ id: "pi" }] },
+        agents: { members: [{ id: "pi" }] },
       },
       run: loadAndMaybeMigrateDoctorConfig,
     });
@@ -166,7 +166,7 @@ describe("doctor config flow", () => {
       config: {
         bridge: { bind: "auto" },
         gateway: { auth: { mode: "token", token: "ok", extra: true } },
-        agents: { list: [{ id: "pi" }] },
+        agents: { members: [{ id: "pi" }] },
       },
       run: loadAndMaybeMigrateDoctorConfig,
     });

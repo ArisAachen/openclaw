@@ -35,7 +35,7 @@ async function runThinkingDirective(home: string, model: string) {
       CommandAuthorized: true,
     },
     {},
-    makeWhatsAppDirectiveConfig(home, { model }, { session: { store: sessionStorePath(home) } }),
+    makeWhatsAppDirectiveConfig(home, { model }),
   );
   return replyTexts(res);
 }
@@ -59,7 +59,6 @@ function mockEmbeddedResponse(text: string) {
 async function runInlineReasoningMessage(params: {
   home: string;
   body: string;
-  storePath: string;
   blockReplies: string[];
 }) {
   return await getReplyFromConfig(
@@ -76,22 +75,12 @@ async function runInlineReasoningMessage(params: {
         }
       },
     },
-    makeWhatsAppDirectiveConfig(
-      params.home,
-      { model: "anthropic/claude-opus-4-5" },
-      {
-        session: { store: params.storePath },
-      },
-    ),
+    makeWhatsAppDirectiveConfig(params.home, { model: "anthropic/claude-opus-4-5" }),
   );
 }
 
-function makeRunConfig(home: string, storePath: string) {
-  return makeWhatsAppDirectiveConfig(
-    home,
-    { model: "anthropic/claude-opus-4-5" },
-    { session: { store: storePath } },
-  );
+function makeRunConfig(home: string) {
+  return makeWhatsAppDirectiveConfig(home, { model: "anthropic/claude-opus-4-5" });
 }
 
 async function runInFlightVerboseToggleCase(params: {
@@ -134,11 +123,11 @@ async function runInFlightVerboseToggleCase(params: {
     await getReplyFromConfig(
       { Body: "/verbose on", From: ctx.From, To: ctx.To, CommandAuthorized: true },
       {},
-      makeRunConfig(params.home, storePath),
+      makeRunConfig(params.home),
     );
   }
 
-  const res = await getReplyFromConfig(ctx, {}, makeRunConfig(params.home, storePath));
+  const res = await getReplyFromConfig(ctx, {}, makeRunConfig(params.home));
   return { res };
 }
 
@@ -150,12 +139,10 @@ describe("directive behavior", () => {
       mockEmbeddedResponse("done");
 
       const blockReplies: string[] = [];
-      const storePath = sessionStorePath(home);
 
       const firstRes = await runInlineReasoningMessage({
         home,
         body: "please reply\n/reasoning on",
-        storePath,
         blockReplies,
       });
       expect(replyTexts(firstRes)).toContain("done");
@@ -163,7 +150,6 @@ describe("directive behavior", () => {
       await runInlineReasoningMessage({
         home,
         body: "again\n/reasoning on",
-        storePath,
         blockReplies,
       });
 
@@ -185,13 +171,7 @@ describe("directive behavior", () => {
       const disabledRes = await getReplyFromConfig(
         { Body: "/verbose off", From: "+1222", To: "+1222", CommandAuthorized: true },
         {},
-        makeWhatsAppDirectiveConfig(
-          home,
-          { model: "anthropic/claude-opus-4-5" },
-          {
-            session: { store: storePath },
-          },
-        ),
+        makeWhatsAppDirectiveConfig(home, { model: "anthropic/claude-opus-4-5" }, {}),
       );
 
       const text = replyText(disabledRes);
@@ -262,7 +242,7 @@ describe("directive behavior", () => {
               "anthropic/claude-opus-4-5": { alias: " help " },
             },
           },
-          { session: { store: sessionStorePath(home) } },
+          {},
         ),
       );
 
@@ -297,7 +277,7 @@ describe("directive behavior", () => {
               "anthropic/claude-opus-4-5": { alias: "demo_skill" },
             },
           },
-          { session: { store: sessionStorePath(home) } },
+          {},
         ),
       );
 
@@ -316,13 +296,7 @@ describe("directive behavior", () => {
           CommandAuthorized: true,
         },
         {},
-        makeWhatsAppDirectiveConfig(
-          home,
-          { model: "anthropic/claude-opus-4-5" },
-          {
-            session: { store: sessionStorePath(home) },
-          },
-        ),
+        makeWhatsAppDirectiveConfig(home, { model: "anthropic/claude-opus-4-5" }, {}),
       );
 
       const invalidText = replyText(invalidRes);
@@ -351,7 +325,6 @@ describe("directive behavior", () => {
                 drop: "summarize",
               },
             },
-            session: { store: sessionStorePath(home) },
           },
         ),
       );

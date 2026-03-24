@@ -1,7 +1,6 @@
 import {
   makeWhatsAppDirectiveConfig,
   replyText,
-  sessionStorePath,
 } from "./reply.directive.directive-behavior.e2e-harness.js";
 import { getReplyFromConfig } from "./reply.js";
 
@@ -28,9 +27,6 @@ export async function runModelDirectiveText(
         ...options.defaults,
       },
       {
-        ...(options.includeSessionStore === false
-          ? {}
-          : { session: { store: sessionStorePath(home) } }),
         ...options.extra,
       },
     ),

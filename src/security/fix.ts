@@ -310,7 +310,7 @@ function resolveAgentStateDirForSecurity(
   agentId: string,
 ): string {
   const normalizedAgentId = normalizeAgentId(agentId);
-  const configuredState = cfg.agents?.list?.find(
+  const configuredState = cfg.agents?.members?.find(
     (entry) => normalizeAgentId(entry.id) === normalizedAgentId,
   )?.state;
   if (typeof configuredState === "string" && configuredState.trim()) {

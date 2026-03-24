@@ -38,7 +38,7 @@ export async function maybeCreateDynamicAgent(params: {
 
   // Check maxAgents limit if configured
   if (dynamicCfg.maxAgents !== undefined) {
-    const feishuAgentCount = (cfg.agents?.list ?? []).filter((a) =>
+    const feishuAgentCount = (cfg.agents?.members ?? []).filter((a) =>
       a.id.startsWith("feishu-"),
     ).length;
     if (feishuAgentCount >= dynamicCfg.maxAgents) {
@@ -53,7 +53,7 @@ export async function maybeCreateDynamicAgent(params: {
   const agentId = `feishu-${senderOpenId}`;
 
   // Check if agent already exists (but binding was missing)
-  const existingAgent = (cfg.agents?.list ?? []).find((a) => a.id === agentId);
+  const existingAgent = (cfg.agents?.members ?? []).find((a) => a.id === agentId);
   if (existingAgent) {
     // Agent exists but binding doesn't - just add the binding
     log(`feishu: agent "${agentId}" exists, adding missing binding for ${senderOpenId}`);
@@ -100,7 +100,7 @@ export async function maybeCreateDynamicAgent(params: {
     ...cfg,
     agents: {
       ...cfg.agents,
-      list: [...(cfg.agents?.list ?? []), { id: agentId, workspace, state: agentDir }],
+      members: [...(cfg.agents?.members ?? []), { id: agentId, workspace, state: agentDir }],
     },
     bindings: [
       ...existingBindings,

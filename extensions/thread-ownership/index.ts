@@ -5,7 +5,7 @@ type ThreadOwnershipConfig = {
   abTestChannels?: string[];
 };
 
-type AgentEntry = NonNullable<NonNullable<OpenClawConfig["agents"]>["list"]>[number];
+type AgentEntry = NonNullable<NonNullable<OpenClawConfig["agents"]>["members"]>[number];
 
 // In-memory set of {channel}:{thread} keys where this agent was @-mentioned.
 // Entries expire after 5 minutes.
@@ -22,8 +22,8 @@ function cleanExpiredMentions(): void {
 }
 
 function resolveOwnershipAgent(config: OpenClawConfig): { id: string; name: string } {
-  const list = Array.isArray(config.agents?.list)
-    ? config.agents.list.filter((entry): entry is AgentEntry =>
+  const list = Array.isArray(config.agents?.members)
+    ? config.agents.members.filter((entry): entry is AgentEntry =>
         Boolean(entry && typeof entry === "object"),
       )
     : [];

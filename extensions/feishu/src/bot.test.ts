@@ -1887,7 +1887,7 @@ describe("broadcast dispatch", () => {
   it("dispatches to all broadcast agents when bot is mentioned", async () => {
     const cfg: ClawdbotConfig = {
       broadcast: { "oc-broadcast-group": ["susan", "main"] },
-      agents: { list: [{ id: "main" }, { id: "susan" }] },
+      agents: { members: [{ id: "main" }, { id: "susan" }] },
       channels: {
         feishu: {
           groups: {
@@ -1940,7 +1940,7 @@ describe("broadcast dispatch", () => {
   it("skips broadcast dispatch when bot is NOT mentioned (requireMention=true)", async () => {
     const cfg: ClawdbotConfig = {
       broadcast: { "oc-broadcast-group": ["susan", "main"] },
-      agents: { list: [{ id: "main" }, { id: "susan" }] },
+      agents: { members: [{ id: "main" }, { id: "susan" }] },
       channels: {
         feishu: {
           groups: {
@@ -2019,7 +2019,7 @@ describe("broadcast dispatch", () => {
   it("cross-account broadcast dedup: second account skips dispatch", async () => {
     const cfg: ClawdbotConfig = {
       broadcast: { "oc-broadcast-group": ["susan", "main"] },
-      agents: { list: [{ id: "main" }, { id: "susan" }] },
+      agents: { members: [{ id: "main" }, { id: "susan" }] },
       channels: {
         feishu: {
           groups: {
@@ -2066,10 +2066,10 @@ describe("broadcast dispatch", () => {
     expect(mockDispatchReplyFromConfig).not.toHaveBeenCalled();
   });
 
-  it("skips unknown agents not in agents.list", async () => {
+  it("skips unknown agents not in agents.members", async () => {
     const cfg: ClawdbotConfig = {
       broadcast: { "oc-broadcast-group": ["susan", "unknown-agent"] },
-      agents: { list: [{ id: "main" }, { id: "susan" }] },
+      agents: { members: [{ id: "main" }, { id: "susan" }] },
       channels: {
         feishu: {
           groups: {

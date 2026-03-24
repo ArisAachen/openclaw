@@ -5,7 +5,7 @@ import { resolveVoiceCallAgentId } from "./response-generator.js";
 describe("resolveVoiceCallAgentId", () => {
   it("uses entrypoints.voice_call.agentId when configured", () => {
     const cfg: CoreConfig = {
-      agents: { list: [{ id: "alpha" }, { id: "beta" }] },
+      agents: { members: [{ id: "alpha" }, { id: "beta" }] },
       entrypoints: { voice_call: { agentId: "beta" } },
     };
 
@@ -14,7 +14,7 @@ describe("resolveVoiceCallAgentId", () => {
 
   it("uses the sole configured agent when unambiguous", () => {
     const cfg: CoreConfig = {
-      agents: { list: [{ id: "solo" }] },
+      agents: { members: [{ id: "solo" }] },
     };
 
     expect(resolveVoiceCallAgentId(cfg)).toBe("solo");
@@ -26,7 +26,7 @@ describe("resolveVoiceCallAgentId", () => {
 
   it("throws when multiple agents are configured without a voice-call entrypoint", () => {
     const cfg: CoreConfig = {
-      agents: { list: [{ id: "alpha" }, { id: "beta" }] },
+      agents: { members: [{ id: "alpha" }, { id: "beta" }] },
     };
 
     expect(() => resolveVoiceCallAgentId(cfg)).toThrow("Missing entrypoints.voice_call.agentId.");
@@ -34,7 +34,7 @@ describe("resolveVoiceCallAgentId", () => {
 
   it("throws when entrypoints.voice_call.agentId references an unknown agent", () => {
     const cfg: CoreConfig = {
-      agents: { list: [{ id: "alpha" }, { id: "beta" }] },
+      agents: { members: [{ id: "alpha" }, { id: "beta" }] },
       entrypoints: { voice_call: { agentId: "gamma" } },
     };
 

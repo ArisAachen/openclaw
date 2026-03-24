@@ -6,7 +6,7 @@ describe("buildMattermostCollaborationFields", () => {
   it("builds inbound and collaboration context for group messages", () => {
     const cfg: OpenClawConfig = {
       agents: {
-        list: [
+        members: [
           {
             id: "product_manager",
             identity: {
@@ -73,7 +73,7 @@ describe("buildMattermostCollaborationFields", () => {
   it("supports native mentions without re-parsing synthetic interaction text", () => {
     const cfg: OpenClawConfig = {
       agents: {
-        list: [
+        members: [
           {
             id: "product_manager",
             identity: {
@@ -117,7 +117,7 @@ describe("buildMattermostCollaborationFields", () => {
   it("limits available agents to the current route-visible set", () => {
     const cfg: OpenClawConfig = {
       agents: {
-        list: [
+        members: [
           {
             id: "product_manager",
             identity: {

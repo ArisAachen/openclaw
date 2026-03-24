@@ -72,7 +72,7 @@ export async function maybeBroadcastMessage(params: {
   const strategy = params.cfg.broadcast?.strategy || "parallel";
   whatsappInboundLog.info(`Broadcasting message to ${broadcastAgents.length} agents (${strategy})`);
 
-  const agentIds = params.cfg.agents?.list?.map((agent) => normalizeAgentId(agent.id));
+  const agentIds = params.cfg.agents?.members?.map((agent) => normalizeAgentId(agent.id));
   const hasKnownAgents = (agentIds?.length ?? 0) > 0;
   const groupHistorySnapshot =
     params.msg.chatType === "group"
@@ -82,7 +82,7 @@ export async function maybeBroadcastMessage(params: {
   const processForAgent = async (agentId: string): Promise<boolean> => {
     const normalizedAgentId = normalizeAgentId(agentId);
     if (hasKnownAgents && !agentIds?.includes(normalizedAgentId)) {
-      whatsappInboundLog.warn(`Broadcast agent ${agentId} not found in agents.list; skipping`);
+      whatsappInboundLog.warn(`Broadcast agent ${agentId} not found in agents.members; skipping`);
       return false;
     }
     const routeKeys = buildBroadcastRouteKeys({

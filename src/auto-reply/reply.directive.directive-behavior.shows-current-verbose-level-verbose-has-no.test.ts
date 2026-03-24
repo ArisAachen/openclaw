@@ -1,11 +1,11 @@
 import "./reply.directive.directive-behavior.e2e-mocks.js";
 import { describe, expect, it } from "vitest";
 import type { OpenClawConfig } from "../config/config.js";
-import { loadSessionStore } from "../config/sessions.js";
 import {
   AUTHORIZED_WHATSAPP_COMMAND,
   assertElevatedOffStatusReply,
   installDirectiveBehaviorE2EHooks,
+  loadPrimarySessionEntry,
   makeElevatedDirectiveConfig,
   makeRestrictedElevatedDisabledConfig,
   makeWhatsAppDirectiveConfig,
@@ -73,7 +73,7 @@ function makeWorkElevatedAllowlistConfig(home: string) {
     ...base,
     agents: {
       ...base.agents,
-      list: [
+      members: [
         {
           id: "work",
           tools: {
@@ -179,7 +179,7 @@ describe("directive behavior", () => {
 
       const onText = await runCommand(home, "/fast on");
       expect(onText).toContain("Fast mode enabled");
-      expect(loadSessionStore(storePath)["agent:main:main"]?.fastMode).toBe(true);
+      expect(loadPrimarySessionEntry(storePath).entry?.fastMode).toBe(true);
 
       const statusText = await runCommand(home, "/status");
       const optionsLine = statusText?.split("\n").find((line) => line.trim().startsWith("⚙️"));
@@ -187,7 +187,7 @@ describe("directive behavior", () => {
 
       const offText = await runCommand(home, "/fast off");
       expect(offText).toContain("Fast mode disabled");
-      expect(loadSessionStore(storePath)["agent:main:main"]?.fastMode).toBe(false);
+      expect(loadPrimarySessionEntry(storePath).entry?.fastMode).toBe(false);
 
       const fastText = await runCommand(home, "/fast");
       expect(fastText).toContain("Current fast mode: off");
@@ -199,12 +199,12 @@ describe("directive behavior", () => {
       const storePath = sessionStorePath(home);
 
       const offStatusText = replyText(await runElevatedCommand(home, "/elevated off\n/status"));
-      expect(offStatusText).toContain("Session: agent:main:main");
+      expect(offStatusText).toContain(`Session: ${loadPrimarySessionEntry(storePath).sessionKey}`);
       assertElevatedOffStatusReply(offStatusText);
 
       const offLevelText = replyText(await runElevatedCommand(home, "/elevated"));
       expect(offLevelText).toContain("Current elevated level: off");
-      expect(loadSessionStore(storePath)["agent:main:main"]?.elevatedLevel).toBe("off");
+      expect(loadPrimarySessionEntry(storePath).entry?.elevatedLevel).toBe("off");
 
       await runElevatedCommand(home, "/elevated on");
       const onStatusText = replyText(await runElevatedCommand(home, "/status"));
@@ -212,8 +212,7 @@ describe("directive behavior", () => {
       expect(optionsLine).toBeTruthy();
       expect(optionsLine).toContain("elevated");
 
-      const store = loadSessionStore(storePath);
-      expect(store["agent:main:main"]?.elevatedLevel).toBe("on");
+      expect(loadPrimarySessionEntry(storePath).entry?.elevatedLevel).toBe("on");
       expect(runEmbeddedPiAgentMock).not.toHaveBeenCalled();
     });
   });
@@ -233,7 +232,7 @@ describe("directive behavior", () => {
         makeRestrictedElevatedDisabledConfig(home) as unknown as OpenClawConfig,
       );
       const deniedText = replyText(deniedRes);
-      expect(deniedText).toContain("agents.list[].tools.elevated.enabled");
+      expect(deniedText).toContain("agents.members[].tools.elevated.enabled");
 
       const statusRes = await getReplyFromConfig(
         {
@@ -265,7 +264,7 @@ describe("directive behavior", () => {
       );
 
       const deniedText = replyText(deniedRes);
-      expect(deniedText).toContain("agents.list[].tools.elevated.allowFrom.whatsapp");
+      expect(deniedText).toContain("agents.members[].tools.elevated.allowFrom.whatsapp");
 
       const allowedRes = await getReplyFromConfig(
         {
@@ -322,8 +321,7 @@ describe("directive behavior", () => {
 
       const interruptText = await runQueueDirective(home, "/queue interrupt");
       expect(interruptText).toMatch(/^⚙️ Queue mode set to interrupt\./);
-      let store = loadSessionStore(storePath);
-      let entry = Object.values(store)[0];
+      let entry = loadPrimarySessionEntry(storePath).entry;
       expect(entry?.queueMode).toBe("interrupt");
 
       const collectText = await runQueueDirective(
@@ -335,8 +333,7 @@ describe("directive behavior", () => {
       expect(collectText).toMatch(/Queue debounce set to 2000ms/);
       expect(collectText).toMatch(/Queue cap set to 5/);
       expect(collectText).toMatch(/Queue drop set to old/);
-      store = loadSessionStore(storePath);
-      entry = Object.values(store)[0];
+      entry = loadPrimarySessionEntry(storePath).entry;
       expect(entry?.queueMode).toBe("collect");
       expect(entry?.queueDebounceMs).toBe(2000);
       expect(entry?.queueCap).toBe(5);
@@ -344,8 +341,7 @@ describe("directive behavior", () => {
 
       const resetText = await runQueueDirective(home, "/queue reset");
       expect(resetText).toMatch(/^⚙️ Queue mode reset to default\./);
-      store = loadSessionStore(storePath);
-      entry = Object.values(store)[0];
+      entry = loadPrimarySessionEntry(storePath).entry;
       expect(entry?.queueMode).toBeUndefined();
       expect(entry?.queueDebounceMs).toBeUndefined();
       expect(entry?.queueCap).toBeUndefined();
@@ -376,8 +372,7 @@ describe("directive behavior", () => {
         makeElevatedDirectiveConfig(home),
       );
 
-      const store = loadSessionStore(storePath);
-      expect(store["agent:main:main"]?.elevatedLevel).toBeUndefined();
+      expect(loadPrimarySessionEntry(storePath).entry?.elevatedLevel).toBeUndefined();
 
       const calls = runEmbeddedPiAgentMock.mock.calls;
       expect(calls.length).toBeGreaterThan(0);
