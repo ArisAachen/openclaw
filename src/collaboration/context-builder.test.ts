@@ -74,4 +74,55 @@ describe("buildCollaborationContext", () => {
       },
     ]);
   });
+
+  it("supports overriding parse text for synthetic inbound events", () => {
+    const cfg: OpenClawConfig = {
+      agents: {
+        list: [
+          {
+            id: "product_manager",
+            identity: {
+              displayName: "产品经理",
+              publicMention: "@产品经理",
+            },
+          },
+          {
+            id: "architect",
+            identity: {
+              displayName: "架构师",
+              publicMention: "@架构师",
+              semanticAliases: ["architect"],
+            },
+          },
+        ],
+      },
+    };
+
+    const inbound = parseSurfaceInboundEvent({
+      surface: "mattermost",
+      entrypoint: "interaction",
+      accountId: "home",
+      sessionId: "mattermost:team:proj-alpha:channel:dev",
+      interactionKind: "interaction_callback",
+      sender: {
+        id: "u_123",
+        displayName: "Aris",
+      },
+      message: {
+        text: '[Button click: user @Aris selected "architect"]',
+      },
+    });
+
+    const context = buildCollaborationContext({
+      cfg,
+      inbound,
+      parseText: "",
+      currentAgent: "product_manager",
+      availableAgentIds: ["product_manager", "architect"],
+      nativeMentionAgentIds: ["product_manager"],
+    });
+
+    expect(context.explicitMentions).toEqual(["product_manager"]);
+    expect(context.semanticReferences).toEqual([]);
+  });
 });

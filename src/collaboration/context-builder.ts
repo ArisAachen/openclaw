@@ -11,6 +11,7 @@ import type { SurfaceInboundEvent } from "./protocol.js";
 export type BuildCollaborationContextInput = {
   cfg: OpenClawConfig;
   inbound: SurfaceInboundEvent;
+  parseText?: string;
   currentAgent: string;
   availableAgentIds: string[];
   nativeMentionAgentIds?: string[];
@@ -26,7 +27,7 @@ export function buildCollaborationContext(
     availableAgentIds: input.availableAgentIds,
   });
   const parsed = parseCollaborationMentions({
-    text: input.inbound.message.text,
+    text: input.parseText ?? input.inbound.message.text,
     identities,
     nativeMentionAgentIds: input.nativeMentionAgentIds,
   });

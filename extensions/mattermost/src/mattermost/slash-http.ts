@@ -24,6 +24,7 @@ import {
   sendMattermostTyping,
   type MattermostChannel,
 } from "./client.js";
+import { buildMattermostCollaborationFields } from "./collaboration.js";
 import {
   renderMattermostModelSummaryView,
   renderMattermostModelsPickerView,
@@ -386,6 +387,20 @@ async function handleSlashCommandAsync(params: {
       : `Mattermost message in ${roomLabel} from ${senderName}`;
 
   const to = kind === "direct" ? `user:${senderId}` : `channel:${channelId}`;
+  const collaborationFields = buildMattermostCollaborationFields({
+    cfg,
+    currentAgent: route.agentId,
+    accountId: route.accountId,
+    kind,
+    senderId,
+    senderDisplayName: senderName,
+    text: commandText,
+    channelId,
+    postId: triggerId ?? `slash-${Date.now()}`,
+    teamId,
+    entrypoint: "slash_command",
+    nativeMentionAgentIds: [route.agentId],
+  });
   const pickerEntry = resolveMattermostModelPickerEntry(commandText);
   if (pickerEntry) {
     const data = await buildModelsProviderData(cfg, route.agentId);
@@ -458,6 +473,7 @@ async function handleSlashCommandAsync(params: {
     CommandSource: "native" as const,
     OriginatingChannel: "mattermost" as const,
     OriginatingTo: to,
+    ...collaborationFields,
   });
 
   const textLimit = core.channel.text.resolveTextChunkLimit(cfg, "mattermost", account.accountId, {

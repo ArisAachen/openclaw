@@ -1,0 +1,98 @@
+import type { OpenClawConfig } from "openclaw/plugin-sdk/mattermost";
+import { describe, expect, it } from "vitest";
+import { buildMattermostCollaborationFields } from "./collaboration.js";
+
+describe("buildMattermostCollaborationFields", () => {
+  it("builds inbound and collaboration context for group messages", () => {
+    const cfg: OpenClawConfig = {
+      agents: {
+        list: [
+          {
+            id: "product_manager",
+            identity: {
+              displayName: "产品经理",
+              publicMention: "@产品经理",
+              mentionAliases: ["@产品"],
+            },
+          },
+          {
+            id: "architect",
+            identity: {
+              displayName: "架构师",
+              publicMention: "@架构师",
+              semanticAliases: ["架构", "architect"],
+            },
+          },
+        ],
+      },
+    };
+
+    const result = buildMattermostCollaborationFields({
+      cfg,
+      currentAgent: "product_manager",
+      accountId: "home",
+      kind: "channel",
+      senderId: "u_123",
+      senderDisplayName: "Aris",
+      text: "@产品经理 请架构师看一下",
+      channelId: "chan-1",
+      postId: "post-1",
+      teamId: "team-1",
+    });
+
+    expect(result.SurfaceInboundEvent).toMatchObject({
+      surface: "mattermost",
+      entrypoint: "message",
+      sessionId: "mattermost:team:team-1:channel:chan-1",
+      interactionKind: "group_message",
+    });
+    expect(result.CollaborationContext.currentAgent).toBe("product_manager");
+    expect(result.CollaborationContext.availableAgents).toEqual(["product_manager", "architect"]);
+    expect(result.CollaborationContext.explicitMentions).toEqual(["product_manager"]);
+    expect(result.CollaborationContext.semanticReferences).toEqual(["architect"]);
+  });
+
+  it("supports native mentions without re-parsing synthetic interaction text", () => {
+    const cfg: OpenClawConfig = {
+      agents: {
+        list: [
+          {
+            id: "product_manager",
+            identity: {
+              displayName: "产品经理",
+              publicMention: "@产品经理",
+            },
+          },
+          {
+            id: "architect",
+            identity: {
+              displayName: "架构师",
+              publicMention: "@架构师",
+              semanticAliases: ["architect"],
+            },
+          },
+        ],
+      },
+    };
+
+    const result = buildMattermostCollaborationFields({
+      cfg,
+      currentAgent: "product_manager",
+      accountId: "home",
+      kind: "channel",
+      senderId: "u_123",
+      senderDisplayName: "Aris",
+      text: '[Button click: user @Aris selected "architect"]',
+      parseText: "",
+      channelId: "chan-1",
+      postId: "post-1",
+      teamId: "team-1",
+      entrypoint: "interaction",
+      nativeMentionAgentIds: ["product_manager"],
+    });
+
+    expect(result.SurfaceInboundEvent.interactionKind).toBe("interaction_callback");
+    expect(result.CollaborationContext.explicitMentions).toEqual(["product_manager"]);
+    expect(result.CollaborationContext.semanticReferences).toEqual([]);
+  });
+});

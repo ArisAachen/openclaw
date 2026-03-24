@@ -46,6 +46,7 @@ import {
   type MattermostPost,
   type MattermostUser,
 } from "./client.js";
+import { buildMattermostCollaborationFields } from "./collaboration.js";
 import {
   buildButtonProps,
   computeInteractionCallbackUrl,
@@ -617,6 +618,22 @@ export async function monitorMattermostProvider(opts: MonitorMattermostOpts = {}
         });
         const to = kind === "direct" ? `user:${opts.userId}` : `channel:${opts.channelId}`;
         const bodyText = `[Button click: user @${opts.userName} selected "${opts.actionName}"]`;
+        const collaborationFields = buildMattermostCollaborationFields({
+          cfg,
+          currentAgent: route.agentId,
+          accountId: route.accountId,
+          kind,
+          senderId: opts.userId,
+          senderDisplayName: opts.userName,
+          text: bodyText,
+          parseText: "",
+          channelId: opts.channelId,
+          postId: opts.post.id || opts.postId,
+          teamId,
+          threadRootId: threadContext.effectiveReplyToId,
+          entrypoint: "interaction",
+          nativeMentionAgentIds: [route.agentId],
+        });
         const ctxPayload = core.channel.reply.finalizeInboundContext({
           Body: bodyText,
           BodyForAgent: bodyText,
@@ -648,6 +665,7 @@ export async function monitorMattermostProvider(opts: MonitorMattermostOpts = {}
           CommandAuthorized: false,
           OriginatingChannel: "mattermost" as const,
           OriginatingTo: to,
+          ...collaborationFields,
         });
 
         const textLimit = core.channel.text.resolveTextChunkLimit(
@@ -903,6 +921,21 @@ export async function monitorMattermostProvider(opts: MonitorMattermostOpts = {}
       params.kind === "direct"
         ? `Mattermost DM from ${params.senderName}`
         : `Mattermost message in ${params.roomLabel} from ${params.senderName}`;
+    const collaborationFields = buildMattermostCollaborationFields({
+      cfg,
+      currentAgent: params.route.agentId,
+      accountId: params.route.accountId,
+      kind: params.kind,
+      senderId: params.senderId,
+      senderDisplayName: params.senderName,
+      text: params.commandText,
+      channelId: params.channelId,
+      postId: params.postId,
+      teamId: params.teamId,
+      threadRootId: params.effectiveReplyToId,
+      entrypoint: "interaction",
+      nativeMentionAgentIds: [params.route.agentId],
+    });
     const ctxPayload = core.channel.reply.finalizeInboundContext({
       Body: params.commandText,
       BodyForAgent: params.commandText,
@@ -937,6 +970,7 @@ export async function monitorMattermostProvider(opts: MonitorMattermostOpts = {}
       CommandSource: "native" as const,
       OriginatingChannel: "mattermost" as const,
       OriginatingTo: to,
+      ...collaborationFields,
     });
 
     const tableMode = core.channel.text.resolveMarkdownTableMode({
@@ -1602,6 +1636,23 @@ export async function monitorMattermostProvider(opts: MonitorMattermostOpts = {}
             timestamp: entry.timestamp,
           }))
         : undefined;
+    const collaborationFields = buildMattermostCollaborationFields({
+      cfg,
+      currentAgent: route.agentId,
+      accountId: route.accountId,
+      kind,
+      senderId,
+      senderDisplayName: senderName,
+      text: bodyText,
+      parseText: bodyText,
+      channelId,
+      postId: post.id ?? "unknown",
+      teamId,
+      threadRootId: effectiveReplyToId,
+      entrypoint: "message",
+      nativeMentionAgentIds:
+        kind !== "direct" && mentionDecision.effectiveWasMentioned ? [route.agentId] : undefined,
+    });
     const ctxPayload = core.channel.reply.finalizeInboundContext({
       Body: combinedBody,
       BodyForAgent: bodyText,
@@ -1640,6 +1691,7 @@ export async function monitorMattermostProvider(opts: MonitorMattermostOpts = {}
       CommandAuthorized: commandAuthorized,
       OriginatingChannel: "mattermost" as const,
       OriginatingTo: to,
+      ...collaborationFields,
       ...mediaPayload,
     });
 

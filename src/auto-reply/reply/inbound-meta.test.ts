@@ -99,6 +99,108 @@ describe("buildInboundMetaSystemPrompt", () => {
     const payload = parseInboundMetaPayload(prompt);
     expect(payload["sender_id"]).toBeUndefined();
   });
+
+  it("includes trusted collaboration metadata when available", () => {
+    const prompt = buildInboundMetaSystemPrompt({
+      OriginatingTo: "channel:proj-alpha",
+      OriginatingChannel: "mattermost",
+      Provider: "mattermost",
+      Surface: "mattermost",
+      ChatType: "group",
+      SurfaceInboundEvent: {
+        surface: "mattermost",
+        entrypoint: "message",
+        accountId: "home",
+        sessionId: "mattermost:team:proj-alpha:channel:dev:thread:root-1",
+        threadId: "root-1",
+        interactionKind: "thread_message",
+        sender: {
+          id: "u_123",
+          displayName: "Aris",
+        },
+        message: {
+          text: "@产品经理 请架构师看看",
+        },
+      },
+      CollaborationContext: {
+        surface: "mattermost",
+        entrypoint: "message",
+        sessionId: "mattermost:team:proj-alpha:channel:dev:thread:root-1",
+        threadId: "root-1",
+        interactionKind: "thread_message",
+        currentAgent: "product_manager",
+        availableAgents: ["product_manager", "architect"],
+        explicitMentions: ["product_manager"],
+        semanticReferences: ["architect"],
+        GroupAgentMentions: [
+          {
+            agentId: "product_manager",
+            publicMention: "@产品经理",
+            displayName: "产品经理",
+          },
+        ],
+        GroupRecentSpeakers: [
+          {
+            kind: "user",
+            id: "u_123",
+            displayName: "Aris",
+          },
+        ],
+      },
+    } as TemplateContext);
+
+    const payload = parseInboundMetaPayload(prompt);
+    expect(payload["collaboration"]).toEqual({
+      surface: "mattermost",
+      entrypoint: "message",
+      session_id: "mattermost:team:proj-alpha:channel:dev:thread:root-1",
+      thread_id: "root-1",
+      interaction_kind: "thread_message",
+      current_agent: "product_manager",
+      available_agents: ["product_manager", "architect"],
+      explicit_mentions: ["product_manager"],
+      semantic_references: ["architect"],
+      group_agent_mentions: [
+        {
+          agent_id: "product_manager",
+          public_mention: "@产品经理",
+          display_name: "产品经理",
+        },
+      ],
+    });
+  });
+
+  it("falls back to surface inbound metadata when collaboration context is absent", () => {
+    const prompt = buildInboundMetaSystemPrompt({
+      OriginatingTo: "channel:proj-alpha",
+      OriginatingChannel: "mattermost",
+      Provider: "mattermost",
+      Surface: "mattermost",
+      ChatType: "group",
+      SurfaceInboundEvent: {
+        surface: "mattermost",
+        entrypoint: "interaction",
+        accountId: "home",
+        sessionId: "mattermost:team:proj-alpha:channel:dev",
+        interactionKind: "interaction_callback",
+        sender: {
+          id: "u_123",
+          displayName: "Aris",
+        },
+        message: {
+          text: "",
+        },
+      },
+    } as TemplateContext);
+
+    const payload = parseInboundMetaPayload(prompt);
+    expect(payload["collaboration"]).toEqual({
+      surface: "mattermost",
+      entrypoint: "interaction",
+      session_id: "mattermost:team:proj-alpha:channel:dev",
+      interaction_kind: "interaction_callback",
+    });
+  });
 });
 
 describe("buildInboundUserContextPrefix", () => {

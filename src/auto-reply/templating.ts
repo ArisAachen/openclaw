@@ -1,4 +1,5 @@
 import type { ChannelId } from "../channels/plugins/types.js";
+import type { CollaborationContext, SurfaceInboundEvent } from "../collaboration/protocol.js";
 import type {
   MediaUnderstandingDecision,
   MediaUnderstandingOutput,
@@ -118,6 +119,10 @@ export type MsgContext = {
   GroupSystemPrompt?: string;
   /** Untrusted metadata that must not be treated as system instructions. */
   UntrustedContext?: string[];
+  /** Structured surface event normalized by the adapter. */
+  SurfaceInboundEvent?: SurfaceInboundEvent;
+  /** Structured collaboration context derived from routing and identity parsing. */
+  CollaborationContext?: CollaborationContext;
   /** System-attached provenance for the current inbound message. */
   InputProvenance?: InputProvenance;
   /** Explicit owner allowlist overrides (trusted, configuration-derived). */
