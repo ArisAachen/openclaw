@@ -10,6 +10,7 @@ import {
   EntrypointsSchema,
 } from "./zod-schema.agents.js";
 import { ApprovalsSchema } from "./zod-schema.approvals.js";
+import { CollaborationSchema } from "./zod-schema.collaboration.js";
 import {
   HexColorSchema,
   ModelsConfigSchema,
@@ -477,6 +478,7 @@ export const OpenClawSchema = z
     models: ModelsConfigSchema,
     nodeHost: NodeHostSchema,
     agents: AgentsSchema,
+    collaboration: CollaborationSchema,
     tools: ToolsSchema,
     bindings: BindingsSchema,
     entrypoints: EntrypointsSchema.optional(),

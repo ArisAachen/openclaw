@@ -767,10 +767,20 @@ export const FIELD_HELP: Record<string, string> = {
     "Optional per-provider overrides for billing backoff (hours).",
   "auth.cooldowns.billingMaxHours": "Cap (hours) for billing backoff (default: 24).",
   "auth.cooldowns.failureWindowHours": "Failure window (hours) for backoff counters (default: 24).",
+  collaboration:
+    "High-level collaboration defaults that control wake policy, public speaker behavior, inter-agent transport, and default visibility for structured multi-agent cooperation. Use this as the collaboration policy root instead of encoding these behaviors in channel plugins or mention regexes.",
+  "collaboration.groupWakePolicy":
+    'Controls which conditions formally wake agents in group conversations: "explicit_mention_only", "current_owner_or_explicit_mention", or "open". Keep "explicit_mention_only" for the cleanest separation between explicit wake signals and semantic references.',
+  "collaboration.defaultSpeakerMode":
+    'Controls who speaks publicly after collaboration occurs: "single_owner" keeps one stable owner speaking outward, while "multi_speaker" allows multiple agents to speak publicly.',
+  "collaboration.agentToAgentTransport":
+    'Controls the default transport used when agents collaborate: "internal_action" keeps collaboration internal to the runtime, while "public_mention" brings other agents in through a public surface mention.',
+  "collaboration.defaultCollaborationVisibility":
+    'Controls whether collaboration stays internal or becomes public by default when actions do not override visibility: "internal" or "public". Keep "internal" to let the owner summarize results outward after internal coordination.',
   entrypoints:
     "Named entrypoint-to-agent mapping used when a caller does not provide an explicit agentId and no binding or session agent resolves first.",
   "entrypoints.*.agentId":
-    "Agent id selected for this entrypoint when routing needs an explicit fallback for that surface or caller. Use this to pin gateway/UI-style entrypoints to a specific agent instead of relying on implicit defaults.",
+    "Agent id selected for this entrypoint when routing needs an explicit fallback for that surface or caller. Use this to pin gateway/UI-style entrypoints to a specific agent instead of relying on implicit single-agent inference.",
   "agents.defaults.state":
     "Default per-agent state directory. This is an exact path value; omit it to fall back to OPENCLAW_STATE_DIR/agents/state/{agentId}.",
   "agents.defaults.profile":
@@ -1250,7 +1260,7 @@ export const FIELD_HELP: Record<string, string> = {
   "hooks.mappings[].name":
     "Human-readable mapping display name used in diagnostics and operator-facing config UIs. Keep names concise and descriptive so routing intent is obvious during incident review.",
   "hooks.mappings[].agentId":
-    "Target agent ID for mapping execution when action routing should not use defaults. Use dedicated automation agents to isolate webhook behavior from interactive operator sessions.",
+    "Target agent ID for mapping execution when routing should bypass session-derived agent selection and the hooks entrypoint fallback. Use dedicated automation agents to isolate webhook behavior from interactive operator sessions.",
   "hooks.mappings[].sessionKey":
     "Explicit session key override for mapping-delivered messages to control thread continuity. Use stable scoped keys so repeated events correlate without leaking into unrelated conversations.",
   "hooks.mappings[].messageTemplate":
