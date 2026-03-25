@@ -31,8 +31,8 @@ describe("boot-md startup hook integration", () => {
     const cfg = {
       hooks: { internal: { enabled: true } },
       agents: {
-        list: [
-          { id: "main", default: true, workspace: "/ws/main" },
+        members: [
+          { id: "main", workspace: "/ws/main" },
           { id: "ops", workspace: "/ws/ops" },
         ],
       },

@@ -25,7 +25,7 @@ export async function writeSessionStoreEntries(
   home: string,
   entries: Record<string, Record<string, unknown>>,
 ): Promise<string> {
-  const dir = path.join(home, ".openclaw", "sessions");
+  const dir = path.join(home, ".openclaw", "agents", "state", "main", "sessions");
   await fs.mkdir(dir, { recursive: true });
   const storePath = path.join(dir, "sessions.json");
   await fs.writeFile(storePath, JSON.stringify(entries, null, 2), "utf-8");
@@ -39,14 +39,42 @@ export function makeCfg(
 ): OpenClawConfig {
   const base: OpenClawConfig = {
     agents: {
+      members: [{ id: "main" }],
       defaults: {
         model: "anthropic/claude-opus-4-5",
         workspace: path.join(home, "openclaw"),
       },
     },
-    session: { store: storePath, mainKey: "main" },
+    entrypoints: {
+      cron: { agentId: "main" },
+      cli: { agentId: "main" },
+    },
+    session: { mainKey: "main" },
   } as OpenClawConfig;
-  return { ...base, ...overrides };
+  return {
+    ...base,
+    ...overrides,
+    agents: {
+      ...base.agents,
+      ...overrides.agents,
+      defaults: {
+        ...base.agents?.defaults,
+        ...overrides.agents?.defaults,
+      },
+    },
+    entrypoints: {
+      ...base.entrypoints,
+      ...overrides.entrypoints,
+    },
+    hooks: {
+      ...base.hooks,
+      ...overrides.hooks,
+    },
+    session: {
+      ...base.session,
+      ...overrides.session,
+    },
+  };
 }
 
 export function makeJob(payload: CronJob["payload"]): CronJob {

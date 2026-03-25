@@ -38,7 +38,12 @@ function makeEvent(overrides?: Partial<InternalHookEvent>): InternalHookEvent {
 
 describe("boot-md handler", () => {
   function setupTwoAgentBootConfig() {
-    const cfg = { agents: { list: [{ id: "main" }, { id: "ops" }] } };
+    const cfg = {
+      agents: {
+        defaults: { workspace: MAIN_WORKSPACE_DIR },
+        members: [{ id: "main" }, { id: "ops", workspace: OPS_WORKSPACE_DIR }],
+      },
+    };
     listAgentIds.mockReturnValue(["main", "ops"]);
     resolveAgentWorkspaceDir.mockImplementation((_cfg: unknown, id: string) =>
       id === "main" ? MAIN_WORKSPACE_DIR : OPS_WORKSPACE_DIR,
@@ -116,7 +121,9 @@ describe("boot-md handler", () => {
   });
 
   it("logs debug details when a per-agent boot run is skipped", async () => {
-    const cfg = setupSingleMainAgentBootConfig({ agents: { list: [{ id: "main" }] } });
+    const cfg = setupSingleMainAgentBootConfig({
+      agents: { defaults: { workspace: MAIN_WORKSPACE_DIR }, members: [{ id: "main" }] },
+    });
     runBootOnce.mockResolvedValue({ status: "skipped", reason: "missing" });
 
     await runBootChecklist(makeEvent({ context: { cfg } }));

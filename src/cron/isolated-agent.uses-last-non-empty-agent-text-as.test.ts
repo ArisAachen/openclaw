@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadModelCatalog } from "../agents/model-catalog.js";
 import { runEmbeddedPiAgent } from "../agents/pi-embedded.js";
 import type { CliDeps } from "../cli/deps.js";
+import { clearConfigCache } from "../config/config.js";
 import { runCronIsolatedAgentTurn } from "./isolated-agent.js";
 import {
   makeCfg,
@@ -79,6 +80,16 @@ type RunCronTurnOptions = {
   storePath?: string;
 };
 
+async function writeLoadableConfig(home: string, cfg: Record<string, unknown>) {
+  const persistedCfg = JSON.parse(JSON.stringify(cfg)) as Record<string, unknown>;
+  if (persistedCfg.session && typeof persistedCfg.session === "object") {
+    delete (persistedCfg.session as Record<string, unknown>).store;
+  }
+  const configPath = path.join(home, ".openclaw", "openclaw.json");
+  await fs.mkdir(path.dirname(configPath), { recursive: true });
+  await fs.writeFile(configPath, JSON.stringify(persistedCfg, null, 2), "utf-8");
+}
+
 async function runCronTurn(home: string, options: RunCronTurnOptions = {}) {
   const storePath =
     options.storePath ??
@@ -98,18 +109,26 @@ async function runCronTurn(home: string, options: RunCronTurnOptions = {}) {
     mockEmbeddedTexts(options.mockTexts ?? ["ok"]);
   }
 
-  const jobPayload = options.jobPayload ?? DEFAULT_AGENT_TURN_PAYLOAD;
-  const res = await runCronIsolatedAgentTurn({
-    cfg: makeCfg(home, storePath, options.cfgOverrides),
-    deps,
-    job: makeJob(jobPayload),
-    message:
-      options.message ?? (jobPayload.kind === "agentTurn" ? jobPayload.message : DEFAULT_MESSAGE),
-    sessionKey: options.sessionKey ?? DEFAULT_SESSION_KEY,
-    lane: "cron",
-  });
+  const cfg = makeCfg(home, storePath, options.cfgOverrides);
+  await writeLoadableConfig(home, cfg as Record<string, unknown>);
+  clearConfigCache();
 
-  return { deps, res, storePath };
+  const jobPayload = options.jobPayload ?? DEFAULT_AGENT_TURN_PAYLOAD;
+  try {
+    const res = await runCronIsolatedAgentTurn({
+      cfg,
+      deps,
+      job: makeJob(jobPayload),
+      message:
+        options.message ?? (jobPayload.kind === "agentTurn" ? jobPayload.message : DEFAULT_MESSAGE),
+      sessionKey: options.sessionKey ?? DEFAULT_SESSION_KEY,
+      lane: "cron",
+    });
+
+    return { deps, res, storePath };
+  } finally {
+    clearConfigCache();
+  }
 }
 
 async function runGmailHookTurn(
@@ -263,7 +282,7 @@ describe("runCronIsolatedAgentTurn", () => {
       const call = vi.mocked(runEmbeddedPiAgent).mock.calls.at(-1)?.[0] as {
         agentDir?: string;
       };
-      expect(call?.agentDir).toBe(path.join(home, ".openclaw", "agents", "main", "agent"));
+      expect(call?.agentDir).toBe(path.join(home, ".openclaw", "agents", "state", "main"));
     });
   });
 
@@ -295,13 +314,12 @@ describe("runCronIsolatedAgentTurn", () => {
         {
           agents: {
             defaults: { workspace: path.join(home, "default-workspace") },
-            list: [
-              { id: "main", default: true },
-              { id: "ops", workspace: opsWorkspace },
-            ],
+            members: [{ id: "main" }, { id: "ops", workspace: opsWorkspace }],
           },
         },
       );
+      await writeLoadableConfig(home, cfg as Record<string, unknown>);
+      clearConfigCache();
 
       const res = await runCronIsolatedAgentTurn({
         cfg,
@@ -329,7 +347,8 @@ describe("runCronIsolatedAgentTurn", () => {
       };
       expect(call?.sessionKey).toBe("agent:ops:cron:job-ops");
       expect(call?.workspaceDir).toBe(opsWorkspace);
-      expect(call?.sessionFile).toContain(path.join("agents", "ops"));
+      expect(call?.sessionFile).toContain(path.join("agents", "state", "ops"));
+      clearConfigCache();
     });
   });
 

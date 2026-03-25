@@ -54,7 +54,7 @@ describe("runCronIsolatedAgentTurn — skill filter", () => {
     resolveAgentSkillsFilterMock.mockReturnValue(["meme-factory", "weather"]);
 
     await runSkillFilterCase({
-      cfg: { agents: { list: [{ id: "scout", skills: ["meme-factory", "weather"] }] } },
+      cfg: { agents: { members: [{ id: "scout", skills: ["meme-factory", "weather"] }] } },
       agentId: "scout",
     });
     expect(buildWorkspaceSkillSnapshotMock).toHaveBeenCalledOnce();
@@ -68,7 +68,7 @@ describe("runCronIsolatedAgentTurn — skill filter", () => {
     resolveAgentSkillsFilterMock.mockReturnValue(undefined);
 
     await runSkillFilterCase({
-      cfg: { agents: { list: [{ id: "general" }] } },
+      cfg: { agents: { members: [{ id: "general" }] } },
       agentId: "general",
     });
     expect(buildWorkspaceSkillSnapshotMock).toHaveBeenCalledOnce();
@@ -80,7 +80,7 @@ describe("runCronIsolatedAgentTurn — skill filter", () => {
     resolveAgentSkillsFilterMock.mockReturnValue([]);
 
     await runSkillFilterCase({
-      cfg: { agents: { list: [{ id: "silent", skills: [] }] } },
+      cfg: { agents: { members: [{ id: "silent", skills: [] }] } },
       agentId: "silent",
     });
     expect(buildWorkspaceSkillSnapshotMock).toHaveBeenCalledOnce();
@@ -108,7 +108,7 @@ describe("runCronIsolatedAgentTurn — skill filter", () => {
     });
 
     await runSkillFilterCase({
-      cfg: { agents: { list: [{ id: "weather-bot", skills: ["weather"] }] } },
+      cfg: { agents: { members: [{ id: "weather-bot", skills: ["weather"] }] } },
       agentId: "weather-bot",
     });
     expect(buildWorkspaceSkillSnapshotMock).toHaveBeenCalledOnce();
@@ -146,7 +146,9 @@ describe("runCronIsolatedAgentTurn — skill filter", () => {
     });
 
     await runSkillFilterCase({
-      cfg: { agents: { list: [{ id: "weather-bot", skills: ["weather", "meme-factory"] }] } },
+      cfg: {
+        agents: { members: [{ id: "weather-bot", skills: ["weather", "meme-factory"] }] },
+      },
       agentId: "weather-bot",
     });
     expect(buildWorkspaceSkillSnapshotMock).not.toHaveBeenCalled();
