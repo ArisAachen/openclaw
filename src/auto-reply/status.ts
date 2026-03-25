@@ -14,7 +14,7 @@ import { resolveChannelModelOverride } from "../channels/model-overrides.js";
 import { isCommandFlagEnabled } from "../config/commands.js";
 import type { OpenClawConfig } from "../config/config.js";
 import {
-  resolveMainSessionKey,
+  resolveAgentMainSessionKey,
   resolveSessionFilePath,
   resolveSessionFilePathOptions,
   type SessionEntry,
@@ -155,9 +155,8 @@ function resolveRuntimeLabel(
       }).sandboxed;
     }
     const sessionScope = args.sessionScope ?? "per-sender";
-    const mainKey = resolveMainSessionKey({
-      session: { scope: sessionScope },
-    });
+    const agentId = args.agentId?.trim() || resolveAgentIdFromSessionKey(sessionKey);
+    const mainKey = sessionScope === "global" ? "global" : resolveAgentMainSessionKey({ agentId });
     return sessionKey !== mainKey.trim();
   })();
   const runtime = sandboxed ? "docker" : sessionKey ? "direct" : "unknown";

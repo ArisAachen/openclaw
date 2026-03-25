@@ -13,7 +13,11 @@ import {
   resetSystemEventsForTest,
 } from "./system-events.js";
 
-const cfg = {} as unknown as OpenClawConfig;
+const cfg = {
+  agents: {
+    members: [{ id: "main" }],
+  },
+} as OpenClawConfig;
 const mainKey = resolveMainSessionKey(cfg);
 
 describe("system events (session routing)", () => {

@@ -19,6 +19,12 @@ const { resolveStorePath } = await import("../config/sessions/paths.js");
 const { loadSessionStore, saveSessionStore } = await import("../config/sessions/store.js");
 
 describe("runBootOnce", () => {
+  const defaultCfg: OpenClawConfig = {
+    agents: {
+      members: [{ id: "main" }],
+    },
+  };
+
   type BootWorkspaceOptions = {
     bootAsDirectory?: boolean;
     bootContent?: string;
@@ -27,8 +33,8 @@ describe("runBootOnce", () => {
   const resolveMainStore = (
     cfg: Pick<OpenClawConfig, "session" | "agents"> & {
       session?: { scope?: SessionScope; mainKey?: string };
-      agents?: { list?: Array<{ id?: string }> };
-    } = {},
+      agents?: OpenClawConfig["agents"];
+    } = defaultCfg,
   ) => {
     const sessionKey = resolveMainSessionKey(cfg);
     const agentId = resolveAgentIdFromSessionKey(sessionKey);
@@ -95,7 +101,9 @@ describe("runBootOnce", () => {
 
   it("skips when BOOT.md is missing", async () => {
     await withBootWorkspace({}, async (workspaceDir) => {
-      await expect(runBootOnce({ cfg: {}, deps: makeDeps(), workspaceDir })).resolves.toEqual({
+      await expect(
+        runBootOnce({ cfg: defaultCfg, deps: makeDeps(), workspaceDir }),
+      ).resolves.toEqual({
         status: "skipped",
         reason: "missing",
       });
@@ -105,7 +113,7 @@ describe("runBootOnce", () => {
 
   it("returns failed when BOOT.md cannot be read", async () => {
     await withBootWorkspace({ bootAsDirectory: true }, async (workspaceDir) => {
-      const result = await runBootOnce({ cfg: {}, deps: makeDeps(), workspaceDir });
+      const result = await runBootOnce({ cfg: defaultCfg, deps: makeDeps(), workspaceDir });
       expect(result.status).toBe("failed");
       if (result.status === "failed") {
         expect(result.reason.length).toBeGreaterThan(0);
@@ -119,7 +127,9 @@ describe("runBootOnce", () => {
     { title: "whitespace-only", content: "\n\t ", reason: "empty" as const },
   ])("skips when BOOT.md is $title", async ({ content, reason }) => {
     await withBootWorkspace({ bootContent: content }, async (workspaceDir) => {
-      await expect(runBootOnce({ cfg: {}, deps: makeDeps(), workspaceDir })).resolves.toEqual({
+      await expect(
+        runBootOnce({ cfg: defaultCfg, deps: makeDeps(), workspaceDir }),
+      ).resolves.toEqual({
         status: "skipped",
         reason,
       });
@@ -131,7 +141,9 @@ describe("runBootOnce", () => {
     const content = "Say hello when you wake up.";
     await withBootWorkspace({ bootContent: content }, async (workspaceDir) => {
       agentCommand.mockResolvedValue(undefined);
-      await expect(runBootOnce({ cfg: {}, deps: makeDeps(), workspaceDir })).resolves.toEqual({
+      await expect(
+        runBootOnce({ cfg: defaultCfg, deps: makeDeps(), workspaceDir }),
+      ).resolves.toEqual({
         status: "ran",
       });
 
@@ -140,7 +152,7 @@ describe("runBootOnce", () => {
       expect(call).toEqual(
         expect.objectContaining({
           deliver: false,
-          sessionKey: resolveMainSessionKey({}),
+          sessionKey: resolveMainSessionKey(defaultCfg),
         }),
       );
       expect(call?.message).toContain("BOOT.md:");
@@ -152,7 +164,9 @@ describe("runBootOnce", () => {
   it("returns failed when agent command throws", async () => {
     await withBootWorkspace({ bootContent: "Wake up and report." }, async (workspaceDir) => {
       agentCommand.mockRejectedValue(new Error("boom"));
-      await expect(runBootOnce({ cfg: {}, deps: makeDeps(), workspaceDir })).resolves.toEqual({
+      await expect(
+        runBootOnce({ cfg: defaultCfg, deps: makeDeps(), workspaceDir }),
+      ).resolves.toEqual({
         status: "failed",
         reason: expect.stringContaining("agent run failed: boom"),
       });
@@ -179,7 +193,7 @@ describe("runBootOnce", () => {
     const content = "Say hello when you wake up.";
     await withBootWorkspace({ bootContent: content }, async (workspaceDir) => {
       agentCommand.mockResolvedValue(undefined);
-      const cfg = {};
+      const cfg = defaultCfg;
       await expect(runBootOnce({ cfg, deps: makeDeps(), workspaceDir })).resolves.toEqual({
         status: "ran",
       });
@@ -197,7 +211,7 @@ describe("runBootOnce", () => {
   it("uses a fresh boot session ID even when main session mapping already exists", async () => {
     const content = "Say hello when you wake up.";
     await withBootWorkspace({ bootContent: content }, async (workspaceDir) => {
-      const cfg = {};
+      const cfg = defaultCfg;
       const { sessionKey, storePath } = resolveMainStore(cfg);
       const existingSessionId = "main-session-abc123";
 
@@ -227,7 +241,7 @@ describe("runBootOnce", () => {
   it("restores the original main session mapping after the boot run", async () => {
     const content = "Check if the system is healthy.";
     await withBootWorkspace({ bootContent: content }, async (workspaceDir) => {
-      const cfg = {};
+      const cfg = defaultCfg;
       const { sessionKey, storePath } = resolveMainStore(cfg);
       const existingSessionId = "main-session-xyz789";
 
@@ -249,7 +263,7 @@ describe("runBootOnce", () => {
 
   it("removes a boot-created main-session mapping when none existed before", async () => {
     await withBootWorkspace({ bootContent: "health check" }, async (workspaceDir) => {
-      const cfg = {};
+      const cfg = defaultCfg;
       const { sessionKey, storePath } = resolveMainStore(cfg);
 
       mockAgentUpdatesMainSession(storePath, sessionKey);

@@ -45,11 +45,20 @@ const createCaseDir = async (prefix: string) => {
 };
 
 function withHeartbeatEntrypoint<T extends OpenClawConfig>(cfg: T, agentId = "main"): T {
+  const normalizedAgentId = agentId.trim();
+  const members = cfg.agents?.members ?? [];
+  const hasTargetMember = members.some(
+    (entry) => entry.id.trim().toLowerCase() === normalizedAgentId.toLowerCase(),
+  );
   return {
     ...cfg,
+    agents: {
+      ...cfg.agents,
+      members: hasTargetMember ? members : [...members, { id: normalizedAgentId }],
+    },
     entrypoints: {
       ...cfg.entrypoints,
-      heartbeat: { agentId },
+      heartbeat: { agentId: normalizedAgentId },
     },
   };
 }
@@ -58,13 +67,20 @@ function resolveHeartbeatMainSessionKey(cfg: OpenClawConfig): string {
   if (cfg.session?.scope === "global") {
     return resolveMainSessionKey(cfg);
   }
-  const agentId = cfg.entrypoints?.heartbeat?.agentId?.trim() || "main";
+  const agentId = cfg.entrypoints?.heartbeat?.agentId?.trim();
+  if (!agentId) {
+    throw new Error("heartbeat entrypoint agentId is required in this test fixture");
+  }
   return resolveAgentMainSessionKey({ cfg, agentId });
 }
 
 function resolveHeartbeatStorePath(cfg: OpenClawConfig, agentId?: string): string {
+  const resolvedAgentId = agentId ?? cfg.entrypoints?.heartbeat?.agentId?.trim();
+  if (!resolvedAgentId) {
+    throw new Error("heartbeat entrypoint agentId is required in this test fixture");
+  }
   return resolveStorePath({
-    agentId: agentId ?? cfg.entrypoints?.heartbeat?.agentId?.trim() ?? "main",
+    agentId: resolvedAgentId,
     config: cfg,
   });
 }
@@ -213,7 +229,7 @@ describe("isHeartbeatEnabledForAgent", () => {
     const cfg: OpenClawConfig = {
       agents: {
         defaults: { heartbeat: { every: "30m" } },
-        list: [{ id: "main" }, { id: "ops", heartbeat: { every: "1h" } }],
+        members: [{ id: "main" }, { id: "ops", heartbeat: { every: "1h" } }],
       },
     };
     expect(isHeartbeatEnabledForAgent(cfg, "main")).toBe(true);
@@ -223,7 +239,7 @@ describe("isHeartbeatEnabledForAgent", () => {
   it("enables only explicit heartbeat agents when defaults heartbeat is absent", () => {
     const cfg: OpenClawConfig = {
       agents: {
-        list: [{ id: "main" }, { id: "ops", heartbeat: { every: "30m" } }],
+        members: [{ id: "main" }, { id: "ops", heartbeat: { every: "30m" } }],
       },
     };
     expect(isHeartbeatEnabledForAgent(cfg, "main")).toBe(false);
@@ -505,7 +521,7 @@ describe("runHeartbeatOnce", () => {
   it("skips when agent heartbeat is not enabled", async () => {
     const cfg: OpenClawConfig = {
       agents: {
-        list: [{ id: "main" }, { id: "ops", heartbeat: { every: "1h" } }],
+        members: [{ id: "main" }, { id: "ops", heartbeat: { every: "1h" } }],
       },
     };
 
@@ -602,8 +618,8 @@ describe("runHeartbeatOnce", () => {
             state: tmpDir,
             heartbeat: { every: "30m", prompt: "Default prompt" },
           },
-          list: [
-            { id: "main", default: true },
+          members: [
+            { id: "main" },
             {
               id: "ops",
               workspace: tmpDir,
@@ -673,8 +689,8 @@ describe("runHeartbeatOnce", () => {
             state: tmpDir,
             heartbeat: { every: "30m", prompt: "Default prompt" },
           },
-          list: [
-            { id: "main", default: true },
+          members: [
+            { id: "main" },
             {
               id: agentId,
               workspace: tmpDir,
@@ -997,7 +1013,7 @@ describe("runHeartbeatOnce", () => {
               workspace: tmpDir,
               heartbeat: { every: "5m", target: "whatsapp" },
             },
-            list: [{ id: "work", default: true }],
+            members: [{ id: "work" }],
           },
           channels: { whatsapp: { allowFrom: ["*"] } },
         },

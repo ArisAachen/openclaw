@@ -54,6 +54,7 @@ describe("heartbeat transcript pruning", () => {
               workspace: tmpDir,
               heartbeat: { every: "5m", target: "telegram" },
             },
+            members: [{ id: "main" }],
           },
           entrypoints: {
             heartbeat: { agentId: "main" },

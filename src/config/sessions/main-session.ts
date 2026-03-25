@@ -1,7 +1,10 @@
-import { requireEntrypointAgentId } from "../../agents/agent-scope.js";
+import {
+  resolveEntrypointAgentId,
+  resolveImplicitSingleAgentId,
+  requireEntrypointAgentId,
+} from "../../agents/agent-scope.js";
 import {
   buildAgentMainSessionKey,
-  DEFAULT_AGENT_ID,
   normalizeAgentId,
   normalizeMainKey,
   resolveAgentIdFromSessionKey,
@@ -9,16 +12,41 @@ import {
 import { loadConfig, type OpenClawConfig } from "../config.js";
 import type { SessionScope } from "./types.js";
 
+function resolveMainSessionAgentId(cfg?: {
+  agents?: OpenClawConfig["agents"];
+  entrypoints?: OpenClawConfig["entrypoints"];
+}): string {
+  const resolvedCfg = (cfg ?? {}) as OpenClawConfig;
+  const implicitAgentId = resolveImplicitSingleAgentId(resolvedCfg);
+  if (implicitAgentId) {
+    return normalizeAgentId(implicitAgentId);
+  }
+
+  const entrypointAgentIds = new Set<string>();
+  for (const entrypoint of Object.keys(resolvedCfg.entrypoints ?? {})) {
+    const agentId = resolveEntrypointAgentId(resolvedCfg, entrypoint);
+    if (agentId) {
+      entrypointAgentIds.add(normalizeAgentId(agentId));
+    }
+  }
+  if (entrypointAgentIds.size === 1) {
+    return entrypointAgentIds.values().next().value;
+  }
+
+  throw new Error(
+    "Cannot resolve main session agentId. Configure exactly one agents.members entry or make all configured entrypoints target the same agent.",
+  );
+}
+
 export function resolveMainSessionKey(cfg?: {
   session?: { scope?: SessionScope; mainKey?: string };
-  agents?: { list?: Array<{ id?: string }> };
+  agents?: OpenClawConfig["agents"];
+  entrypoints?: OpenClawConfig["entrypoints"];
 }): string {
   if (cfg?.session?.scope === "global") {
     return "global";
   }
-  const agents = cfg?.agents?.members ?? [];
-  const defaultAgentId = agents[0]?.id ?? DEFAULT_AGENT_ID;
-  const agentId = normalizeAgentId(defaultAgentId);
+  const agentId = resolveMainSessionAgentId(cfg);
   const mainKey = normalizeMainKey(cfg?.session?.mainKey);
   return buildAgentMainSessionKey({ agentId, mainKey });
 }

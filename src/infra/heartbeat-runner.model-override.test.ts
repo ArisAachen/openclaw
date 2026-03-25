@@ -22,11 +22,20 @@ type SeedSessionInput = {
 };
 
 function withHeartbeatEntrypoint<T extends OpenClawConfig>(cfg: T, agentId = "main"): T {
+  const normalizedAgentId = agentId.trim();
+  const members = cfg.agents?.members ?? [];
+  const hasTargetMember = members.some(
+    (entry) => entry.id.trim().toLowerCase() === normalizedAgentId.toLowerCase(),
+  );
   return {
     ...cfg,
+    agents: {
+      ...cfg.agents,
+      members: hasTargetMember ? members : [...members, { id: normalizedAgentId }],
+    },
     entrypoints: {
       ...cfg.entrypoints,
-      heartbeat: { agentId },
+      heartbeat: { agentId: normalizedAgentId },
     },
   };
 }
@@ -156,8 +165,8 @@ describe("runHeartbeatOnce – heartbeat model override", () => {
                 model: "openai/gpt-4o-mini",
               },
             },
-            list: [
-              { id: "main", default: true },
+            members: [
+              { id: "main" },
               {
                 id: "ops",
                 workspace: tmpDir,
