@@ -211,7 +211,7 @@ type MattermostMentionGateDecision = {
   shouldRequireMention: boolean;
   shouldBypassMention: boolean;
   effectiveWasMentioned: boolean;
-  dropReason: "onchar-not-triggered" | "missing-mention" | null;
+  dropReason: "onchar-not-triggered" | null;
 };
 
 export function evaluateMattermostMentionGate(
@@ -244,19 +244,6 @@ export function evaluateMattermostMentionGate(
       shouldBypassMention,
       effectiveWasMentioned,
       dropReason: "onchar-not-triggered",
-    };
-  }
-  if (
-    params.kind !== "direct" &&
-    shouldRequireMention &&
-    params.canDetectMention &&
-    !effectiveWasMentioned
-  ) {
-    return {
-      shouldRequireMention,
-      shouldBypassMention,
-      effectiveWasMentioned,
-      dropReason: "missing-mention",
     };
   }
   return {
@@ -1552,12 +1539,15 @@ export async function monitorMattermostProvider(opts: MonitorMattermostOpts = {}
       return;
     }
 
-    if (mentionDecision.dropReason === "missing-mention") {
+    if (
+      kind !== "direct" &&
+      shouldRequireMention &&
+      canDetectMention &&
+      !mentionDecision.effectiveWasMentioned
+    ) {
       logVerboseMessage(
-        `mattermost: drop group message (missing mention channel=${channelId} sender=${senderId} requireMention=${shouldRequireMention} bypass=${shouldBypassMention} canDetectMention=${canDetectMention})`,
+        `mattermost: adapter accepted non-mentioned group message and delegated formal wake to collaboration (channel=${channelId} sender=${senderId} requireMention=${shouldRequireMention} bypass=${shouldBypassMention} canDetectMention=${canDetectMention})`,
       );
-      recordPendingHistory();
-      return;
     }
     const mediaList = await resolveMattermostMedia(post.file_ids);
     const mediaPlaceholder = buildMattermostAttachmentPlaceholder(mediaList);

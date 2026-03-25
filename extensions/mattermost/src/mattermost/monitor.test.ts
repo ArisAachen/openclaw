@@ -99,7 +99,38 @@ describe("mattermost mention gating", () => {
     const { decision, account } = evaluateMentionGateForMessage({ cfg });
     expect(account.requireMention).toBe(true);
     expect(decision.shouldRequireMention).toBe(true);
-    expect(decision.dropReason).toBe("missing-mention");
+    expect(decision.effectiveWasMentioned).toBe(false);
+    expect(decision.dropReason).toBeNull();
+  });
+
+  it("keeps onchar as an adapter-level gate", () => {
+    const cfg: OpenClawConfig = {
+      surfaces: {
+        mattermost: {
+          defaults: {
+            chatmode: "onchar",
+            groupPolicy: "open",
+          },
+        },
+      },
+    };
+    const account = resolveMattermostAccount({ cfg, accountId: "default" });
+    const decision = evaluateMattermostMentionGate({
+      kind: "channel",
+      cfg,
+      accountId: account.accountId,
+      channelId: "chan-1",
+      requireMentionOverride: account.requireMention,
+      resolveRequireMention: vi.fn(resolveRequireMentionForTest),
+      wasMentioned: false,
+      isControlCommand: false,
+      commandAuthorized: false,
+      oncharEnabled: true,
+      oncharTriggered: false,
+      canDetectMention: true,
+    });
+
+    expect(decision.dropReason).toBe("onchar-not-triggered");
   });
 });
 
