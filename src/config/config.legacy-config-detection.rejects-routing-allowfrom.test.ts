@@ -26,6 +26,32 @@ describe("legacy config detection", () => {
         input: { routing: { groupChat: { requireMention: false } } },
         expectedPath: "routing.groupChat.requireMention",
       },
+      {
+        name: "routing.groupChat.mentionPatterns",
+        input: { routing: { groupChat: { mentionPatterns: ["@openclaw"] } } },
+        expectedPath: "routing.groupChat.mentionPatterns",
+      },
+      {
+        name: "messages.groupChat.mentionPatterns",
+        input: { messages: { groupChat: { mentionPatterns: ["@openclaw"] } } },
+        expectedPath: "messages.groupChat.mentionPatterns",
+      },
+      {
+        name: "agents.members[].groupChat.mentionPatterns",
+        input: {
+          agents: {
+            defaults: { workspace: "/tmp/openclaw" },
+            members: [
+              {
+                id: "main",
+                workspace: "/tmp/openclaw",
+                groupChat: { mentionPatterns: ["@openclaw"] },
+              },
+            ],
+          },
+        },
+        expectedPath: "agents.members.0.groupChat.mentionPatterns",
+      },
     ] as const;
     for (const testCase of cases) {
       const res = validateConfigObject(testCase.input);
@@ -105,16 +131,6 @@ describe("legacy config detection", () => {
       );
       expect(getLegacyRouting(res.config)?.groupChat, testCase.name).toBeUndefined();
     }
-  });
-  it("migrates routing.groupChat.mentionPatterns to messages.groupChat.mentionPatterns", async () => {
-    const res = migrateLegacyConfig({
-      routing: { groupChat: { mentionPatterns: ["@openclaw"] } },
-    });
-    expect(res.changes).toContain(
-      "Moved routing.groupChat.mentionPatterns → messages.groupChat.mentionPatterns.",
-    );
-    expect(res.config?.messages?.groupChat?.mentionPatterns).toEqual(["@openclaw"]);
-    expect(getLegacyRouting(res.config)?.groupChat).toBeUndefined();
   });
   it("migrates routing agentToAgent/queue/transcribeAudio to tools/messages/media", async () => {
     const res = migrateLegacyConfig({
@@ -302,7 +318,8 @@ describe("legacy config detection", () => {
         },
       },
       agents: {
-        list: [
+        defaults: { workspace: "~/openclaw-work" },
+        members: [
           {
             id: "work",
             workspace: "~/openclaw-work",
@@ -318,7 +335,7 @@ describe("legacy config detection", () => {
     });
     expect(res.ok).toBe(true);
     if (res.ok) {
-      expect(res.config?.agents?.list?.[0]?.tools?.elevated).toEqual({
+      expect(res.config?.agents?.members?.[0]?.tools?.elevated).toEqual({
         enabled: false,
         allowFrom: { whatsapp: ["+15555550123"] },
       });

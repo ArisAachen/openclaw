@@ -49,8 +49,6 @@ export type IrcAccountConfig = CommonChannelMessagingConfig & {
       systemPrompt?: string;
     }
   >;
-  /** Optional mention patterns specific to IRC channel messages. */
-  mentionPatterns?: string[];
 };
 
 export type IrcConfig = {

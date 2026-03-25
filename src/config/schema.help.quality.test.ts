@@ -258,7 +258,6 @@ const TARGET_KEYS = [
   "messages.messagePrefix",
   "messages.responsePrefix",
   "messages.groupChat",
-  "messages.groupChat.mentionPatterns",
   "messages.groupChat.historyLimit",
   "messages.queue",
   "messages.queue.mode",

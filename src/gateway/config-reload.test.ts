@@ -21,10 +21,10 @@ describe("diffConfigPaths", () => {
   });
 
   it("captures array changes", () => {
-    const prev = { messages: { groupChat: { mentionPatterns: ["a"] } } };
-    const next = { messages: { groupChat: { mentionPatterns: ["b"] } } };
+    const prev = { agents: { members: [{ id: "main", identity: { mentionAliases: ["@a"] } }] } };
+    const next = { agents: { members: [{ id: "main", identity: { mentionAliases: ["@b"] } }] } };
     const paths = diffConfigPaths(prev, next);
-    expect(paths).toContain("messages.groupChat.mentionPatterns");
+    expect(paths).toContain("agents.members");
   });
 
   it("does not report unchanged arrays of objects as changed", () => {

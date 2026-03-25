@@ -124,7 +124,7 @@ export const LEGACY_CONFIG_RULES: LegacyConfigRule[] = [
   {
     path: ["routing", "groupChat", "mentionPatterns"],
     message:
-      "routing.groupChat.mentionPatterns was moved; use agents.members[].groupChat.mentionPatterns or messages.groupChat.mentionPatterns instead (auto-migrated on load).",
+      "routing.groupChat.mentionPatterns has been removed; explicit wake detection now uses identity.publicMention and identity.mentionAliases.",
   },
   {
     path: ["routing", "queue"],

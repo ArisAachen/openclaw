@@ -61,7 +61,7 @@ beforeEach(() => {
   __resetDiscordChannelInfoCacheForTest();
 });
 
-const MENTION_PATTERNS_TEST_TIMEOUT_MS = process.platform === "win32" ? 90_000 : 60_000;
+const GROUP_MENTION_TEST_TIMEOUT_MS = process.platform === "win32" ? 90_000 : 60_000;
 
 type LoadedConfig = ReturnType<(typeof import("../config/config.js"))["loadConfig"]>;
 let createDiscordMessageHandler: typeof import("./monitor.js").createDiscordMessageHandler;
@@ -148,7 +148,7 @@ function createGuildChannelPolicyConfig(requireMention: boolean) {
 
 function createMentionRequiredGuildConfig(
   params: {
-    messages?: LoadedConfig["messages"];
+    agents?: LoadedConfig["agents"];
   } = {},
 ): LoadedConfig {
   return {
@@ -157,10 +157,17 @@ function createMentionRequiredGuildConfig(
         model: "anthropic/claude-opus-4-5",
         workspace: "/tmp/openclaw",
       },
+      members: [
+        {
+          id: "main",
+          workspace: "/tmp/openclaw",
+          identity: { publicMention: "@openclaw" },
+        },
+      ],
+      ...params.agents,
     },
     session: { store: "/tmp/openclaw-sessions.json" },
     channels: { discord: createGuildChannelPolicyConfig(true) },
-    ...(params.messages ? { messages: params.messages } : {}),
   } as LoadedConfig;
 }
 
@@ -282,20 +289,15 @@ function captureThreadDispatchCtx() {
 
 describe("discord tool result dispatch", () => {
   it(
-    "accepts guild messages when mentionPatterns match",
+    "accepts guild messages when publicMention matches",
     async () => {
-      const cfg = createMentionRequiredGuildConfig({
-        messages: {
-          responsePrefix: "PFX",
-          groupChat: { mentionPatterns: ["\\bopenclaw\\b"] },
-        },
-      });
+      const cfg = createMentionRequiredGuildConfig();
 
       const handler = await createHandler(cfg);
       const client = createGuildTextClient();
 
       await handler(
-        createGuildMessageEvent({ messageId: "m2", content: "openclaw: hello" }),
+        createGuildMessageEvent({ messageId: "m2", content: "@openclaw hello" }),
         client,
       );
 
@@ -303,12 +305,12 @@ describe("discord tool result dispatch", () => {
       expect(dispatchMock).toHaveBeenCalledTimes(1);
       expect(sendMock).toHaveBeenCalledTimes(1);
     },
-    MENTION_PATTERNS_TEST_TIMEOUT_MS,
+    GROUP_MENTION_TEST_TIMEOUT_MS,
   );
 
   it(
     "skips tool results for native slash commands",
-    { timeout: MENTION_PATTERNS_TEST_TIMEOUT_MS },
+    { timeout: GROUP_MENTION_TEST_TIMEOUT_MS },
     async () => {
       const cfg = {
         agents: {

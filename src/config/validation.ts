@@ -258,6 +258,59 @@ function collectExplicitLegacyFieldIssues(raw: unknown): ConfigValidationIssue[]
         }
       }
     }
+
+    const members = (agents as Record<string, unknown>).members;
+    if (Array.isArray(members)) {
+      for (const [index, entry] of members.entries()) {
+        if (!isRecord(entry)) {
+          continue;
+        }
+        if (isRecord(entry.groupChat) && Object.hasOwn(entry.groupChat, "mentionPatterns")) {
+          issues.push({
+            path: `agents.members.${index}.groupChat.mentionPatterns`,
+            message:
+              "agents.members[].groupChat.mentionPatterns has been removed; explicit wake detection now uses identity.publicMention and identity.mentionAliases.",
+          });
+        }
+      }
+    }
+  }
+
+  const messages = root.messages;
+  if (
+    isRecord(messages) &&
+    isRecord(messages.groupChat) &&
+    Object.hasOwn(messages.groupChat, "mentionPatterns")
+  ) {
+    issues.push({
+      path: "messages.groupChat.mentionPatterns",
+      message:
+        "messages.groupChat.mentionPatterns has been removed; explicit wake detection now uses identity.publicMention and identity.mentionAliases.",
+    });
+  }
+
+  const channels = root.channels;
+  const irc = isRecord(channels) ? channels.irc : undefined;
+  if (isRecord(irc)) {
+    if (Object.hasOwn(irc, "mentionPatterns")) {
+      issues.push({
+        path: "channels.irc.mentionPatterns",
+        message:
+          "channels.irc.mentionPatterns has been removed; explicit wake detection now uses identity.publicMention and identity.mentionAliases.",
+      });
+    }
+    if (isRecord(irc.accounts)) {
+      for (const [accountId, account] of Object.entries(irc.accounts)) {
+        if (!isRecord(account) || !Object.hasOwn(account, "mentionPatterns")) {
+          continue;
+        }
+        issues.push({
+          path: `channels.irc.accounts.${accountId}.mentionPatterns`,
+          message:
+            "channels.irc.accounts.*.mentionPatterns has been removed; explicit wake detection now uses identity.publicMention and identity.mentionAliases.",
+        });
+      }
+    }
   }
 
   return issues;

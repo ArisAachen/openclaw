@@ -14,12 +14,16 @@ describe("config identity defaults", () => {
 
   const configWithDefaultIdentity = (messages: Record<string, unknown>) => ({
     agents: {
-      list: [
+      members: [
         {
           id: "main",
           identity: defaultIdentity,
+          workspace: "/tmp/openclaw",
         },
       ],
+      defaults: {
+        workspace: "/tmp/openclaw",
+      },
     },
     messages,
   });
@@ -40,7 +44,7 @@ describe("config identity defaults", () => {
       const cfg = await writeAndLoadConfig(home, configWithDefaultIdentity({}));
 
       expect(cfg.messages?.responsePrefix).toBeUndefined();
-      expect(cfg.messages?.groupChat?.mentionPatterns).toBeUndefined();
+      expect(cfg.messages?.groupChat?.historyLimit).toBeUndefined();
       expect(cfg.messages?.ackReaction).toBeUndefined();
       expect(cfg.messages?.ackReactionScope).toBe("group-mentions");
     });
@@ -53,8 +57,8 @@ describe("config identity defaults", () => {
       expect(cfg.messages?.ackReaction).toBeUndefined();
       expect(cfg.messages?.ackReactionScope).toBe("group-mentions");
       expect(cfg.messages?.responsePrefix).toBeUndefined();
-      expect(cfg.messages?.groupChat?.mentionPatterns).toBeUndefined();
-      expect(cfg.agents?.list).toBeUndefined();
+      expect(cfg.messages?.groupChat?.historyLimit).toBeUndefined();
+      expect(cfg.agents?.members).toBeUndefined();
       expect(cfg.agents?.defaults?.maxConcurrent).toBe(DEFAULT_AGENT_MAX_CONCURRENT);
       expect(cfg.agents?.defaults?.subagents?.maxConcurrent).toBe(DEFAULT_SUBAGENT_MAX_CONCURRENT);
       expect(cfg.session).toBeUndefined();
@@ -65,15 +69,19 @@ describe("config identity defaults", () => {
     await withTempHome("openclaw-config-identity-", async (home) => {
       const cfg = await writeAndLoadConfig(home, {
         agents: {
-          list: [
+          defaults: {
+            workspace: "/tmp/openclaw",
+          },
+          members: [
             {
               id: "main",
+              workspace: "/tmp/openclaw",
               identity: {
                 name: "Samantha Sloth",
                 theme: "space lobster",
                 emoji: "🦞",
               },
-              groupChat: { mentionPatterns: ["@openclaw"] },
+              groupChat: { historyLimit: 9 },
             },
           ],
         },
@@ -83,7 +91,7 @@ describe("config identity defaults", () => {
       });
 
       expect(cfg.messages?.responsePrefix).toBe("✅");
-      expect(cfg.agents?.list?.[0]?.groupChat?.mentionPatterns).toEqual(["@openclaw"]);
+      expect(cfg.agents?.members?.[0]?.groupChat?.historyLimit).toBe(9);
     });
   });
 

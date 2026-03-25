@@ -4,7 +4,6 @@ import { buildTelegramMessageContextForTest } from "./bot-message-context.test-h
 const transcribeFirstAudioMock = vi.fn();
 const DEFAULT_MODEL = "anthropic/claude-opus-4-5";
 const DEFAULT_WORKSPACE = "/tmp/openclaw";
-const DEFAULT_MENTION_PATTERN = "\\bbot\\b";
 
 vi.mock("../media-understanding/audio-preflight.js", () => ({
   transcribeFirstAudio: (...args: unknown[]) => transcribeFirstAudioMock(...args),
@@ -45,9 +44,13 @@ async function buildGroupVoiceContext(params: {
     allMedia: [{ path: params.mediaPath, contentType: "audio/ogg" }],
     options: { forceWasMentioned: true },
     cfg: {
-      agents: { defaults: { model: DEFAULT_MODEL, workspace: DEFAULT_WORKSPACE } },
+      agents: {
+        defaults: { model: DEFAULT_MODEL, workspace: DEFAULT_WORKSPACE },
+        members: [
+          { id: "main", workspace: DEFAULT_WORKSPACE, identity: { publicMention: "@bot" } },
+        ],
+      },
       channels: { telegram: {} },
-      messages: { groupChat: { mentionPatterns: [DEFAULT_MENTION_PATTERN] } },
     },
     resolveGroupActivation: () => true,
     resolveGroupRequireMention: () => true,

@@ -70,13 +70,19 @@ describe("monitorSlackProvider tool results", () => {
     return (replyMock.mock.calls[0]?.[0] ?? {}) as { WasMentioned?: boolean };
   }
 
-  function setRequireMentionChannelConfig(mentionPatterns?: string[]) {
+  function setRequireMentionChannelConfig(publicMention?: string) {
     slackTestState.config = {
-      ...(mentionPatterns
+      ...(publicMention
         ? {
-            messages: {
-              responsePrefix: "PFX",
-              groupChat: { mentionPatterns },
+            agents: {
+              defaults: { workspace: "/tmp/openclaw-slack" },
+              members: [
+                {
+                  id: "main",
+                  workspace: "/tmp/openclaw-slack",
+                  identity: { publicMention },
+                },
+              ],
             },
           }
         : {}),
@@ -393,8 +399,8 @@ describe("monitorSlackProvider tool results", () => {
     });
   });
 
-  async function expectMentionPatternMessageAccepted(text: string): Promise<void> {
-    setRequireMentionChannelConfig(["\\bopenclaw\\b"]);
+  async function expectExplicitMentionMessageAccepted(text: string): Promise<void> {
+    setRequireMentionChannelConfig("@openclaw");
     replyMock.mockResolvedValue({ text: "hi" });
 
     await runSlackMessageOnce(monitorSlackProvider, {
@@ -408,12 +414,12 @@ describe("monitorSlackProvider tool results", () => {
     expect(firstReplyCtx().WasMentioned).toBe(true);
   }
 
-  it("accepts channel messages when mentionPatterns match", async () => {
-    await expectMentionPatternMessageAccepted("openclaw: hello");
+  it("accepts channel messages when publicMention matches", async () => {
+    await expectExplicitMentionMessageAccepted("@openclaw hello");
   });
 
-  it("accepts channel messages when mentionPatterns match even if another user is mentioned", async () => {
-    await expectMentionPatternMessageAccepted("openclaw: hello <@U2>");
+  it("accepts channel messages when publicMention matches even if another user is mentioned", async () => {
+    await expectExplicitMentionMessageAccepted("@openclaw hello <@U2>");
   });
 
   it("treats replies to bot threads as implicit mentions", async () => {

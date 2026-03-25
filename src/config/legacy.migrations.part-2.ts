@@ -225,22 +225,6 @@ export const LEGACY_CONFIG_MIGRATIONS_PART_2: LegacyConfigMigration[] = [
           const target = ensureAgentEntry(list, agentId);
           const entryCopy: Record<string, unknown> = { ...entry };
 
-          if ("mentionPatterns" in entryCopy) {
-            const mentionPatterns = entryCopy.mentionPatterns;
-            const groupChat = ensureRecord(target, "groupChat");
-            if (groupChat.mentionPatterns === undefined) {
-              groupChat.mentionPatterns = mentionPatterns;
-              changes.push(
-                `Moved routing.agents.${agentId}.mentionPatterns → agents.list (id "${agentId}").groupChat.mentionPatterns.`,
-              );
-            } else {
-              changes.push(
-                `Removed routing.agents.${agentId}.mentionPatterns (agents.list groupChat mentionPatterns already set).`,
-              );
-            }
-            delete entryCopy.mentionPatterns;
-          }
-
           const legacyGroupChat = getRecord(entryCopy.groupChat);
           if (legacyGroupChat) {
             const groupChat = ensureRecord(target, "groupChat");
@@ -345,23 +329,6 @@ export const LEGACY_CONFIG_MIGRATIONS_PART_2: LegacyConfigMigration[] = [
             );
           }
           delete groupChat.historyLimit;
-        }
-
-        const mentionPatterns = groupChat.mentionPatterns;
-        if (mentionPatterns !== undefined) {
-          const messages = ensureRecord(raw, "messages");
-          const messagesGroup = ensureRecord(messages, "groupChat");
-          if (messagesGroup.mentionPatterns === undefined) {
-            messagesGroup.mentionPatterns = mentionPatterns;
-            changes.push(
-              "Moved routing.groupChat.mentionPatterns → messages.groupChat.mentionPatterns.",
-            );
-          } else {
-            changes.push(
-              "Removed routing.groupChat.mentionPatterns (messages.groupChat.mentionPatterns already set).",
-            );
-          }
-          delete groupChat.mentionPatterns;
         }
 
         if (Object.keys(groupChat).length === 0) {

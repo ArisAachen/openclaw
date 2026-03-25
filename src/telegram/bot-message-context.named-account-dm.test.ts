@@ -17,7 +17,6 @@ describe("buildTelegramMessageContext named-account DM fallback", () => {
       telegram: { agentId: "home" },
     },
     channels: { telegram: {} },
-    messages: { groupChat: { mentionPatterns: [] } },
   };
 
   afterEach(() => {
