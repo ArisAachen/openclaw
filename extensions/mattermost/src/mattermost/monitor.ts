@@ -618,7 +618,7 @@ export async function monitorMattermostProvider(opts: MonitorMattermostOpts = {}
           channelId: opts.channelId,
           postId: opts.post.id || opts.postId,
           teamId,
-          threadRootId: threadContext.effectiveReplyToId,
+          threadRootId: opts.post.root_id,
           entrypoint: "interaction",
           nativeMentionAgentIds: [route.agentId],
         });
@@ -901,6 +901,7 @@ export async function monitorMattermostProvider(opts: MonitorMattermostOpts = {}
     roomLabel: string;
     teamId?: string;
     postId: string;
+    inboundThreadRootId?: string;
     effectiveReplyToId?: string;
     deliverReplies?: boolean;
   }): Promise<string> => {
@@ -920,7 +921,8 @@ export async function monitorMattermostProvider(opts: MonitorMattermostOpts = {}
       channelId: params.channelId,
       postId: params.postId,
       teamId: params.teamId,
-      threadRootId: params.effectiveReplyToId,
+      // Keep collaboration protocol aligned with the actual inbound post.
+      threadRootId: params.inboundThreadRootId,
       entrypoint: "interaction",
       nativeMentionAgentIds: [params.route.agentId],
     });
@@ -1242,6 +1244,7 @@ export async function monitorMattermostProvider(opts: MonitorMattermostOpts = {}
           roomLabel,
           teamId,
           postId: params.payload.post_id,
+          inboundThreadRootId: params.post.root_id,
           effectiveReplyToId: threadContext.effectiveReplyToId,
           deliverReplies: true,
         });
@@ -1639,7 +1642,7 @@ export async function monitorMattermostProvider(opts: MonitorMattermostOpts = {}
       channelId,
       postId: post.id ?? "unknown",
       teamId,
-      threadRootId: effectiveReplyToId,
+      threadRootId,
       entrypoint: "message",
       nativeMentionAgentIds:
         kind !== "direct" && mentionDecision.effectiveWasMentioned ? [route.agentId] : undefined,
