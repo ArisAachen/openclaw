@@ -11,7 +11,6 @@ import { runEmbeddedPiAgent } from "../agents/pi-embedded.js";
 import * as commandSecretGatewayModule from "../cli/command-secret-gateway.js";
 import type { OpenClawConfig } from "../config/config.js";
 import * as configModule from "../config/config.js";
-import * as sessionsModule from "../config/sessions.js";
 import { emitAgentEvent, onAgentEvent } from "../infra/agent-events.js";
 import { setActivePluginRegistry } from "../plugins/runtime.js";
 import type { RuntimeEnv } from "../runtime.js";
@@ -61,13 +60,45 @@ async function withTempHome<T>(fn: (home: string) => Promise<T>): Promise<T> {
   return withTempHomeBase(fn, { prefix: "openclaw-agent-" });
 }
 
+type TestAgentConfig = {
+  id: string;
+  state?: string;
+};
+
+function resolveTestAgentStateDir(home: string, agentId = "main"): string {
+  return path.join(home, ".openclaw", "agents", "state", agentId);
+}
+
+function resolveTestStorePath(home: string, agentId = "main", stateDir?: string): string {
+  return path.join(
+    stateDir ?? resolveTestAgentStateDir(home, agentId),
+    "sessions",
+    "sessions.json",
+  );
+}
+
+function resolveStateDirFromStorePath(storePath: string): string | undefined {
+  const sessionsDir = path.dirname(storePath);
+  if (path.basename(sessionsDir) !== "sessions") {
+    return undefined;
+  }
+  return path.dirname(sessionsDir);
+}
+
 function mockConfig(
   home: string,
   storePath: string,
   agentOverrides?: Partial<NonNullable<NonNullable<OpenClawConfig["agents"]>["defaults"]>>,
   telegramOverrides?: Partial<NonNullable<NonNullable<OpenClawConfig["channels"]>["telegram"]>>,
-  agentsList?: Array<{ id: string; default?: boolean }>,
+  agentsList?: TestAgentConfig[],
+  cliAgentIdOverride?: string,
 ) {
+  const cliAgentId =
+    cliAgentIdOverride ?? (agentsList?.length === 1 ? agentsList[0]?.id : undefined) ?? "main";
+  const resolvedAgentsList =
+    agentsList && agentsList.length > 0
+      ? agentsList
+      : [{ id: cliAgentId, state: resolveStateDirFromStorePath(storePath) }];
   configSpy.mockReturnValue({
     agents: {
       defaults: {
@@ -76,7 +107,13 @@ function mockConfig(
         workspace: path.join(home, "openclaw"),
         ...agentOverrides,
       },
-      list: agentsList,
+      members: resolvedAgentsList.map((entry) => ({
+        id: entry.id,
+        ...(entry.state ? { state: entry.state } : {}),
+      })),
+    },
+    entrypoints: {
+      cli: { agentId: cliAgentId },
     },
     session: { store: storePath, mainKey: "main" },
     channels: {
@@ -88,9 +125,15 @@ function mockConfig(
 async function runWithDefaultAgentConfig(params: {
   home: string;
   args: Parameters<typeof agentCommand>[0];
-  agentsList?: Array<{ id: string; default?: boolean }>;
+  agentsList?: TestAgentConfig[];
 }) {
-  const store = path.join(params.home, "sessions.json");
+  const cliAgentId =
+    (params.agentsList?.length === 1 ? params.agentsList[0]?.id : undefined) ?? "main";
+  const store = resolveTestStorePath(
+    params.home,
+    cliAgentId,
+    params.agentsList?.find((entry) => entry.id === cliAgentId)?.state,
+  );
   mockConfig(params.home, store, undefined, undefined, params.agentsList);
   await agentCommand(params.args, runtime);
   return vi.mocked(runEmbeddedPiAgent).mock.calls.at(-1)?.[0];
@@ -100,10 +143,16 @@ async function runEmbeddedWithTempConfig(params: {
   args: Parameters<typeof agentCommand>[0];
   agentOverrides?: Partial<NonNullable<NonNullable<OpenClawConfig["agents"]>["defaults"]>>;
   telegramOverrides?: Partial<NonNullable<NonNullable<OpenClawConfig["channels"]>["telegram"]>>;
-  agentsList?: Array<{ id: string; default?: boolean }>;
+  agentsList?: TestAgentConfig[];
 }) {
   return withTempHome(async (home) => {
-    const store = path.join(home, "sessions.json");
+    const cliAgentId =
+      (params.agentsList?.length === 1 ? params.agentsList[0]?.id : undefined) ?? "main";
+    const store = resolveTestStorePath(
+      home,
+      cliAgentId,
+      params.agentsList?.find((entry) => entry.id === cliAgentId)?.state,
+    );
     mockConfig(home, store, params.agentOverrides, params.telegramOverrides, params.agentsList);
     await agentCommand(params.args, runtime);
     return vi.mocked(runEmbeddedPiAgent).mock.calls.at(-1)?.[0];
@@ -148,14 +197,14 @@ function readSessionStore<T>(storePath: string): Record<string, T> {
 async function withCrossAgentResumeFixture(
   run: (params: {
     home: string;
-    storePattern: string;
+    execStore: string;
     sessionId: string;
     sessionKey: string;
   }) => Promise<void>,
 ): Promise<void> {
   await withTempHome(async (home) => {
-    const storePattern = path.join(home, "sessions", "{agentId}", "sessions.json");
-    const execStore = path.join(home, "sessions", "exec", "sessions.json");
+    const execStateDir = resolveTestAgentStateDir(home, "exec");
+    const execStore = resolveTestStorePath(home, "exec", execStateDir);
     const sessionId = "session-exec-hook";
     const sessionKey = "agent:exec:hook:gmail:thread-1";
     writeSessionStoreSeed(execStore, {
@@ -165,12 +214,16 @@ async function withCrossAgentResumeFixture(
         systemSent: true,
       },
     });
-    mockConfig(home, storePattern, undefined, undefined, [
-      { id: "dev" },
-      { id: "exec", default: true },
-    ]);
+    mockConfig(
+      home,
+      resolveTestStorePath(home, "dev"),
+      undefined,
+      undefined,
+      [{ id: "dev" }, { id: "exec", state: execStateDir }],
+      "dev",
+    );
     await agentCommand({ message: "resume me", sessionId }, runtime);
-    await run({ home, storePattern, sessionId, sessionKey });
+    await run({ home, execStore, sessionId, sessionKey });
   });
 }
 
@@ -180,7 +233,7 @@ async function expectPersistedSessionFile(params: {
   expectedPathFragment: string;
 }) {
   await withTempHome(async (home) => {
-    const store = path.join(home, "sessions.json");
+    const store = resolveTestStorePath(home);
     writeSessionStoreSeed(store, {
       [params.seedKey]: {
         sessionId: params.sessionId,
@@ -207,7 +260,7 @@ async function expectDefaultThinkLevel(params: {
   expected: string;
 }) {
   await withTempHome(async (home) => {
-    const store = path.join(home, "sessions.json");
+    const store = resolveTestStorePath(home);
     mockConfig(home, store, params.agentOverrides);
     vi.mocked(loadModelCatalog).mockResolvedValueOnce([params.catalogEntry as never]);
     await agentCommand({ message: "hi", to: "+1555" }, runtime);
@@ -273,7 +326,7 @@ beforeEach(() => {
 describe("agentCommand", () => {
   it("sets runtime snapshots from source config before embedded agent run", async () => {
     await withTempHome(async (home) => {
-      const store = path.join(home, "sessions.json");
+      const store = resolveTestStorePath(home);
       const loadedConfig = {
         agents: {
           defaults: {
@@ -281,6 +334,7 @@ describe("agentCommand", () => {
             models: { "anthropic/claude-opus-4-5": {} },
             workspace: path.join(home, "openclaw"),
           },
+          members: [{ id: "main", state: resolveStateDirFromStorePath(store) }],
         },
         session: { store, mainKey: "main" },
         models: {
@@ -346,7 +400,7 @@ describe("agentCommand", () => {
 
   it("creates a session entry when deriving from --to", async () => {
     await withTempHome(async (home) => {
-      const store = path.join(home, "sessions.json");
+      const store = resolveTestStorePath(home);
       mockConfig(home, store);
 
       await agentCommand({ message: "hello", to: "+1555" }, runtime);
@@ -362,7 +416,7 @@ describe("agentCommand", () => {
 
   it("persists thinking and verbose overrides", async () => {
     await withTempHome(async (home) => {
-      const store = path.join(home, "sessions.json");
+      const store = resolveTestStorePath(home);
       mockConfig(home, store);
 
       await agentCommand({ message: "hi", to: "+1222", thinking: "high", verbose: "on" }, runtime);
@@ -399,7 +453,7 @@ describe("agentCommand", () => {
 
   it("requires explicit senderIsOwner for ingress runs", async () => {
     await withTempHome(async (home) => {
-      const store = path.join(home, "sessions.json");
+      const store = resolveTestStorePath(home);
       mockConfig(home, store);
       await expect(
         // Runtime guard for non-TS callers; TS callsites are statically typed.
@@ -410,7 +464,7 @@ describe("agentCommand", () => {
 
   it("honors explicit senderIsOwner for ingress runs", async () => {
     await withTempHome(async (home) => {
-      const store = path.join(home, "sessions.json");
+      const store = resolveTestStorePath(home);
       mockConfig(home, store);
       await agentCommandFromIngress({ message: "hi", to: "+1555", senderIsOwner: false }, runtime);
       const ingressCall = vi.mocked(runEmbeddedPiAgent).mock.calls.at(-1)?.[0];
@@ -420,7 +474,7 @@ describe("agentCommand", () => {
 
   it("resumes when session-id is provided", async () => {
     await withTempHome(async (home) => {
-      const store = path.join(home, "sessions.json");
+      const store = resolveTestStorePath(home);
       writeSessionStoreSeed(store, {
         foo: {
           sessionId: "session-123",
@@ -442,7 +496,7 @@ describe("agentCommand", () => {
       const callArgs = getLastEmbeddedCall();
       expect(callArgs?.sessionKey).toBe(sessionKey);
       expect(callArgs?.agentId).toBe("exec");
-      expect(callArgs?.agentDir).toContain(`${path.sep}agents${path.sep}exec${path.sep}agent`);
+      expect(callArgs?.agentDir).toContain(`${path.sep}agents${path.sep}state${path.sep}exec`);
     });
   });
 
@@ -459,31 +513,29 @@ describe("agentCommand", () => {
     });
   });
 
-  it("resolves resumed session transcript path from custom session store directory", async () => {
+  it("falls back to the canonical transcript path when custom stores do not persist sessionFile", async () => {
     await withTempHome(async (home) => {
       const customStoreDir = path.join(home, "custom-state");
-      const store = path.join(customStoreDir, "sessions.json");
-      writeSessionStoreSeed(store, {});
+      const store = resolveTestStorePath(home, "main", customStoreDir);
+      writeSessionStoreSeed(store, {
+        "agent:main:custom": {
+          sessionId: "session-custom-123",
+          updatedAt: Date.now(),
+        },
+      });
       mockConfig(home, store);
-      const resolveSessionFilePathSpy = vi.spyOn(sessionsModule, "resolveSessionFilePath");
 
-      await agentCommand({ message: "resume me", sessionId: "session-custom-123" }, runtime);
+      await agentCommand({ message: "resume me", sessionKey: "agent:main:custom" }, runtime);
 
-      const matchingCall = resolveSessionFilePathSpy.mock.calls.find(
-        (call) => call[0] === "session-custom-123",
-      );
-      expect(matchingCall?.[2]).toEqual(
-        expect.objectContaining({
-          agentId: "main",
-          sessionsDir: customStoreDir,
-        }),
+      expect(getLastEmbeddedCall()?.sessionFile).toBe(
+        resolveTestStorePath(home).replace("sessions.json", "session-custom-123.jsonl"),
       );
     });
   });
 
   it("does not duplicate agent events from embedded runs", async () => {
     await withTempHome(async (home) => {
-      const store = path.join(home, "sessions.json");
+      const store = resolveTestStorePath(home);
       mockConfig(home, store);
 
       const assistantEvents: Array<{ runId: string; text?: string }> = [];
@@ -522,7 +574,7 @@ describe("agentCommand", () => {
 
   it("uses provider/model from agents.defaults.model.primary", async () => {
     await withTempHome(async (home) => {
-      const store = path.join(home, "sessions.json");
+      const store = resolveTestStorePath(home);
       mockConfig(home, store, {
         model: { primary: "openai/gpt-4.1-mini" },
         models: {
@@ -539,7 +591,7 @@ describe("agentCommand", () => {
 
   it("uses default fallback list for session model overrides", async () => {
     await withTempHome(async (home) => {
-      const store = path.join(home, "sessions.json");
+      const store = resolveTestStorePath(home);
       writeSessionStoreSeed(store, {
         "agent:main:subagent:test": {
           sessionId: "session-subagent",
@@ -596,7 +648,7 @@ describe("agentCommand", () => {
 
   it("keeps stored session model override when models allowlist is empty", async () => {
     await withTempHome(async (home) => {
-      const store = path.join(home, "sessions.json");
+      const store = resolveTestStorePath(home);
       writeSessionStoreSeed(store, {
         "agent:main:subagent:allow-any": {
           sessionId: "session-allow-any",
@@ -632,7 +684,7 @@ describe("agentCommand", () => {
 
   it("persists cleared model and auth override fields when stored override falls back to default", async () => {
     await withTempHome(async (home) => {
-      const store = path.join(home, "sessions.json");
+      const store = resolveTestStorePath(home);
       writeSessionStoreSeed(store, {
         "agent:main:subagent:clear-overrides": {
           sessionId: "session-clear-overrides",
@@ -691,7 +743,7 @@ describe("agentCommand", () => {
 
   it("keeps explicit sessionKey even when sessionId exists elsewhere", async () => {
     await withTempHome(async (home) => {
-      const store = path.join(home, "sessions.json");
+      const store = resolveTestStorePath(home);
       writeSessionStoreSeed(store, {
         "agent:main:main": {
           sessionId: "sess-main",
@@ -724,7 +776,7 @@ describe("agentCommand", () => {
     await expectPersistedSessionFile({
       seedKey: "agent:main:subagent:abc",
       sessionId: "sess-main",
-      expectedPathFragment: `${path.sep}agents${path.sep}main${path.sep}sessions${path.sep}sess-main.jsonl`,
+      expectedPathFragment: `${path.sep}agents${path.sep}state${path.sep}main${path.sep}sessions${path.sep}sess-main.jsonl`,
     });
   });
 
@@ -744,7 +796,9 @@ describe("agentCommand", () => {
         agentsList: [{ id: "ops" }],
       });
       expect(callArgs?.sessionKey).toBe("agent:ops:main");
-      expect(callArgs?.sessionFile).toContain(`${path.sep}agents${path.sep}ops${path.sep}sessions`);
+      expect(callArgs?.sessionFile).toContain(
+        `${path.sep}agents${path.sep}state${path.sep}ops${path.sep}sessions`,
+      );
     });
   });
 
@@ -754,7 +808,7 @@ describe("agentCommand", () => {
     );
     try {
       await withTempHome(async (home) => {
-        const store = path.join(home, "sessions.json");
+        const store = resolveTestStorePath(home);
         const sessionKey = "agent:main:subagent:cli-expired";
         writeSessionStoreSeed(store, {
           [sessionKey]: {
@@ -810,7 +864,7 @@ describe("agentCommand", () => {
 
   it("rejects unknown agent overrides", async () => {
     await withTempHome(async (home) => {
-      const store = path.join(home, "sessions.json");
+      const store = resolveTestStorePath(home);
       mockConfig(home, store);
 
       await expect(agentCommand({ message: "hi", agentId: "ghost" }, runtime)).rejects.toThrow(
@@ -875,7 +929,7 @@ describe("agentCommand", () => {
           durationMs: 42,
         }),
       );
-      const store = path.join(home, "sessions.json");
+      const store = resolveTestStorePath(home);
       mockConfig(home, store);
 
       await agentCommand({ message: "hi", to: "+1999", json: true }, runtime);
@@ -900,7 +954,7 @@ describe("agentCommand", () => {
 
   it("passes through telegram accountId when delivering", async () => {
     await withTempHome(async (home) => {
-      const store = path.join(home, "sessions.json");
+      const store = resolveTestStorePath(home);
       mockConfig(home, store, undefined, { botToken: "t-1" });
       setActivePluginRegistry(
         createTestRegistry([

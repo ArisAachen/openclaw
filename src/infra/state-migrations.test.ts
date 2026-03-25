@@ -11,8 +11,11 @@ const createTempDir = () => tempDirs.make("openclaw-state-migrations-test-");
 
 function createConfig(): OpenClawConfig {
   return {
+    entrypoints: {
+      cli: { agentId: "worker-1" },
+    },
     agents: {
-      list: [{ id: "worker-1", default: true }],
+      members: [{ id: "worker-1" }],
     },
     session: {
       mainKey: "desk",

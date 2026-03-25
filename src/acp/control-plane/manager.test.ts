@@ -195,8 +195,11 @@ describe("AcpSessionManager", () => {
     const manager = new AcpSessionManager();
     const cfg = {
       ...baseCfg,
+      entrypoints: {
+        cli: { agentId: "main" },
+      },
       session: { mainKey: "main" },
-      agents: { list: [{ id: "main", default: true }] },
+      agents: { members: [{ id: "main" }] },
     } as OpenClawConfig;
 
     await manager.runTurn({

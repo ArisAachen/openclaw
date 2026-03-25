@@ -11,6 +11,28 @@ import { getHealthSnapshot } from "./health.js";
 let testConfig: Record<string, unknown> = {};
 let testStore: Record<string, { updatedAt?: number }> = {};
 
+function withCliHealthConfig(
+  config: Record<string, unknown>,
+  cliAgentId = "main",
+): Record<string, unknown> {
+  const agents = (config.agents as Record<string, unknown> | undefined) ?? {};
+  const members = Array.isArray(agents.members) ? agents.members : [{ id: cliAgentId }];
+  const entrypoints = config.entrypoints as Record<string, unknown> | undefined;
+  return {
+    entrypoints: {
+      cli: {
+        agentId: cliAgentId,
+      },
+      ...entrypoints,
+    },
+    ...config,
+    agents: {
+      ...agents,
+      members,
+    },
+  };
+}
+
 vi.mock("../config/config.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../config/config.js")>();
   return {
@@ -76,7 +98,7 @@ async function runSuccessfulTelegramProbe(
   config: Record<string, unknown>,
   options?: { clearTokenEnv?: boolean },
 ) {
-  testConfig = config;
+  testConfig = withCliHealthConfig(config);
   testStore = {};
   vi.stubEnv("DISCORD_BOT_TOKEN", "");
   if (options?.clearTokenEnv) {
@@ -205,7 +227,7 @@ describe("getHealthSnapshot", () => {
   });
 
   it("skips telegram probe when not configured", async () => {
-    testConfig = { session: { store: "/tmp/x" } };
+    testConfig = withCliHealthConfig({ session: { store: "/tmp/x" } });
     testStore = {
       global: { updatedAt: Date.now() },
       unknown: { updatedAt: Date.now() },
@@ -256,7 +278,7 @@ describe("getHealthSnapshot", () => {
   });
 
   it("returns a structured telegram probe error when getMe fails", async () => {
-    testConfig = { channels: { telegram: { botToken: "bad-token" } } };
+    testConfig = withCliHealthConfig({ channels: { telegram: { botToken: "bad-token" } } });
     testStore = {};
     vi.stubEnv("DISCORD_BOT_TOKEN", "");
 
@@ -286,7 +308,7 @@ describe("getHealthSnapshot", () => {
   });
 
   it("captures unexpected probe exceptions as errors", async () => {
-    testConfig = { channels: { telegram: { botToken: "t-err" } } };
+    testConfig = withCliHealthConfig({ channels: { telegram: { botToken: "t-err" } } });
     testStore = {};
     vi.stubEnv("DISCORD_BOT_TOKEN", "");
 
@@ -321,10 +343,7 @@ describe("getHealthSnapshot", () => {
             target: "last",
           },
         },
-        list: [
-          { id: "main", default: true },
-          { id: "ops", heartbeat: { every: "1h", target: "whatsapp" } },
-        ],
+        members: [{ id: "main" }, { id: "ops", heartbeat: { every: "1h", target: "whatsapp" } }],
       },
     };
     testStore = {};

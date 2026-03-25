@@ -391,7 +391,7 @@ describe("config cli", () => {
   describe("config unset - issue #6070", () => {
     it("preserves existing config keys when unsetting a value", async () => {
       const resolved: OpenClawConfig = {
-        agents: { list: [{ id: "main" }] },
+        agents: { members: [{ id: "main" }] },
         gateway: { port: 18789 },
         tools: {
           profile: "coding",
@@ -410,7 +410,7 @@ describe("config cli", () => {
       const written = mockWriteConfigFile.mock.calls[0]?.[0];
       expect(written.tools).not.toHaveProperty("alsoAllow");
       expect(written.agents).not.toHaveProperty("defaults");
-      expect(written.agents?.list).toEqual(resolved.agents?.list);
+      expect(written.agents?.members).toEqual(resolved.agents?.members);
       expect(written.gateway).toEqual(resolved.gateway);
       expect(written.tools?.profile).toBe("coding");
       expect(written.logging).toEqual(resolved.logging);
