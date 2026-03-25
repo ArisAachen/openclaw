@@ -96,6 +96,79 @@ describe("legacy migrate mention routing", () => {
   });
 });
 
+describe("legacy migrate multi-agent routing structure", () => {
+  it("moves routing.agents into agents.members", () => {
+    const res = migrateLegacyConfig({
+      routing: {
+        agents: {
+          work: {
+            workspace: "/tmp/workspace-work",
+            tools: { allow: ["group:fs"] },
+            sandbox: {
+              tools: {
+                allow: ["read"],
+              },
+            },
+          },
+        },
+        defaultAgentId: "work",
+      },
+    });
+
+    expect(res.changes).toContain("Moved routing.agents → agents.members.");
+    expect(res.changes).toContain(
+      'Moved routing.agents.work.sandbox.tools → agents.members (id "work").tools.sandbox.tools.',
+    );
+    expect(res.changes).toContain(
+      "Removed routing.defaultAgentId; configure bindings or entrypoints explicitly for agent selection.",
+    );
+    expect(res.config?.agents?.members).toEqual([
+      {
+        id: "work",
+        workspace: "/tmp/workspace-work",
+        tools: {
+          allow: ["group:fs"],
+          sandbox: {
+            tools: {
+              allow: ["read"],
+            },
+          },
+        },
+      },
+    ]);
+    expect((res.config as { routing?: unknown } | null)?.routing).toBeUndefined();
+  });
+
+  it("moves top-level identity into agents.members using explicit entrypoint agent", () => {
+    const res = migrateLegacyConfig({
+      agents: {
+        defaults: {
+          workspace: "/tmp/workspace-home",
+        },
+      },
+      entrypoints: {
+        cli: { agentId: "home" },
+      },
+      identity: {
+        name: "Home Agent",
+        publicMention: "@home",
+      },
+    });
+
+    expect(res.changes).toContain('Moved identity → agents.members (id "home").identity.');
+    expect(res.config?.agents?.members).toEqual([
+      {
+        id: "home",
+        identity: {
+          name: "Home Agent",
+          publicMention: "@home",
+        },
+      },
+    ]);
+    expect((res.config as { identity?: unknown } | null)?.identity).toBeUndefined();
+  });
+});
+
 describe("legacy migrate heartbeat config", () => {
   it("moves top-level heartbeat into agents.defaults.heartbeat", () => {
     const res = migrateLegacyConfig({

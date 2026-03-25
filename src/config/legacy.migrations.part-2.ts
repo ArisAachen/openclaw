@@ -1,7 +1,7 @@
 import {
   ensureAgentEntry,
   ensureRecord,
-  getAgentsList,
+  getAgentMembers,
   getRecord,
   type LegacyConfigMigration,
   mapLegacyAudioTranscription,
@@ -203,7 +203,7 @@ export const LEGACY_CONFIG_MIGRATIONS_PART_2: LegacyConfigMigration[] = [
   },
   {
     id: "routing.agents-v2",
-    describe: "Move routing.agents/defaultAgentId to agents.list",
+    describe: "Move routing.agents/defaultAgentId to agents.members",
     apply: (raw, changes) => {
       const routing = getRecord(raw.routing);
       if (!routing) {
@@ -212,7 +212,7 @@ export const LEGACY_CONFIG_MIGRATIONS_PART_2: LegacyConfigMigration[] = [
 
       const routingAgents = getRecord(routing.agents);
       const agents = ensureRecord(raw, "agents");
-      const list = getAgentsList(agents);
+      const members = getAgentMembers(agents);
 
       if (routingAgents) {
         for (const [rawId, entryRaw] of Object.entries(routingAgents)) {
@@ -222,7 +222,7 @@ export const LEGACY_CONFIG_MIGRATIONS_PART_2: LegacyConfigMigration[] = [
             continue;
           }
 
-          const target = ensureAgentEntry(list, agentId);
+          const target = ensureAgentEntry(members, agentId);
           const entryCopy: Record<string, unknown> = { ...entry };
 
           const legacyGroupChat = getRecord(entryCopy.groupChat);
@@ -242,30 +242,34 @@ export const LEGACY_CONFIG_MIGRATIONS_PART_2: LegacyConfigMigration[] = [
               mergeMissing(toolPolicy, sandboxTools);
               delete legacySandbox.tools;
               changes.push(
-                `Moved routing.agents.${agentId}.sandbox.tools → agents.list (id "${agentId}").tools.sandbox.tools.`,
+                `Moved routing.agents.${agentId}.sandbox.tools → agents.members (id "${agentId}").tools.sandbox.tools.`,
               );
             }
-            entryCopy.sandbox = legacySandbox;
+            if (Object.keys(legacySandbox).length > 0) {
+              entryCopy.sandbox = legacySandbox;
+            } else {
+              delete entryCopy.sandbox;
+            }
           }
 
           mergeMissing(target, entryCopy);
         }
         delete routing.agents;
-        changes.push("Moved routing.agents → agents.list.");
+        changes.push("Moved routing.agents → agents.members.");
       }
 
       const defaultAgentId =
         typeof routing.defaultAgentId === "string" ? routing.defaultAgentId.trim() : "";
       if (defaultAgentId) {
-        ensureAgentEntry(list, defaultAgentId);
+        ensureAgentEntry(members, defaultAgentId);
         changes.push(
           "Removed routing.defaultAgentId; configure bindings or entrypoints explicitly for agent selection.",
         );
         delete routing.defaultAgentId;
       }
 
-      if (list.length > 0) {
-        agents.list = list;
+      if (members.length > 0) {
+        agents.members = members;
       }
 
       if (Object.keys(routing).length === 0) {

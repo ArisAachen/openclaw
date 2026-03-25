@@ -7,7 +7,7 @@ import {
 import {
   ensureAgentEntry,
   ensureRecord,
-  getAgentsList,
+  getAgentMembers,
   getRecord,
   isRecord,
   type LegacyConfigMigration,
@@ -357,8 +357,8 @@ export const LEGACY_CONFIG_MIGRATIONS_PART_3: LegacyConfigMigration[] = [
     },
   },
   {
-    id: "identity->agents.list",
-    describe: "Move identity to agents.list[].identity",
+    id: "identity->agents.members",
+    describe: "Move identity to agents.members[].identity",
     apply: (raw, changes) => {
       const identity = getRecord(raw.identity);
       if (!identity) {
@@ -366,16 +366,16 @@ export const LEGACY_CONFIG_MIGRATIONS_PART_3: LegacyConfigMigration[] = [
       }
 
       const agents = ensureRecord(raw, "agents");
-      const list = getAgentsList(agents);
+      const members = getAgentMembers(agents);
       const defaultId = resolveDefaultAgentIdFromRaw(raw);
-      const entry = ensureAgentEntry(list, defaultId);
+      const entry = ensureAgentEntry(members, defaultId);
       if (entry.identity === undefined) {
         entry.identity = identity;
-        changes.push(`Moved identity → agents.list (id "${defaultId}").identity.`);
+        changes.push(`Moved identity → agents.members (id "${defaultId}").identity.`);
       } else {
-        changes.push("Removed identity (agents.list identity already set).");
+        changes.push("Removed identity (agents.members identity already set).");
       }
-      agents.list = list;
+      agents.members = members;
       raw.agents = agents;
       delete raw.identity;
     },

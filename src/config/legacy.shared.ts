@@ -84,15 +84,24 @@ export const mapLegacyAudioTranscription = (value: unknown): Record<string, unkn
   return result;
 };
 
-export const getAgentsList = (agents: Record<string, unknown> | null) => {
-  const list = agents?.list;
-  return Array.isArray(list) ? list : [];
+export const getAgentMembers = (agents: Record<string, unknown> | null) => {
+  const members = agents?.members;
+  return Array.isArray(members) ? members : [];
 };
 
 export const resolveDefaultAgentIdFromRaw = (raw: Record<string, unknown>) => {
   const agents = getRecord(raw.agents);
-  const list = getAgentsList(agents);
-  const defaultEntry = list.find(
+  const members = getAgentMembers(agents);
+  const entrypoints = getRecord(raw.entrypoints);
+  const explicitEntrypointAgentIds = Object.values(entrypoints ?? {})
+    .map((entry) => getRecord(entry)?.agentId)
+    .filter((agentId): agentId is string => typeof agentId === "string" && agentId.trim() !== "")
+    .map((agentId) => agentId.trim());
+  const uniqueEntrypointAgentIds = [...new Set(explicitEntrypointAgentIds)];
+  if (uniqueEntrypointAgentIds.length === 1) {
+    return uniqueEntrypointAgentIds[0];
+  }
+  const defaultEntry = members.find(
     (entry): entry is { id: string } =>
       isRecord(entry) &&
       entry.default === true &&
@@ -108,7 +117,7 @@ export const resolveDefaultAgentIdFromRaw = (raw: Record<string, unknown>) => {
   if (routingDefault) {
     return routingDefault;
   }
-  const firstEntry = list.find(
+  const firstEntry = members.find(
     (entry): entry is { id: string } =>
       isRecord(entry) && typeof entry.id === "string" && entry.id.trim() !== "",
   );

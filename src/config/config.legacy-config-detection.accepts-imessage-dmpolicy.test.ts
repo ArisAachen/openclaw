@@ -374,6 +374,9 @@ describe("legacy config detection", () => {
   it("accepts bindings[].comment on load", () => {
     expectValidConfigValue({
       config: {
+        agents: {
+          members: [{ id: "main", workspace: "/tmp/openclaw-main" }],
+        },
         bindings: [{ agentId: "main", comment: "primary route", match: { channel: "telegram" } }],
       },
       readValue: (config) =>
