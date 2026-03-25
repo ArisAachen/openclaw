@@ -84,7 +84,7 @@ describe("resolveConfigIncludes", () => {
 
   it("rejects absolute path outside config directory (CWE-22)", () => {
     const absolute = etcOpenClawPath("agents.json");
-    const files = { [absolute]: { list: [{ id: "main" }] } };
+    const files = { [absolute]: { members: [{ id: "main", workspace: "/tmp/main" }] } };
     const obj = { agents: { $include: absolute } };
     expectResolveIncludeError(() => resolve(obj, files), /escapes config directory/);
   });
@@ -93,10 +93,12 @@ describe("resolveConfigIncludes", () => {
     const cases = [
       {
         name: "single file include",
-        files: { [configPath("agents.json")]: { list: [{ id: "main" }] } },
+        files: {
+          [configPath("agents.json")]: { members: [{ id: "main", workspace: "/tmp/main" }] },
+        },
         obj: { agents: { $include: "./agents.json" } },
         expected: {
-          agents: { list: [{ id: "main" }] },
+          agents: { members: [{ id: "main", workspace: "/tmp/main" }] },
         },
       },
       {
@@ -117,13 +119,13 @@ describe("resolveConfigIncludes", () => {
         name: "array include overlapping keys",
         files: {
           [configPath("a.json")]: { agents: { defaults: { workspace: "~/a" } } },
-          [configPath("b.json")]: { agents: { list: [{ id: "main" }] } },
+          [configPath("b.json")]: { agents: { members: [{ id: "main", workspace: "/tmp/main" }] } },
         },
         obj: { $include: ["./a.json", "./b.json"] },
         expected: {
           agents: {
             defaults: { workspace: "~/a" },
-            list: [{ id: "main" }],
+            members: [{ id: "main", workspace: "/tmp/main" }],
           },
         },
       },

@@ -14,7 +14,7 @@ describe("config hooks module paths", () => {
   it("rejects absolute hooks.mappings[].transform.module", () => {
     expectRejectedIssuePath(
       {
-        agents: { list: [{ id: "pi" }] },
+        agents: { defaults: { workspace: "/tmp/pi" }, members: [{ id: "pi" }] },
         hooks: {
           mappings: [
             {
@@ -32,7 +32,7 @@ describe("config hooks module paths", () => {
   it("rejects escaping hooks.mappings[].transform.module", () => {
     expectRejectedIssuePath(
       {
-        agents: { list: [{ id: "pi" }] },
+        agents: { defaults: { workspace: "/tmp/pi" }, members: [{ id: "pi" }] },
         hooks: {
           mappings: [
             {
@@ -50,7 +50,7 @@ describe("config hooks module paths", () => {
   it("rejects absolute hooks.internal.handlers[].module", () => {
     expectRejectedIssuePath(
       {
-        agents: { list: [{ id: "pi" }] },
+        agents: { defaults: { workspace: "/tmp/pi" }, members: [{ id: "pi" }] },
         hooks: {
           internal: {
             enabled: true,
@@ -65,7 +65,7 @@ describe("config hooks module paths", () => {
   it("rejects escaping hooks.internal.handlers[].module", () => {
     expectRejectedIssuePath(
       {
-        agents: { list: [{ id: "pi" }] },
+        agents: { defaults: { workspace: "/tmp/pi" }, members: [{ id: "pi" }] },
         hooks: {
           internal: {
             enabled: true,

@@ -33,7 +33,7 @@ describe("talk config validation fail-closed behavior", () => {
   ])("rejects %s talk.silenceTimeoutMs during config load", async (_label, value) => {
     await expectInvalidTalkConfig(
       {
-        agents: { list: [{ id: "main" }] },
+        agents: { defaults: { workspace: "/tmp/main" }, members: [{ id: "main" }] },
         talk: {
           silenceTimeoutMs: value,
         },
@@ -45,7 +45,7 @@ describe("talk config validation fail-closed behavior", () => {
   it("rejects talk.provider when it does not match talk.providers during config load", async () => {
     await expectInvalidTalkConfig(
       {
-        agents: { list: [{ id: "main" }] },
+        agents: { defaults: { workspace: "/tmp/main" }, members: [{ id: "main" }] },
         talk: {
           provider: "acme",
           providers: {
@@ -62,7 +62,7 @@ describe("talk config validation fail-closed behavior", () => {
   it("rejects multi-provider talk config without talk.provider during config load", async () => {
     await expectInvalidTalkConfig(
       {
-        agents: { list: [{ id: "main" }] },
+        agents: { defaults: { workspace: "/tmp/main" }, members: [{ id: "main" }] },
         talk: {
           providers: {
             acme: {
