@@ -20,9 +20,17 @@ async function makeTempRoot() {
   return root;
 }
 
-async function makeRootWithEmptyCfg() {
+function makeSingleMainAgentCfg(): OpenClawConfig {
+  return {
+    agents: {
+      members: [{ id: "main" }],
+    },
+  };
+}
+
+async function makeRootWithMainAgentCfg() {
   const root = await makeTempRoot();
-  const cfg: OpenClawConfig = {};
+  const cfg = makeSingleMainAgentCfg();
   return { root, cfg };
 }
 
@@ -184,7 +192,7 @@ function ensureCredentialsDir(root: string) {
 describe("doctor legacy state migrations", () => {
   it("migrates legacy sessions into agents/<id>/sessions", async () => {
     const root = await makeTempRoot();
-    const cfg: OpenClawConfig = {};
+    const cfg = makeSingleMainAgentCfg();
     const legacySessionsDir = writeLegacySessionsFixture({
       root,
       sessions: {
@@ -229,7 +237,7 @@ describe("doctor legacy state migrations", () => {
   });
 
   it("migrates legacy agent dir with conflict fallback", async () => {
-    const { root, cfg } = await makeRootWithEmptyCfg();
+    const { root, cfg } = await makeRootWithMainAgentCfg();
     writeLegacyAgentFiles(root, {
       "foo.txt": "legacy",
       "baz.txt": "legacy2",
@@ -247,7 +255,7 @@ describe("doctor legacy state migrations", () => {
   });
 
   it("auto-migrates legacy agent dir on startup", async () => {
-    const { root, cfg } = await makeRootWithEmptyCfg();
+    const { root, cfg } = await makeRootWithMainAgentCfg();
     writeLegacyAgentFiles(root, { "auth.json": "{}" });
 
     const { result, log } = await runAutoMigrateLegacyStateWithLog({ root, cfg });
@@ -259,7 +267,7 @@ describe("doctor legacy state migrations", () => {
   });
 
   it("auto-migrates legacy sessions on startup", async () => {
-    const { root, cfg } = await makeRootWithEmptyCfg();
+    const { root, cfg } = await makeRootWithMainAgentCfg();
     const legacySessionsDir = writeLegacySessionsFixture({
       root,
       sessions: {
@@ -286,7 +294,7 @@ describe("doctor legacy state migrations", () => {
   });
 
   it("migrates legacy WhatsApp auth files without touching oauth.json", async () => {
-    const { root, cfg } = await makeRootWithEmptyCfg();
+    const { root, cfg } = await makeRootWithMainAgentCfg();
     const oauthDir = ensureCredentialsDir(root);
     fs.writeFileSync(path.join(oauthDir, "oauth.json"), "{}", "utf-8");
     fs.writeFileSync(path.join(oauthDir, "creds.json"), "{}", "utf-8");
@@ -302,7 +310,7 @@ describe("doctor legacy state migrations", () => {
   });
 
   it("migrates legacy Telegram pairing allowFrom store to account-scoped default file", async () => {
-    const { root, cfg } = await makeRootWithEmptyCfg();
+    const { root, cfg } = await makeRootWithMainAgentCfg();
     const { oauthDir, detected, result } = await runTelegramAllowFromMigration({ root, cfg });
     expect(detected.pairingAllowFrom.hasLegacyTelegram).toBe(true);
     expect(
@@ -321,6 +329,9 @@ describe("doctor legacy state migrations", () => {
   it("fans out legacy Telegram pairing allowFrom store to configured named accounts", async () => {
     const root = await makeTempRoot();
     const cfg: OpenClawConfig = {
+      agents: {
+        members: [{ id: "main" }],
+      },
       channels: {
         telegram: {
           accounts: {
@@ -354,7 +365,7 @@ describe("doctor legacy state migrations", () => {
 
   it("no-ops when nothing detected", async () => {
     const root = await makeTempRoot();
-    const cfg: OpenClawConfig = {};
+    const cfg = makeSingleMainAgentCfg();
     const detected = await detectLegacyStateMigrations({
       cfg,
       env: { OPENCLAW_STATE_DIR: root } as NodeJS.ProcessEnv,
@@ -363,10 +374,15 @@ describe("doctor legacy state migrations", () => {
     expect(result.changes).toEqual([]);
   });
 
-  it("routes legacy state to the default agent entry", async () => {
+  it("routes legacy state to the configured CLI entrypoint agent", async () => {
     const root = await makeTempRoot();
     const cfg: OpenClawConfig = {
-      agents: { list: [{ id: "alpha", default: true }] },
+      agents: {
+        members: [{ id: "home" }, { id: "alpha" }],
+      },
+      entrypoints: {
+        cli: { agentId: "alpha" },
+      },
     };
     writeLegacySessionsFixture({
       root,
@@ -387,7 +403,12 @@ describe("doctor legacy state migrations", () => {
 
   it("honors session.mainKey when seeding the direct-chat bucket", async () => {
     const root = await makeTempRoot();
-    const cfg: OpenClawConfig = { session: { mainKey: "work" } };
+    const cfg: OpenClawConfig = {
+      agents: {
+        members: [{ id: "main" }],
+      },
+      session: { mainKey: "work" },
+    };
     writeLegacySessionsFixture({
       root,
       sessions: {
@@ -408,7 +429,7 @@ describe("doctor legacy state migrations", () => {
   });
 
   it("canonicalizes legacy main keys inside the target sessions store", async () => {
-    const { root, cfg } = await makeRootWithEmptyCfg();
+    const { root, cfg } = await makeRootWithMainAgentCfg();
     const targetDir = path.join(root, "agents", "main", "sessions");
     writeJson5(path.join(targetDir, "sessions.json"), {
       main: { sessionId: "legacy", updatedAt: 10 },
@@ -427,7 +448,12 @@ describe("doctor legacy state migrations", () => {
 
   it("prefers the newest entry when collapsing main aliases", async () => {
     const root = await makeTempRoot();
-    const cfg: OpenClawConfig = { session: { mainKey: "work" } };
+    const cfg: OpenClawConfig = {
+      agents: {
+        members: [{ id: "main" }],
+      },
+      session: { mainKey: "work" },
+    };
     const targetDir = path.join(root, "agents", "main", "sessions");
     writeJson5(path.join(targetDir, "sessions.json"), {
       "agent:main:main": { sessionId: "legacy", updatedAt: 50 },
@@ -446,7 +472,7 @@ describe("doctor legacy state migrations", () => {
 
   it("lowercases agent session keys during canonicalization", async () => {
     const root = await makeTempRoot();
-    const cfg: OpenClawConfig = {};
+    const cfg = makeSingleMainAgentCfg();
     const targetDir = path.join(root, "agents", "main", "sessions");
     writeJson5(path.join(targetDir, "sessions.json"), {
       "agent:main:slack:channel:C123": { sessionId: "legacy", updatedAt: 10 },
@@ -463,7 +489,7 @@ describe("doctor legacy state migrations", () => {
   });
 
   it("auto-migrates when only target sessions contain legacy keys", async () => {
-    const { root, cfg } = await makeRootWithEmptyCfg();
+    const { root, cfg } = await makeRootWithMainAgentCfg();
     const targetDir = path.join(root, "agents", "main", "sessions");
     writeJson5(path.join(targetDir, "sessions.json"), {
       main: { sessionId: "legacy", updatedAt: 10 },
