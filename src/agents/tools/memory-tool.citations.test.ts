@@ -37,7 +37,7 @@ describe("memory search citations", () => {
     setMemoryBackend("builtin");
     const cfg = asOpenClawConfig({
       memory: { citations: "on" },
-      agents: { list: [{ id: "main", default: true }] },
+      agents: { defaults: { workspace: "/tmp/openclaw-memory-tool" }, members: [{ id: "main" }] },
     });
     const tool = createMemorySearchToolOrThrow({ config: cfg });
     const result = await tool.execute("call_citations_on", { query: "notes" });
@@ -50,7 +50,7 @@ describe("memory search citations", () => {
     setMemoryBackend("builtin");
     const cfg = asOpenClawConfig({
       memory: { citations: "off" },
-      agents: { list: [{ id: "main", default: true }] },
+      agents: { defaults: { workspace: "/tmp/openclaw-memory-tool" }, members: [{ id: "main" }] },
     });
     const tool = createMemorySearchToolOrThrow({ config: cfg });
     const result = await tool.execute("call_citations_off", { query: "notes" });
@@ -63,7 +63,7 @@ describe("memory search citations", () => {
     setMemoryBackend("qmd");
     const cfg = asOpenClawConfig({
       memory: { citations: "on", backend: "qmd", qmd: { limits: { maxInjectedChars: 20 } } },
-      agents: { list: [{ id: "main", default: true }] },
+      agents: { defaults: { workspace: "/tmp/openclaw-memory-tool" }, members: [{ id: "main" }] },
     });
     const tool = createMemorySearchToolOrThrow({ config: cfg });
     const result = await tool.execute("call_citations_qmd", { query: "notes" });

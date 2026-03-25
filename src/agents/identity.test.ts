@@ -13,7 +13,7 @@ describe("resolveAckReaction", () => {
   it("prefers account-level overrides", () => {
     const cfg: OpenClawConfig = {
       messages: { ackReaction: "👀" },
-      agents: { list: [{ id: "main", identity: { emoji: "✅" } }] },
+      agents: { members: [{ id: "main", identity: { emoji: "✅" } }] },
       channels: {
         slack: {
           ackReaction: "eyes",
@@ -32,7 +32,7 @@ describe("resolveAckReaction", () => {
   it("falls back to channel-level overrides", () => {
     const cfg: OpenClawConfig = {
       messages: { ackReaction: "👀" },
-      agents: { list: [{ id: "main", identity: { emoji: "✅" } }] },
+      agents: { members: [{ id: "main", identity: { emoji: "✅" } }] },
       channels: {
         slack: {
           ackReaction: "eyes",
@@ -51,7 +51,7 @@ describe("resolveAckReaction", () => {
   it("uses the global ackReaction when channel overrides are missing", () => {
     const cfg: OpenClawConfig = {
       messages: { ackReaction: "✅" },
-      agents: { list: [{ id: "main", identity: { emoji: "😺" } }] },
+      agents: { members: [{ id: "main", identity: { emoji: "😺" } }] },
     };
 
     expect(resolveAckReaction(cfg, "main", { channel: "discord" })).toBe("✅");
@@ -59,7 +59,7 @@ describe("resolveAckReaction", () => {
 
   it("falls back to the agent identity emoji when global config is unset", () => {
     const cfg: OpenClawConfig = {
-      agents: { list: [{ id: "main", identity: { emoji: "🔥" } }] },
+      agents: { members: [{ id: "main", identity: { emoji: "🔥" } }] },
     };
 
     expect(resolveAckReaction(cfg, "main", { channel: "discord" })).toBe("🔥");
@@ -88,7 +88,7 @@ describe("resolveAckReaction", () => {
 describe("structured identity helpers", () => {
   const cfg: OpenClawConfig = {
     agents: {
-      list: [
+      members: [
         {
           id: "main",
           identity: {
@@ -117,7 +117,7 @@ describe("structured identity helpers", () => {
   it("falls back to legacy name when displayName is absent", () => {
     const legacyCfg: OpenClawConfig = {
       agents: {
-        list: [{ id: "main", identity: { name: "Legacy Only" } }],
+        members: [{ id: "main", identity: { name: "Legacy Only" } }],
       },
     };
 

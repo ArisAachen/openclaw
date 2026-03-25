@@ -212,10 +212,9 @@ describe("web processMessage inbound contract", () => {
   it("defaults responsePrefix to identity name in self-chats when unset", async () => {
     await processSelfDirectMessage({
       agents: {
-        list: [
+        members: [
           {
             id: "main",
-            default: true,
             identity: { name: "Mainbot", emoji: "🦞", theme: "space lobster" },
           },
         ],

@@ -47,7 +47,7 @@ vi.mock("../commands/agent.js", () => ({
 vi.mock("../config/config.js", () => ({
   loadConfig: vi.fn(() => ({
     session: { mainKey: "agent:main:main" },
-    agents: { list: [{ id: "main" }] },
+    agents: { members: [{ id: "main" }] },
     entrypoints: { gateway_ui: { agentId: "main" } },
   })),
   STATE_DIR: "/tmp/openclaw-state",
@@ -227,6 +227,8 @@ describe("node exec events", () => {
   it("suppresses exec.started when notifyOnExit is false", async () => {
     loadConfigMock.mockReturnValueOnce({
       session: { mainKey: "agent:main:main" },
+      agents: { members: [{ id: "main" }] },
+      entrypoints: { gateway_ui: { agentId: "main" } },
       tools: { exec: { notifyOnExit: false } },
     } as ReturnType<typeof loadConfig>);
     const ctx = buildCtx();
@@ -246,6 +248,8 @@ describe("node exec events", () => {
   it("suppresses exec.finished when notifyOnExit is false", async () => {
     loadConfigMock.mockReturnValueOnce({
       session: { mainKey: "agent:main:main" },
+      agents: { members: [{ id: "main" }] },
+      entrypoints: { gateway_ui: { agentId: "main" } },
       tools: { exec: { notifyOnExit: false } },
     } as ReturnType<typeof loadConfig>);
     const ctx = buildCtx();
@@ -266,6 +270,8 @@ describe("node exec events", () => {
   it("suppresses exec.denied when notifyOnExit is false", async () => {
     loadConfigMock.mockReturnValueOnce({
       session: { mainKey: "agent:main:main" },
+      agents: { members: [{ id: "main" }] },
+      entrypoints: { gateway_ui: { agentId: "main" } },
       tools: { exec: { notifyOnExit: false } },
     } as ReturnType<typeof loadConfig>);
     const ctx = buildCtx();

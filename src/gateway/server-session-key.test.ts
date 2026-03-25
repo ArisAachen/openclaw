@@ -41,7 +41,7 @@ describe("resolveSessionKeyForRun", () => {
   it("resolves run ids from the combined gateway store and caches the result", () => {
     const cfg: OpenClawConfig = {
       agents: {
-        list: [{ id: "main" }],
+        members: [{ id: "main" }],
       },
       entrypoints: {
         gateway_ui: { agentId: "main" },
@@ -70,7 +70,7 @@ describe("resolveSessionKeyForRun", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-03-12T15:00:00Z"));
     hoisted.loadConfigMock.mockReturnValue({
-      agents: { list: [{ id: "main" }] },
+      agents: { members: [{ id: "main" }] },
       entrypoints: { gateway_ui: { agentId: "main" } },
     });
     hoisted.loadCombinedSessionStoreForGatewayMock.mockReturnValue({
@@ -91,7 +91,7 @@ describe("resolveSessionKeyForRun", () => {
 
   it("prefers the structurally matching session key when duplicate session ids exist", () => {
     hoisted.loadConfigMock.mockReturnValue({
-      agents: { list: [{ id: "main" }] },
+      agents: { members: [{ id: "main" }] },
       entrypoints: { gateway_ui: { agentId: "main" } },
     });
     hoisted.loadCombinedSessionStoreForGatewayMock.mockReturnValue({
@@ -107,7 +107,7 @@ describe("resolveSessionKeyForRun", () => {
 
   it("refuses ambiguous duplicate session ids without a clear best match", () => {
     hoisted.loadConfigMock.mockReturnValue({
-      agents: { list: [{ id: "main" }] },
+      agents: { members: [{ id: "main" }] },
       entrypoints: { gateway_ui: { agentId: "main" } },
     });
     hoisted.loadCombinedSessionStoreForGatewayMock.mockReturnValue({

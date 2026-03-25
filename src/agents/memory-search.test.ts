@@ -46,10 +46,9 @@ describe("memory search config", () => {
             remote,
           },
         },
-        list: [
+        members: [
           {
             id: "main",
-            default: true,
             memorySearch: {
               remote: {
                 baseUrl: "https://agent.example/v1",
@@ -85,10 +84,9 @@ describe("memory search config", () => {
         defaults: {
           memorySearch: { enabled: true },
         },
-        list: [
+        members: [
           {
             id: "main",
-            default: true,
             memorySearch: { enabled: false },
           },
         ],
@@ -130,10 +128,9 @@ describe("memory search config", () => {
             query: { maxResults: 4, minScore: 0.2 },
           },
         },
-        list: [
+        members: [
           {
             id: "main",
-            default: true,
             memorySearch: {
               chunking: { tokens: 320 },
               query: { maxResults: 8 },
@@ -166,10 +163,9 @@ describe("memory search config", () => {
             extraPaths: ["/shared/notes", " docs "],
           },
         },
-        list: [
+        members: [
           {
             id: "main",
-            default: true,
             memorySearch: {
               extraPaths: ["/shared/notes", "../team-notes"],
             },
@@ -364,10 +360,9 @@ describe("memory search config", () => {
             sources: ["memory", "sessions"],
           },
         },
-        list: [
+        members: [
           {
             id: "main",
-            default: true,
             memorySearch: {
               experimental: { sessionMemory: false },
             },
