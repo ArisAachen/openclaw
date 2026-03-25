@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import SlackBolt from "@slack/bolt";
+import * as SlackBoltModule from "@slack/bolt";
 import { resolveTextChunkLimit } from "../../auto-reply/chunk.js";
 import { DEFAULT_GROUP_HISTORY_LIMIT } from "../../auto-reply/reply/history.js";
 import {
@@ -46,14 +46,37 @@ import {
 import { registerSlackMonitorSlashCommands } from "./slash.js";
 import type { MonitorSlackOpts } from "./types.js";
 
-const slackBoltModule = SlackBolt as typeof import("@slack/bolt") & {
-  default?: typeof import("@slack/bolt");
+type SlackBoltExports = {
+  App?: typeof import("@slack/bolt").App;
+  HTTPReceiver?: typeof import("@slack/bolt").HTTPReceiver;
+  default?: unknown;
 };
-// Bun allows named imports from CJS; Node ESM doesn't. Use default+fallback for compatibility.
-// Fix: Check if module has App property directly (Node 25.x ESM/CJS compat issue)
-const slackBolt =
-  (slackBoltModule.App ? slackBoltModule : slackBoltModule.default) ?? slackBoltModule;
-const { App, HTTPReceiver } = slackBolt;
+
+function hasSlackBoltConstructors(
+  value: unknown,
+): value is Required<Pick<SlackBoltExports, "App" | "HTTPReceiver">> {
+  return Boolean(
+    value &&
+    typeof value === "object" &&
+    typeof (value as SlackBoltExports).App === "function" &&
+    typeof (value as SlackBoltExports).HTTPReceiver === "function",
+  );
+}
+
+function resolveSlackBoltExports(
+  value: unknown,
+): Required<Pick<SlackBoltExports, "App" | "HTTPReceiver">> {
+  if (hasSlackBoltConstructors(value)) {
+    return value;
+  }
+  if (value && typeof value === "object" && "default" in value) {
+    const nested = (value as SlackBoltExports).default;
+    if (nested !== value) {
+      return resolveSlackBoltExports(nested);
+    }
+  }
+  throw new Error("Failed to resolve @slack/bolt exports.");
+}
 
 const SLACK_WEBHOOK_MAX_BODY_BYTES = 1024 * 1024;
 const SLACK_WEBHOOK_BODY_TIMEOUT_MS = 30_000;
@@ -95,6 +118,12 @@ function publishSlackDisconnectedStatus(
 }
 
 export async function monitorSlackProvider(opts: MonitorSlackOpts = {}) {
+  const slackBoltOverride = (
+    globalThis as {
+      __openclawSlackBoltExports?: SlackBoltExports;
+    }
+  ).__openclawSlackBoltExports;
+  const { App, HTTPReceiver } = resolveSlackBoltExports(slackBoltOverride ?? SlackBoltModule);
   const cfg = opts.config ?? loadConfig();
   const runtime: RuntimeEnv = opts.runtime ?? createNonExitingRuntime();
 

@@ -284,10 +284,9 @@ describe("monitorSlackProvider tool results", () => {
   it("does not derive responsePrefix from routed agent identity when unset", async () => {
     slackTestState.config = {
       agents: {
-        list: [
+        members: [
           {
             id: "main",
-            default: true,
             identity: { name: "Mainbot", theme: "space lobster", emoji: "🦞" },
           },
           {
