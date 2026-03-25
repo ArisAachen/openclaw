@@ -1,6 +1,10 @@
 import path from "node:path";
 import { resolveCliWorkspaceDir } from "../agents/agent-paths.js";
-import { resolveAgentProfileDir, resolveAgentWorkspaceDir } from "../agents/agent-scope.js";
+import {
+  listAgentIds,
+  resolveAgentProfileDir,
+  resolveAgentWorkspaceDir,
+} from "../agents/agent-scope.js";
 import { CHANNEL_IDS, normalizeChatChannelId } from "../channels/registry.js";
 import {
   normalizePluginsConfig,
@@ -342,6 +346,44 @@ function validateMattermostSurfaceBindings(config: OpenClawConfig): ConfigValida
   return issues;
 }
 
+function validateConfiguredAgentReferences(config: OpenClawConfig): ConfigValidationIssue[] {
+  const issues: ConfigValidationIssue[] = [];
+  const configuredAgentIds = new Set(listAgentIds(config));
+
+  const bindings = Array.isArray(config.bindings) ? config.bindings : [];
+  for (const [index, binding] of bindings.entries()) {
+    const rawAgentId = binding?.agentId;
+    if (typeof rawAgentId !== "string" || !rawAgentId.trim()) {
+      continue;
+    }
+    const agentId = normalizeAgentId(rawAgentId);
+    if (configuredAgentIds.has(agentId)) {
+      continue;
+    }
+    issues.push({
+      path: `bindings.${index}.agentId`,
+      message: `bindings[].agentId "${agentId}" must reference a configured agents.members id.`,
+    });
+  }
+
+  for (const [entrypoint, entry] of Object.entries(config.entrypoints ?? {})) {
+    const rawAgentId = entry?.agentId;
+    if (typeof rawAgentId !== "string" || !rawAgentId.trim()) {
+      continue;
+    }
+    const agentId = normalizeAgentId(rawAgentId);
+    if (configuredAgentIds.has(agentId)) {
+      continue;
+    }
+    issues.push({
+      path: `entrypoints.${entrypoint}.agentId`,
+      message: `entrypoints.${entrypoint}.agentId "${agentId}" must reference a configured agents.members id.`,
+    });
+  }
+
+  return issues;
+}
+
 /**
  * Validates config without applying runtime defaults.
  * Use this when you need the raw validated config (e.g., for writing back to file).
@@ -384,6 +426,10 @@ export function validateConfigObjectRaw(
         },
       ],
     };
+  }
+  const agentReferenceIssues = validateConfiguredAgentReferences(validated.data as OpenClawConfig);
+  if (agentReferenceIssues.length > 0) {
+    return { ok: false, issues: agentReferenceIssues };
   }
   const avatarIssues = validateIdentityAvatar(validated.data as OpenClawConfig);
   if (avatarIssues.length > 0) {

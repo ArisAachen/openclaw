@@ -1,5 +1,4 @@
 import type { OpenClawConfig } from "../config/config.js";
-import { DEFAULT_AGENT_ID } from "../routing/session-key.js";
 import { resolveAgentWorkspaceDir } from "./agent-scope.js";
 
 export function listAgentWorkspaceDirs(cfg: OpenClawConfig): string[] {
@@ -11,9 +10,6 @@ export function listAgentWorkspaceDirs(cfg: OpenClawConfig): string[] {
         dirs.add(resolveAgentWorkspaceDir(cfg, entry.id));
       }
     }
-  }
-  if (dirs.size === 0) {
-    dirs.add(resolveAgentWorkspaceDir(cfg, DEFAULT_AGENT_ID));
   }
   return [...dirs];
 }

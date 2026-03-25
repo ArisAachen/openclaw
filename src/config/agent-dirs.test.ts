@@ -17,7 +17,7 @@ describe("resolveEffectiveAgentDir via findDuplicateAgentDirs", () => {
     // distinct dirs (no duplicates).
     const cfg: OpenClawConfig = {
       agents: {
-        list: [{ id: "alpha" }, { id: "beta" }],
+        members: [{ id: "alpha" }, { id: "beta" }],
       },
     };
 
@@ -30,17 +30,13 @@ describe("resolveEffectiveAgentDir via findDuplicateAgentDirs", () => {
     expect(dupes).toHaveLength(0);
   });
 
-  it("resolves agent dir under OPENCLAW_HOME state dir", () => {
-    // Force two agents to the same explicit agentDir to verify the path
-    // that doesn't use the default — then test the default path by
-    // checking that a single-agent config resolves without duplicates.
+  it("returns no duplicates when no agent is configured", () => {
     const cfg: OpenClawConfig = {};
 
     const env = {
       OPENCLAW_HOME: "/srv/openclaw-home",
     } as NodeJS.ProcessEnv;
 
-    // No duplicates for a single default agent
     const dupes = findDuplicateAgentDirs(cfg, { env });
     expect(dupes).toHaveLength(0);
   });

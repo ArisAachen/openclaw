@@ -41,4 +41,46 @@ describe("multi-agent state validation", () => {
       },
     );
   });
+
+  it("rejects bindings that reference unknown agents.members ids", () => {
+    const res = validateConfigObject({
+      agents: {
+        members: [{ id: "home", workspace: "/tmp/home-workspace" }],
+      },
+      bindings: [{ agentId: "ops", match: { channel: "telegram" } }],
+    });
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(
+        res.issues.some(
+          (issue) =>
+            issue.path === "bindings.0.agentId" &&
+            issue.message.includes("must reference a configured agents.members id"),
+        ),
+      ).toBe(true);
+    }
+  });
+
+  it("rejects entrypoints that reference unknown agents.members ids", () => {
+    const res = validateConfigObject({
+      agents: {
+        members: [{ id: "home", workspace: "/tmp/home-workspace" }],
+      },
+      entrypoints: {
+        cli: { agentId: "ops" },
+      },
+    });
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(
+        res.issues.some(
+          (issue) =>
+            issue.path === "entrypoints.cli.agentId" &&
+            issue.message.includes("must reference a configured agents.members id"),
+        ),
+      ).toBe(true);
+    }
+  });
 });

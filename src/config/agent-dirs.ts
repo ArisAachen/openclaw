@@ -2,7 +2,7 @@ import os from "node:os";
 import path from "node:path";
 import { resolveEntrypointAgentId } from "../agents/agent-scope.js";
 import { resolveRequiredHomeDir } from "../infra/home-dir.js";
-import { DEFAULT_AGENT_ID, normalizeAgentId } from "../routing/session-key.js";
+import { normalizeAgentId } from "../routing/session-key.js";
 import { resolveUserPath } from "../utils.js";
 import { resolveStateDir } from "./paths.js";
 import type { OpenClawConfig } from "./types.js";
@@ -55,10 +55,6 @@ function collectReferencedAgentIds(cfg: OpenClawConfig): string[] {
     if (agentId) {
       ids.add(agentId);
     }
-  }
-
-  if (ids.size === 0) {
-    ids.add(DEFAULT_AGENT_ID);
   }
 
   return [...ids];
