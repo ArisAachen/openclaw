@@ -32,7 +32,8 @@ export function readCollaborationDeliveryChannelData(
     return undefined;
   }
 
-  const raw = channelData.collaborationDelivery;
+  const raw =
+    "collaborationDelivery" in channelData ? channelData.collaborationDelivery : undefined;
   if (!isRecord(raw)) {
     return undefined;
   }

@@ -576,12 +576,12 @@ function collectMattermostAssignments(params: {
     return;
   }
   const defaultsEnabled = mattermost.defaults?.enabled !== false;
-  const accounts = isRecord(mattermost.accounts) ? mattermost.accounts : undefined;
+  const accounts = mattermost.accounts;
   if (!accounts) {
     return;
   }
   for (const [accountId, account] of Object.entries(accounts)) {
-    if (!isRecord(account) || !hasOwnProperty(account, "botToken")) {
+    if (!account || !hasOwnProperty(account, "botToken")) {
       continue;
     }
     collectSecretInputAssignment({
@@ -593,7 +593,7 @@ function collectMattermostAssignments(params: {
       active: defaultsEnabled && account.enabled !== false,
       inactiveReason: "Mattermost surface or account is disabled.",
       apply: (value) => {
-        account.botToken = value;
+        account.botToken = value as typeof account.botToken;
       },
     });
   }

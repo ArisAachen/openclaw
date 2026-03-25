@@ -30,7 +30,10 @@ function resolveMainSessionAgentId(cfg?: {
     }
   }
   if (entrypointAgentIds.size === 1) {
-    return entrypointAgentIds.values().next().value;
+    const [resolvedAgentId] = entrypointAgentIds;
+    if (resolvedAgentId) {
+      return resolvedAgentId;
+    }
   }
 
   throw new Error(

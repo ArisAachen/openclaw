@@ -826,8 +826,8 @@ export function resolveAgentRoute(input: ResolveAgentRouteInput): ResolvedAgentR
         parentPeer,
         guildId,
         teamId,
-        memberRoleIds,
-        dmScope,
+        memberRoleIds: memberRoleIds ?? [],
+        dmScope: dmScope ?? "main",
       })
     : "";
   if (routeCache && routeCacheKey) {

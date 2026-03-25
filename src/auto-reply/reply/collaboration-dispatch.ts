@@ -570,6 +570,7 @@ export async function applyCollaborationDeliveryToReplyPayload(params: {
 
   let targetPayload: ReplyPayload | undefined;
   try {
+    const nestedPurpose = execution.type === "handoff" ? "handoff" : "collaborate";
     targetPayload = pickFinalReplyPayload(
       await params.invokeAgent(
         buildNestedAgentContext({
@@ -582,7 +583,7 @@ export async function applyCollaborationDeliveryToReplyPayload(params: {
             execution,
             ownerText,
           }),
-          purpose: execution.type,
+          purpose: nestedPurpose,
         }),
       ),
     );
