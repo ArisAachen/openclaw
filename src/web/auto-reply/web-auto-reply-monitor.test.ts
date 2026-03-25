@@ -166,7 +166,7 @@ describe("applyGroupGating", () => {
     expect(groupHistories.get("whatsapp:default:group:123@g.us")?.length).toBe(1);
   });
 
-  it("uses per-agent mention patterns for group gating (routing + mentionPatterns)", () => {
+  it("uses per-agent identity mentions for group gating (routing + publicMention)", () => {
     const cfg = makeConfig({
       channels: {
         whatsapp: {
@@ -174,14 +174,18 @@ describe("applyGroupGating", () => {
           groups: { "*": { requireMention: true } },
         },
       },
-      messages: {
-        groupChat: { mentionPatterns: ["@global"] },
-      },
       agents: {
-        list: [
+        defaults: { workspace: "/tmp/openclaw" },
+        members: [
+          {
+            id: "home",
+            workspace: "/tmp/openclaw",
+            identity: { publicMention: "@homebot" },
+          },
           {
             id: "work",
-            groupChat: { mentionPatterns: ["@workbot"] },
+            workspace: "/tmp/openclaw",
+            identity: { publicMention: "@workbot" },
           },
         ],
       },
@@ -189,7 +193,7 @@ describe("applyGroupGating", () => {
         {
           agentId: "work",
           match: {
-            provider: "whatsapp",
+            channel: "whatsapp",
             peer: { kind: "group", id: "123@g.us" },
           },
         },
@@ -208,7 +212,7 @@ describe("applyGroupGating", () => {
       agentId: route.agentId,
       msg: createGroupMessage({
         id: "g1",
-        body: "@global ping",
+        body: "@homebot ping",
         senderE164: "+111",
         senderName: "Alice",
       }),
@@ -236,7 +240,12 @@ describe("applyGroupGating", () => {
           groups: { "*": { requireMention: false } },
         },
       },
-      messages: { groupChat: { mentionPatterns: ["@openclaw"] } },
+      agents: {
+        defaults: { workspace: "/tmp/openclaw" },
+        members: [
+          { id: "main", workspace: "/tmp/openclaw", identity: { publicMention: "@openclaw" } },
+        ],
+      },
     });
 
     const { result } = runGroupGating({

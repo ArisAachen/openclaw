@@ -286,7 +286,6 @@ export function resolveIMessageInboundDecision(params: {
     requireMentionOverride: params.opts?.requireMention,
     overrideOrder: "before-config",
   });
-  const canDetectMention = mentionRegexes.length > 0;
 
   const useAccessGroups = params.cfg.commands?.useAccessGroups !== false;
   const commandDmAllowFrom = isGroup ? params.allowFrom : effectiveDmAllowFrom;
@@ -334,7 +333,7 @@ export function resolveIMessageInboundDecision(params: {
   const shouldBypassMention =
     isGroup && requireMention && !mentioned && commandAuthorized && hasControlCommandInMessage;
   const effectiveWasMentioned = mentioned || shouldBypassMention;
-  if (isGroup && requireMention && canDetectMention && !mentioned && !shouldBypassMention) {
+  if (isGroup && requireMention && !effectiveWasMentioned) {
     params.logVerbose?.(`imessage: skipping group message (no mention)`);
     recordPendingHistoryEntryIfEnabled({
       historyMap: params.groupHistories,

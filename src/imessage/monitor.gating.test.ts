@@ -9,6 +9,17 @@ import type { IMessagePayload } from "./monitor/types.js";
 
 function baseCfg(): OpenClawConfig {
   return {
+    agents: {
+      defaults: { workspace: "/tmp/openclaw-imessage" },
+      members: [
+        {
+          id: "main",
+          workspace: "/tmp/openclaw-imessage",
+          identity: { publicMention: "@openclaw" },
+        },
+      ],
+    },
+    bindings: [{ agentId: "main", match: { channel: "imessage" } }],
     channels: {
       imessage: {
         dmPolicy: "open",
@@ -18,9 +29,6 @@ function baseCfg(): OpenClawConfig {
       },
     },
     session: { mainKey: "main" },
-    messages: {
-      groupChat: { mentionPatterns: ["@openclaw"] },
-    },
   } as unknown as OpenClawConfig;
 }
 
@@ -181,11 +189,10 @@ describe("imessage monitor gating + envelope builders", () => {
     expect(decision.route.sessionKey).toBe("agent:main:imessage:group:2");
   });
 
-  it("allows group messages when requireMention is true but no mentionPatterns exist", () => {
+  it("blocks group messages when requireMention is true and no explicit mention identity exists", () => {
     const cfg = baseCfg();
-    cfg.messages ??= {};
-    cfg.messages.groupChat ??= {};
-    cfg.messages.groupChat.mentionPatterns = [];
+    cfg.agents ??= {};
+    cfg.agents.members = [{ id: "main", workspace: "/tmp/openclaw-imessage" }];
 
     const groupHistories = new Map();
     const decision = resolveIMessageInboundDecision({
@@ -210,7 +217,7 @@ describe("imessage monitor gating + envelope builders", () => {
       historyLimit: 0,
       groupHistories,
     });
-    expect(decision.kind).toBe("dispatch");
+    expect(decision.kind).toBe("drop");
   });
 
   it("blocks group messages when imessage.groups is set without a wildcard", () => {

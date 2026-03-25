@@ -1,12 +1,48 @@
+import type { OpenClawConfig } from "../../config/types.js";
 import type { SignalEventHandlerDeps, SignalReactionMessage } from "./event-handler.types.js";
+
+function withSignalRouteDefaults(cfg: OpenClawConfig): OpenClawConfig {
+  const members = Array.isArray(cfg.agents?.members) ? cfg.agents.members : [];
+  const bindings = Array.isArray(cfg.bindings) ? cfg.bindings : [];
+  const fallbackAgentId =
+    (typeof members[0]?.id === "string" ? members[0].id.trim() : "") ||
+    (typeof bindings[0]?.agentId === "string" ? bindings[0].agentId.trim() : "") ||
+    "main";
+
+  return {
+    ...cfg,
+    agents: {
+      ...cfg.agents,
+      defaults: {
+        workspace: "/tmp/openclaw-signal",
+        ...cfg.agents?.defaults,
+      },
+      members:
+        members.length > 0
+          ? members
+          : [
+              {
+                id: fallbackAgentId,
+                workspace: "/tmp/openclaw-signal",
+                identity: { publicMention: "@bot" },
+              },
+            ],
+    },
+    bindings:
+      Array.isArray(cfg.bindings) && Object.hasOwn(cfg, "bindings")
+        ? cfg.bindings
+        : [{ agentId: fallbackAgentId, match: { channel: "signal" } }],
+  };
+}
 
 export function createBaseSignalEventHandlerDeps(
   overrides: Partial<SignalEventHandlerDeps> = {},
 ): SignalEventHandlerDeps {
+  const cfg = withSignalRouteDefaults(overrides.cfg ?? {});
   return {
     // oxlint-disable-next-line typescript/no-explicit-any
     runtime: { log: () => {}, error: () => {} } as any,
-    cfg: {},
+    cfg,
     baseUrl: "http://localhost",
     accountId: "default",
     historyLimit: 5,

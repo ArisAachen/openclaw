@@ -400,14 +400,20 @@ describe("initSessionState BodyStripped", () => {
 });
 
 describe("mention helpers", () => {
-  it("builds regexes and skips invalid patterns", () => {
+  it("builds regexes from identity explicit mention tokens", () => {
     const regexes = buildMentionRegexes({
-      messages: {
-        groupChat: { mentionPatterns: ["\\bopenclaw\\b", "(invalid"] },
+      agents: {
+        members: [
+          {
+            id: "main",
+            workspace: "/tmp/openclaw",
+            identity: { publicMention: "@openclaw", mentionAliases: ["@助手"] },
+          },
+        ],
       },
     });
-    expect(regexes).toHaveLength(1);
-    expect(regexes[0]?.test("openclaw")).toBe(true);
+    expect(regexes).toHaveLength(2);
+    expect(regexes[0]?.test("@openclaw")).toBe(true);
   });
 
   it("normalizes zero-width characters", () => {
@@ -416,30 +422,36 @@ describe("mention helpers", () => {
 
   it("matches patterns case-insensitively", () => {
     const regexes = buildMentionRegexes({
-      messages: { groupChat: { mentionPatterns: ["\\bopenclaw\\b"] } },
+      agents: {
+        members: [
+          {
+            id: "main",
+            workspace: "/tmp/openclaw",
+            identity: { publicMention: "@openclaw" },
+          },
+        ],
+      },
     });
-    expect(matchesMentionPatterns("OPENCLAW: hi", regexes)).toBe(true);
+    expect(matchesMentionPatterns("@OPenClaw hi", regexes)).toBe(true);
   });
 
-  it("uses per-agent mention patterns when configured", () => {
+  it("uses per-agent explicit mention identity when configured", () => {
     const regexes = buildMentionRegexes(
       {
-        messages: {
-          groupChat: { mentionPatterns: ["\\bglobal\\b"] },
-        },
         agents: {
           members: [
             {
               id: "work",
-              groupChat: { mentionPatterns: ["\\bworkbot\\b"] },
+              workspace: "/tmp/work",
+              identity: { publicMention: "@workbot" },
             },
           ],
         },
       },
       "work",
     );
-    expect(matchesMentionPatterns("workbot: hi", regexes)).toBe(true);
-    expect(matchesMentionPatterns("global: hi", regexes)).toBe(false);
+    expect(matchesMentionPatterns("@workbot hi", regexes)).toBe(true);
+    expect(matchesMentionPatterns("@global hi", regexes)).toBe(false);
   });
 });
 

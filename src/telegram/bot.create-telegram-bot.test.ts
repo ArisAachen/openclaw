@@ -774,6 +774,10 @@ describe("createTelegramBot", () => {
 
   it("routes DMs by telegram accountId binding", async () => {
     loadConfig.mockReturnValue({
+      agents: {
+        defaults: { workspace: "/tmp/openclaw-telegram" },
+        members: [{ id: "opie", workspace: "/tmp/openclaw-telegram" }],
+      },
       channels: {
         telegram: {
           accounts: {
@@ -960,7 +964,8 @@ describe("createTelegramBot", () => {
             },
           },
           agents: {
-            list: [{ id: "forum-agent" }],
+            defaults: { workspace: "/tmp/openclaw-telegram" },
+            members: [{ id: "forum-agent", workspace: "/tmp/openclaw-telegram" }],
           },
           bindings: [
             {
@@ -1090,13 +1095,13 @@ describe("createTelegramBot", () => {
     });
   }
 
-  it("accepts mentionPatterns matches with and without unrelated mentions", async () => {
+  it("accepts identity publicMention matches with and without unrelated mentions", async () => {
     const cases = [
       {
-        name: "plain mention pattern text",
+        name: "plain public mention text",
         message: {
           chat: { id: 7, type: "group", title: "Test Group" },
-          text: "bert: introduce yourself",
+          text: "@bert introduce yourself",
           date: 1736380800,
           message_id: 1,
           from: { id: 9, first_name: "Ada" },
@@ -1104,10 +1109,10 @@ describe("createTelegramBot", () => {
         assertEnvelope: true,
       },
       {
-        name: "mention pattern plus another @mention",
+        name: "public mention plus another @mention",
         message: {
           chat: { id: 7, type: "group", title: "Test Group" },
-          text: "bert: hello @alice",
+          text: "@bert hello @alice",
           entities: [{ type: "mention", offset: 12, length: 6 }],
           date: 1736380801,
           message_id: 3,
@@ -1122,11 +1127,17 @@ describe("createTelegramBot", () => {
       loadConfig.mockReturnValue({
         agents: {
           defaults: {
+            workspace: "/tmp/openclaw-telegram",
             envelopeTimezone: "utc",
           },
+          members: [
+            {
+              id: "main",
+              workspace: "/tmp/openclaw-telegram",
+              identity: { publicMention: "@bert" },
+            },
+          ],
         },
-        identity: { name: "Bert" },
-        messages: { groupChat: { mentionPatterns: ["\\bbert\\b"] } },
         channels: {
           telegram: {
             groupPolicy: "open",
@@ -1200,10 +1211,19 @@ describe("createTelegramBot", () => {
     resetHarnessSpies();
 
     loadConfig.mockReturnValue({
+      agents: {
+        defaults: { workspace: "/tmp/openclaw-telegram" },
+        members: [
+          {
+            id: "main",
+            workspace: "/tmp/openclaw-telegram",
+            identity: { publicMention: "@bert" },
+          },
+        ],
+      },
       messages: {
         ackReaction: "👀",
         ackReactionScope: "group-mentions",
-        groupChat: { mentionPatterns: ["\\bbert\\b"] },
       },
       channels: {
         telegram: {
@@ -1216,7 +1236,7 @@ describe("createTelegramBot", () => {
     await dispatchMessage({
       message: {
         chat: { id: 7, type: "group", title: "Test Group" },
-        text: "bert hello",
+        text: "@bert hello",
         date: 1736380800,
         message_id: 123,
         from: { id: 9, first_name: "Ada" },
@@ -1238,15 +1258,31 @@ describe("createTelegramBot", () => {
   it("handles requireMention when mentions do and do not resolve", async () => {
     const cases = [
       {
-        name: "mention pattern configured but no match",
-        config: { messages: { groupChat: { mentionPatterns: ["\\bbert\\b"] } } },
+        name: "public mention configured but no match",
+        config: {
+          agents: {
+            defaults: { workspace: "/tmp/openclaw-telegram" },
+            members: [
+              {
+                id: "main",
+                workspace: "/tmp/openclaw-telegram",
+                identity: { publicMention: "@bert" },
+              },
+            ],
+          },
+        },
         me: { username: "openclaw_bot" },
         expectedReplyCount: 0,
         expectedWasMentioned: undefined,
       },
       {
         name: "mention detection unavailable",
-        config: { messages: { groupChat: { mentionPatterns: [] } } },
+        config: {
+          agents: {
+            defaults: { workspace: "/tmp/openclaw-telegram" },
+            members: [{ id: "main", workspace: "/tmp/openclaw-telegram" }],
+          },
+        },
         me: {},
         expectedReplyCount: 1,
         expectedWasMentioned: false,
@@ -1701,6 +1737,10 @@ describe("createTelegramBot", () => {
       "utf-8",
     );
     loadConfig.mockReturnValue({
+      agents: {
+        defaults: { workspace: "/tmp/openclaw-telegram" },
+        members: [{ id: "ops", workspace: "/tmp/openclaw-telegram" }],
+      },
       channels: {
         telegram: {
           groupPolicy: "open",

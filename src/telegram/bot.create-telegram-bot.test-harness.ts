@@ -28,18 +28,59 @@ vi.mock("../web/media.js", () => ({
   loadWebMedia,
 }));
 
-const { loadConfig } = vi.hoisted((): { loadConfig: AnyMock } => ({
-  loadConfig: vi.fn(() => ({})),
+const { loadConfigRaw } = vi.hoisted((): { loadConfigRaw: AnyMock } => ({
+  loadConfigRaw: vi.fn(() => ({})),
 }));
 
 export function getLoadConfigMock(): AnyMock {
-  return loadConfig;
+  return loadConfigRaw;
 }
+
+function withTelegramRouteDefaults(cfg: OpenClawConfig): OpenClawConfig {
+  const legacyList = Array.isArray(cfg.agents?.list) ? cfg.agents.list : [];
+  const members =
+    Array.isArray(cfg.agents?.members) && cfg.agents.members.length > 0
+      ? cfg.agents.members
+      : legacyList;
+  const legacyDefaultAgentId =
+    legacyList.find((entry) => entry.default === true)?.id?.trim() || legacyList[0]?.id?.trim();
+  const explicitEntrypointAgentId = cfg.entrypoints?.telegram?.agentId?.trim();
+  const fallbackAgentId =
+    explicitEntrypointAgentId || legacyDefaultAgentId || members[0]?.id?.trim() || "main";
+  const normalizedMembers =
+    members.length > 0
+      ? members.map((member) => ({
+          ...member,
+          workspace: member.workspace?.trim() || "/tmp/openclaw-telegram",
+        }))
+      : [{ id: fallbackAgentId, workspace: "/tmp/openclaw-telegram" }];
+
+  return {
+    ...cfg,
+    agents: {
+      ...cfg.agents,
+      defaults: {
+        workspace: cfg.agents?.defaults?.workspace ?? "/tmp/openclaw-telegram",
+        ...cfg.agents?.defaults,
+        envelopeTimezone: cfg.agents?.defaults?.envelopeTimezone ?? "utc",
+      },
+      members: normalizedMembers,
+    },
+    entrypoints: {
+      ...cfg.entrypoints,
+      telegram: {
+        ...cfg.entrypoints?.telegram,
+        agentId: cfg.entrypoints?.telegram?.agentId?.trim() || fallbackAgentId,
+      },
+    },
+  };
+}
+
 vi.mock("../config/config.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../config/config.js")>();
   return {
     ...actual,
-    loadConfig,
+    loadConfig: () => withTelegramRouteDefaults(loadConfigRaw() as OpenClawConfig),
   };
 });
 
@@ -223,8 +264,13 @@ export const getOnHandler = (event: string) => {
 const DEFAULT_TELEGRAM_TEST_CONFIG: OpenClawConfig = {
   agents: {
     defaults: {
+      workspace: "/tmp/openclaw-telegram",
       envelopeTimezone: "utc",
     },
+    members: [{ id: "main", workspace: "/tmp/openclaw-telegram" }],
+  },
+  entrypoints: {
+    telegram: { agentId: "main" },
   },
   channels: {
     telegram: { dmPolicy: "open", allowFrom: ["*"] },
@@ -283,8 +329,8 @@ export function makeForumGroupMessageCtx(params?: {
 
 beforeEach(() => {
   resetInboundDedupe();
-  loadConfig.mockReset();
-  loadConfig.mockReturnValue(DEFAULT_TELEGRAM_TEST_CONFIG);
+  loadConfigRaw.mockReset();
+  loadConfigRaw.mockReturnValue(DEFAULT_TELEGRAM_TEST_CONFIG);
   loadWebMedia.mockReset();
   readChannelAllowFromStore.mockReset();
   readChannelAllowFromStore.mockResolvedValue([]);

@@ -29,6 +29,44 @@ const slackTestState: SlackTestState = vi.hoisted(() => ({
 
 export const getSlackTestState = (): SlackTestState => slackTestState;
 
+function normalizeSlackTestConfig(config: Record<string, unknown>): Record<string, unknown> {
+  const typed = config as {
+    agents?: { defaults?: Record<string, unknown>; members?: Array<Record<string, unknown>> };
+    bindings?: Array<Record<string, unknown>>;
+  };
+  const members = Array.isArray(typed.agents?.members) ? typed.agents.members : [];
+  const bindings = Array.isArray(typed.bindings) ? typed.bindings : [];
+  const defaultAgentId =
+    (typeof members[0]?.id === "string" ? members[0].id.trim() : "") ||
+    (typeof bindings[0]?.agentId === "string" ? bindings[0].agentId.trim() : "") ||
+    "main";
+
+  return {
+    ...typed,
+    agents: {
+      ...typed.agents,
+      defaults: {
+        workspace: "/tmp/openclaw-slack",
+        ...typed.agents?.defaults,
+      },
+      members:
+        members.length > 0
+          ? members
+          : [
+              {
+                id: defaultAgentId,
+                workspace: "/tmp/openclaw-slack",
+                identity: { publicMention: "@bot" },
+              },
+            ],
+    },
+    bindings:
+      Array.isArray(typed.bindings) && Object.hasOwn(typed, "bindings")
+        ? typed.bindings
+        : [{ agentId: defaultAgentId, match: { channel: "slack" } }],
+  };
+}
+
 type SlackClient = {
   auth: { test: Mock<(...args: unknown[]) => Promise<Record<string, unknown>>> };
   conversations: {
@@ -121,6 +159,13 @@ export async function runSlackMessageOnce(
 }
 
 export const defaultSlackTestConfig = () => ({
+  agents: {
+    defaults: { workspace: "/tmp/openclaw-slack" },
+    members: [
+      { id: "main", workspace: "/tmp/openclaw-slack", identity: { publicMention: "@bot" } },
+    ],
+  },
+  bindings: [{ agentId: "main", match: { channel: "slack" } }],
   messages: {
     responsePrefix: "PFX",
     ackReaction: "👀",
@@ -152,7 +197,7 @@ vi.mock("../config/config.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../config/config.js")>();
   return {
     ...actual,
-    loadConfig: () => slackTestState.config,
+    loadConfig: () => normalizeSlackTestConfig(slackTestState.config),
   };
 });
 

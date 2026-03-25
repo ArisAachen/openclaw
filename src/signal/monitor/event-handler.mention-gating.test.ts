@@ -78,9 +78,19 @@ function createMentionGatedHistoryHandler() {
 
 function createSignalConfig(params: { requireMention: boolean; mentionPattern?: string }) {
   return {
+    agents: {
+      defaults: { workspace: "/tmp/openclaw-signal" },
+      members: [
+        {
+          id: "main",
+          workspace: "/tmp/openclaw-signal",
+          identity: { publicMention: params.mentionPattern ?? "@bot" },
+        },
+      ],
+    },
+    bindings: [{ agentId: "main", match: { channel: "signal" } }],
     messages: {
       inbound: { debounceMs: 0 },
-      groupChat: { mentionPatterns: [params.mentionPattern ?? "@bot"] },
     },
     channels: {
       signal: {
@@ -117,6 +127,29 @@ describe("signal mention gating", () => {
     await handler(makeGroupEvent({ message: "hey @bot what's up" }));
     expect(capturedCtx).toBeTruthy();
     expect(getCapturedCtx()?.WasMentioned).toBe(true);
+  });
+
+  it("drops group messages when requireMention is configured but identity mention is missing", async () => {
+    capturedCtx = undefined;
+    const handler = createSignalEventHandler(
+      createBaseSignalEventHandlerDeps({
+        cfg: {
+          agents: {
+            defaults: { workspace: "/tmp/openclaw-signal" },
+            members: [{ id: "main", workspace: "/tmp/openclaw-signal" }],
+          },
+          bindings: [{ agentId: "main", match: { channel: "signal" } }],
+          channels: {
+            signal: {
+              groups: { "*": { requireMention: true } },
+            },
+          },
+        } as OpenClawConfig,
+      }),
+    );
+
+    await handler(makeGroupEvent({ message: "hello everyone" }));
+    expect(capturedCtx).toBeUndefined();
   });
 
   it("sets WasMentioned=false for group messages without mention when requireMention is off", async () => {

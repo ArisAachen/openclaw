@@ -652,7 +652,7 @@ export function createSignalEventHandler(deps: SignalEventHandlerDeps) {
       commandAuthorized,
     });
     const effectiveWasMentioned = mentionGate.effectiveWasMentioned;
-    if (isGroup && requireMention && canDetectMention && mentionGate.shouldSkip) {
+    if (isGroup && requireMention && !effectiveWasMentioned) {
       logInboundDrop({
         log: logVerbose,
         channel: "signal",

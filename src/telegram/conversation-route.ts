@@ -54,7 +54,12 @@ export function resolveTelegramConversationRoute(params: {
 
   const rawTopicAgentId = params.topicAgentId?.trim();
   if (rawTopicAgentId) {
-    const topicAgentId = pickFirstExistingAgentId(params.cfg, rawTopicAgentId);
+    const hasConfiguredTopicAgent = (params.cfg.agents?.members ?? []).some(
+      (agent) => agent.id.trim() === rawTopicAgentId,
+    );
+    const topicAgentId = hasConfiguredTopicAgent
+      ? pickFirstExistingAgentId(params.cfg, rawTopicAgentId)
+      : route.agentId;
     route = {
       ...route,
       agentId: topicAgentId,

@@ -1,24 +1,23 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { loadConfig } from "../config/config.js";
+import { describe, expect, it, vi } from "vitest";
 import { buildTelegramMessageContextForTest } from "./bot-message-context.test-harness.js";
 
 const { defaultRouteConfig } = vi.hoisted(() => ({
   defaultRouteConfig: {
     agents: {
-      list: [{ id: "main", default: true }, { id: "zu" }, { id: "q" }, { id: "support" }],
+      defaults: { workspace: "/tmp/openclaw-telegram" },
+      members: [
+        { id: "main", workspace: "/tmp/openclaw-telegram" },
+        { id: "zu", workspace: "/tmp/openclaw-telegram" },
+        { id: "q", workspace: "/tmp/openclaw-telegram" },
+        { id: "support", workspace: "/tmp/openclaw-telegram" },
+      ],
+    },
+    entrypoints: {
+      telegram: { agentId: "main" },
     },
     channels: { telegram: {} },
-    messages: { groupChat: { mentionPatterns: [] } },
   },
 }));
-
-vi.mock("../config/config.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../config/config.js")>();
-  return {
-    ...actual,
-    loadConfig: vi.fn(() => defaultRouteConfig),
-  };
-});
 
 describe("buildTelegramMessageContext per-topic agentId routing", () => {
   function buildForumMessage(threadId = 3) {
@@ -40,8 +39,10 @@ describe("buildTelegramMessageContext per-topic agentId routing", () => {
   async function buildForumContext(params: {
     threadId?: number;
     topicConfig?: Record<string, unknown>;
+    cfg?: Record<string, unknown>;
   }) {
     return await buildTelegramMessageContextForTest({
+      cfg: params.cfg ?? defaultRouteConfig,
       message: buildForumMessage(params.threadId),
       options: { forceWasMentioned: true },
       resolveGroupActivation: () => true,
@@ -51,10 +52,6 @@ describe("buildTelegramMessageContext per-topic agentId routing", () => {
       }),
     });
   }
-
-  beforeEach(() => {
-    vi.mocked(loadConfig).mockReturnValue(defaultRouteConfig as never);
-  });
 
   it("uses group-level agent when no topic agentId is set", async () => {
     const ctx = await buildForumContext({ topicConfig: { systemPrompt: "Be nice" } });
@@ -99,15 +96,21 @@ describe("buildTelegramMessageContext per-topic agentId routing", () => {
   });
 
   it("falls back to default agent when topic agentId does not exist", async () => {
-    vi.mocked(loadConfig).mockReturnValue({
+    const cfg = {
       agents: {
-        list: [{ id: "main", default: true }, { id: "zu" }],
+        defaults: { workspace: "/tmp/openclaw-telegram" },
+        members: [
+          { id: "main", workspace: "/tmp/openclaw-telegram" },
+          { id: "zu", workspace: "/tmp/openclaw-telegram" },
+        ],
+      },
+      entrypoints: {
+        telegram: { agentId: "main" },
       },
       channels: { telegram: {} },
-      messages: { groupChat: { mentionPatterns: [] } },
-    } as never);
+    } as const;
 
-    const ctx = await buildForumContext({ topicConfig: { agentId: "ghost" } });
+    const ctx = await buildForumContext({ cfg, topicConfig: { agentId: "ghost" } });
 
     expect(ctx).not.toBeNull();
     expect(ctx?.ctxPayload?.SessionKey).toContain("agent:main:");
@@ -115,6 +118,7 @@ describe("buildTelegramMessageContext per-topic agentId routing", () => {
 
   it("routes DM topic to specific agent when agentId is set", async () => {
     const ctx = await buildTelegramMessageContextForTest({
+      cfg: defaultRouteConfig,
       message: {
         message_id: 1,
         chat: {

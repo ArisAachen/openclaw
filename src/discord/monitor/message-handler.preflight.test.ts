@@ -544,7 +544,7 @@ describe("preflightDiscordMessage", () => {
   });
 
   it("uses attachment content_type for guild audio preflight mention detection", async () => {
-    transcribeFirstAudioMock.mockResolvedValue("hey openclaw");
+    transcribeFirstAudioMock.mockResolvedValue("@openclaw please help");
 
     const channelId = "channel-audio-1";
     const client = createGuildTextClient(channelId);
@@ -572,10 +572,15 @@ describe("preflightDiscordMessage", () => {
       createPreflightArgs({
         cfg: {
           ...DEFAULT_PREFLIGHT_CFG,
-          messages: {
-            groupChat: {
-              mentionPatterns: ["openclaw"],
-            },
+          agents: {
+            ...DEFAULT_PREFLIGHT_CFG.agents,
+            members: [
+              {
+                id: "main",
+                workspace: "/tmp/openclaw-discord",
+                identity: { publicMention: "@openclaw" },
+              },
+            ],
           },
         } as import("../../config/config.js").OpenClawConfig,
         discordConfig: {} as DiscordConfig,

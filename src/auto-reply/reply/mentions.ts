@@ -1,21 +1,26 @@
-import { resolveAgentConfig } from "../../agents/agent-scope.js";
+import { resolveImplicitSingleAgentId } from "../../agents/agent-scope.js";
 import { getChannelDock } from "../../channels/dock.js";
 import { normalizeChannelId } from "../../channels/plugins/index.js";
+import { resolveCollaborationIdentity } from "../../collaboration/identity-registry.js";
 import type { OpenClawConfig } from "../../config/config.js";
 import { escapeRegExp } from "../../utils.js";
 import type { MsgContext } from "../templating.js";
 
-function deriveMentionPatterns(identity?: { name?: string; emoji?: string }) {
+function deriveMentionPatterns(identity?: { publicMention?: string; mentionAliases: string[] }) {
   const patterns: string[] = [];
-  const name = identity?.name?.trim();
-  if (name) {
-    const parts = name.split(/\s+/).filter(Boolean).map(escapeRegExp);
-    const re = parts.length ? parts.join(String.raw`\s+`) : escapeRegExp(name);
-    patterns.push(String.raw`\b@?${re}\b`);
-  }
-  const emoji = identity?.emoji?.trim();
-  if (emoji) {
-    patterns.push(escapeRegExp(emoji));
+  const seen = new Set<string>();
+  const tokens = [identity?.publicMention, ...(identity?.mentionAliases ?? [])];
+  for (const token of tokens) {
+    const trimmed = token?.trim();
+    if (!trimmed) {
+      continue;
+    }
+    const normalized = trimmed.toLowerCase();
+    if (seen.has(normalized)) {
+      continue;
+    }
+    seen.add(normalized);
+    patterns.push(escapeRegExp(trimmed));
   }
   return patterns;
 }
@@ -41,17 +46,11 @@ function resolveMentionPatterns(cfg: OpenClawConfig | undefined, agentId?: strin
   if (!cfg) {
     return [];
   }
-  const agentConfig = agentId ? resolveAgentConfig(cfg, agentId) : undefined;
-  const agentGroupChat = agentConfig?.groupChat;
-  if (agentGroupChat && Object.hasOwn(agentGroupChat, "mentionPatterns")) {
-    return agentGroupChat.mentionPatterns ?? [];
+  const resolvedAgentId = agentId?.trim() || resolveImplicitSingleAgentId(cfg);
+  if (!resolvedAgentId) {
+    return [];
   }
-  const globalGroupChat = cfg.messages?.groupChat;
-  if (globalGroupChat && Object.hasOwn(globalGroupChat, "mentionPatterns")) {
-    return globalGroupChat.mentionPatterns ?? [];
-  }
-  const derived = deriveMentionPatterns(agentConfig?.identity);
-  return derived.length > 0 ? derived : [];
+  return deriveMentionPatterns(resolveCollaborationIdentity(cfg, resolvedAgentId));
 }
 
 export function buildMentionRegexes(cfg: OpenClawConfig | undefined, agentId?: string): RegExp[] {
