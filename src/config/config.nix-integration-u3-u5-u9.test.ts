@@ -152,11 +152,11 @@ describe("Nix integration (U3, U5, U9)", () => {
               },
               agents: {
                 defaults: { workspace: "~/ws-default" },
-                list: [
+                members: [
                   {
                     id: "main",
                     workspace: "~/ws-agent",
-                    agentDir: "~/.openclaw/agents/main",
+                    state: "~/.openclaw/agents/main",
                     sandbox: { workspaceRoot: "~/sandbox-root" },
                   },
                 ],
@@ -181,11 +181,13 @@ describe("Nix integration (U3, U5, U9)", () => {
 
         expect(cfg.plugins?.load?.paths?.[0]).toBe(path.join(home, "plugins", "demo-plugin"));
         expect(cfg.agents?.defaults?.workspace).toBe(path.join(home, "ws-default"));
-        expect(cfg.agents?.list?.[0]?.workspace).toBe(path.join(home, "ws-agent"));
-        expect(cfg.agents?.list?.[0]?.agentDir).toBe(
+        expect(cfg.agents?.members?.[0]?.workspace).toBe(path.join(home, "ws-agent"));
+        expect(cfg.agents?.members?.[0]?.state).toBe(
           path.join(home, ".openclaw", "agents", "main"),
         );
-        expect(cfg.agents?.list?.[0]?.sandbox?.workspaceRoot).toBe(path.join(home, "sandbox-root"));
+        expect(cfg.agents?.members?.[0]?.sandbox?.workspaceRoot).toBe(
+          path.join(home, "sandbox-root"),
+        );
         expect(cfg.channels?.whatsapp?.accounts?.personal?.authDir).toBe(
           path.join(home, ".openclaw", "credentials", "wa-personal"),
         );

@@ -93,9 +93,10 @@ describe("resolveCommandSecretRefsViaGateway", () => {
   it("skips gateway resolution when all configured target refs are inactive", async () => {
     const config = {
       agents: {
-        list: [
+        members: [
           {
             id: "main",
+            workspace: "/tmp/openclaw",
             memorySearch: {
               enabled: false,
               remote: {
@@ -110,13 +111,13 @@ describe("resolveCommandSecretRefsViaGateway", () => {
     const result = await resolveCommandSecretRefsViaGateway({
       config,
       commandName: "status",
-      targetIds: new Set(["agents.list[].memorySearch.remote.apiKey"]),
+      targetIds: new Set(["agents.members[].memorySearch.remote.apiKey"]),
     });
 
     expect(callGateway).not.toHaveBeenCalled();
     expect(result.resolvedConfig).toEqual(config);
     expect(result.diagnostics).toEqual([
-      "agents.list.0.memorySearch.remote.apiKey: agent or memorySearch override is disabled.",
+      "agents.members.0.memorySearch.remote.apiKey: agent or memorySearch override is disabled.",
     ]);
   });
 
@@ -415,14 +416,15 @@ describe("resolveCommandSecretRefsViaGateway", () => {
     callGateway.mockResolvedValueOnce({
       assignments: [],
       diagnostics: ["memory search ref inactive"],
-      inactiveRefPaths: ["agents.list.0.memorySearch.remote.apiKey"],
+      inactiveRefPaths: ["agents.members.0.memorySearch.remote.apiKey"],
     });
 
     const config = {
       agents: {
-        list: [
+        members: [
           {
             id: "main",
+            workspace: "/tmp/openclaw",
             memorySearch: {
               remote: {
                 apiKey: { source: "env", provider: "default", id: "MISSING_MEMORY_API_KEY" },
@@ -436,10 +438,10 @@ describe("resolveCommandSecretRefsViaGateway", () => {
     const result = await resolveCommandSecretRefsViaGateway({
       config,
       commandName: "memory status",
-      targetIds: new Set(["agents.list[].memorySearch.remote.apiKey"]),
+      targetIds: new Set(["agents.members[].memorySearch.remote.apiKey"]),
     });
 
-    expect(result.resolvedConfig.agents?.list?.[0]?.memorySearch?.remote?.apiKey).toEqual({
+    expect(result.resolvedConfig.agents?.members?.[0]?.memorySearch?.remote?.apiKey).toEqual({
       source: "env",
       provider: "default",
       id: "MISSING_MEMORY_API_KEY",

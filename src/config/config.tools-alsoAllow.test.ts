@@ -18,12 +18,13 @@ describe("config: tools.alsoAllow", () => {
     }
   });
 
-  it("rejects agents.list[].tools.allow + alsoAllow together", () => {
+  it("rejects agents.members[].tools.allow + alsoAllow together", () => {
     const res = validateConfigObject({
       agents: {
-        list: [
+        members: [
           {
             id: "main",
+            workspace: "/tmp/openclaw",
             tools: {
               allow: ["group:fs"],
               alsoAllow: ["lobster"],
@@ -35,7 +36,7 @@ describe("config: tools.alsoAllow", () => {
 
     expect(res.ok).toBe(false);
     if (!res.ok) {
-      expect(res.issues.some((i) => i.path.includes("agents.list"))).toBe(true);
+      expect(res.issues.some((i) => i.path.includes("agents.members"))).toBe(true);
     }
   });
 

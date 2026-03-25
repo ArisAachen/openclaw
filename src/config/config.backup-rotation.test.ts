@@ -20,7 +20,7 @@ describe("config backup rotation", () => {
       const configPath = resolveConfigPathFromTempState();
       const buildConfig = (version: number): OpenClawConfig =>
         ({
-          agents: { list: [{ id: `v${version}` }] },
+          agents: { members: [{ id: `v${version}`, workspace: `/tmp/ws-${version}` }] },
         }) as OpenClawConfig;
 
       const writeVersion = async (version: number) => {
@@ -40,8 +40,8 @@ describe("config backup rotation", () => {
       const readName = async (suffix = "") => {
         const raw = await fs.readFile(`${configPath}${suffix}`, "utf-8");
         return (
-          (JSON.parse(raw) as { agents?: { list?: Array<{ id?: string }> } }).agents?.list?.[0]
-            ?.id ?? null
+          (JSON.parse(raw) as { agents?: { members?: Array<{ id?: string }> } }).agents
+            ?.members?.[0]?.id ?? null
         );
       };
 

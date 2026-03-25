@@ -1114,8 +1114,9 @@ describe("realredactConfigSnapshot_real", () => {
             },
           },
         },
-        list: [
+        members: [
           {
+            id: "main",
             memorySearch: {
               remote: {
                 apiKey: "6789",
@@ -1129,9 +1130,9 @@ describe("realredactConfigSnapshot_real", () => {
     const result = redactConfigSnapshot(snapshot, hints);
     const config = result.config as typeof snapshot.config;
     expect(config.agents.defaults.memorySearch.remote.apiKey).toBe(REDACTED_SENTINEL);
-    expect(config.agents.list[0].memorySearch.remote.apiKey).toBe(REDACTED_SENTINEL);
+    expect(config.agents.members[0].memorySearch.remote.apiKey).toBe(REDACTED_SENTINEL);
     const restored = restoreRedactedValues(result.config, snapshot.config, hints);
     expect(restored.agents.defaults.memorySearch.remote.apiKey).toBe("1234");
-    expect(restored.agents.list[0].memorySearch.remote.apiKey).toBe("6789");
+    expect(restored.agents.members[0].memorySearch.remote.apiKey).toBe("6789");
   });
 });

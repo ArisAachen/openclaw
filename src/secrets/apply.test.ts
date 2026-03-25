@@ -51,13 +51,30 @@ function createOpenAiProviderConfig(apiKey: unknown = "sk-openai-plaintext") {
 
 function buildFixturePaths(rootDir: string) {
   const stateDir = path.join(rootDir, ".openclaw");
+  const mainAgentStateDir = path.join(stateDir, "agents", "state", "main");
   return {
     rootDir,
     stateDir,
     configPath: path.join(stateDir, "openclaw.json"),
-    authStorePath: path.join(stateDir, "agents", "main", "agent", "auth-profiles.json"),
-    authJsonPath: path.join(stateDir, "agents", "main", "agent", "auth.json"),
+    authStorePath: path.join(mainAgentStateDir, "auth-profiles.json"),
+    authJsonPath: path.join(mainAgentStateDir, "auth.json"),
     envPath: path.join(stateDir, ".env"),
+  };
+}
+
+function buildBaseConfig(fixture: ApplyFixture): Record<string, unknown> {
+  return {
+    entrypoints: {
+      cli: { agentId: "main" },
+    },
+    agents: {
+      members: [
+        {
+          id: "main",
+          workspace: path.join(fixture.rootDir, "workspace-main"),
+        },
+      ],
+    },
   };
 }
 
@@ -79,6 +96,7 @@ async function createApplyFixture(): Promise<ApplyFixture> {
 
 async function seedDefaultApplyFixture(fixture: ApplyFixture): Promise<void> {
   await writeJsonFile(fixture.configPath, {
+    ...buildBaseConfig(fixture),
     models: {
       providers: {
         openai: createOpenAiProviderConfig(),
@@ -229,6 +247,7 @@ describe("secrets apply", () => {
           path: "profiles.openai:default.key",
           pathSegments: ["profiles", "openai:default", "key"],
           agentId: "main",
+          authProfileProvider: "openai",
           ref: { source: "env", provider: "default", id: "OPENAI_API_KEY" },
         },
       ],
@@ -327,6 +346,7 @@ describe("secrets apply", () => {
 
   it("applies targets safely when map keys contain dots", async () => {
     await writeJsonFile(fixture.configPath, {
+      ...buildBaseConfig(fixture),
       models: {
         providers: {
           "openai.dev": createOpenAiProviderConfig(),
@@ -360,6 +380,7 @@ describe("secrets apply", () => {
 
   it("migrates skills entries apiKey targets alongside provider api keys", async () => {
     await writeJsonFile(fixture.configPath, {
+      ...buildBaseConfig(fixture),
       models: {
         providers: {
           openai: createOpenAiProviderConfig(),
@@ -405,6 +426,7 @@ describe("secrets apply", () => {
       fixture.configPath,
       `${JSON.stringify(
         {
+          ...buildBaseConfig(fixture),
           talk: {
             apiKey: "sk-talk-plaintext", // pragma: allowlist secret
           },
@@ -450,6 +472,7 @@ describe("secrets apply", () => {
 
   it("applies model provider header targets", async () => {
     await writeJsonFile(fixture.configPath, {
+      ...buildBaseConfig(fixture),
       models: {
         providers: {
           openai: {
@@ -495,9 +518,10 @@ describe("secrets apply", () => {
       `${JSON.stringify(
         {
           agents: {
-            list: [
+            members: [
               {
                 id: "main",
+                workspace: path.join(fixture.rootDir, "workspace-main"),
                 memorySearch: {
                   remote: {
                     apiKey: "sk-memory-plaintext", // pragma: allowlist secret
@@ -520,9 +544,9 @@ describe("secrets apply", () => {
       generatedBy: "manual",
       targets: [
         {
-          type: "agents.list[].memorySearch.remote.apiKey",
-          path: "agents.list.0.memorySearch.remote.apiKey",
-          pathSegments: ["agents", "list", "0", "memorySearch", "remote", "apiKey"],
+          type: "agents.members[].memorySearch.remote.apiKey",
+          path: "agents.members.0.memorySearch.remote.apiKey",
+          pathSegments: ["agents", "members", "0", "memorySearch", "remote", "apiKey"],
           ref: { source: "env", provider: "default", id: "MEMORY_REMOTE_API_KEY" },
         },
       ],
@@ -539,7 +563,7 @@ describe("secrets apply", () => {
 
     const nextConfig = JSON.parse(await fs.readFile(fixture.configPath, "utf8")) as {
       agents?: {
-        list?: Array<{
+        members?: Array<{
           memorySearch?: {
             remote?: {
               apiKey?: unknown;
@@ -548,7 +572,7 @@ describe("secrets apply", () => {
         }>;
       };
     };
-    expect(nextConfig.agents?.list?.[0]?.memorySearch?.remote?.apiKey).toEqual({
+    expect(nextConfig.agents?.members?.[0]?.memorySearch?.remote?.apiKey).toEqual({
       source: "env",
       provider: "default",
       id: "MEMORY_REMOTE_API_KEY",
@@ -600,6 +624,7 @@ describe("secrets apply", () => {
 
   it("applies provider upserts and deletes from plan", async () => {
     await writeJsonFile(fixture.configPath, {
+      ...buildBaseConfig(fixture),
       secrets: {
         providers: {
           envmain: { source: "env" },

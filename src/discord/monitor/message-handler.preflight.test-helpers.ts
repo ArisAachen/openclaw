@@ -8,14 +8,9 @@ export type DiscordMessageEvent = import("./listeners.js").DiscordMessageEvent;
 export type DiscordClient = import("@buape/carbon").Client;
 
 function withDiscordRouteDefaults(cfg: OpenClawConfig): OpenClawConfig {
-  const legacyList = Array.isArray(cfg.agents?.list) ? cfg.agents.list : [];
-  const members =
-    Array.isArray(cfg.agents?.members) && cfg.agents.members.length > 0
-      ? cfg.agents.members
-      : legacyList;
+  const members = Array.isArray(cfg.agents?.members) ? cfg.agents.members : [];
   const bindings = Array.isArray(cfg.bindings) ? cfg.bindings : [];
   const fallbackAgentId =
-    legacyList.find((entry) => entry.default === true)?.id?.trim() ||
     (typeof members[0]?.id === "string" ? members[0].id.trim() : "") ||
     (typeof bindings[0]?.agentId === "string" ? bindings[0].agentId.trim() : "") ||
     "main";

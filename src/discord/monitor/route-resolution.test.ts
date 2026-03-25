@@ -14,7 +14,7 @@ function buildWorkerBindingConfig(peer: {
 }): OpenClawConfig {
   return {
     agents: {
-      list: [{ id: "worker" }],
+      members: [{ id: "worker", workspace: "/tmp/openclaw-discord-worker" }],
     },
     bindings: [
       {

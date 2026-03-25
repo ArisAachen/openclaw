@@ -8,9 +8,9 @@ import {
 
 describe("target registry pattern helpers", () => {
   it("matches wildcard and array tokens with stable capture ordering", () => {
-    const tokens = parsePathPattern("agents.list[].memorySearch.providers.*.apiKey");
+    const tokens = parsePathPattern("agents.members[].memorySearch.providers.*.apiKey");
     const match = matchPathTokens(
-      ["agents", "list", "2", "memorySearch", "providers", "openai", "apiKey"],
+      ["agents", "members", "2", "memorySearch", "providers", "openai", "apiKey"],
       tokens,
     );
 
@@ -19,17 +19,17 @@ describe("target registry pattern helpers", () => {
     });
     expect(
       matchPathTokens(
-        ["agents", "list", "x", "memorySearch", "providers", "openai", "apiKey"],
+        ["agents", "members", "x", "memorySearch", "providers", "openai", "apiKey"],
         tokens,
       ),
     ).toBeNull();
   });
 
   it("materializes sibling ref paths from wildcard and array captures", () => {
-    const refTokens = parsePathPattern("agents.list[].memorySearch.providers.*.apiKeyRef");
+    const refTokens = parsePathPattern("agents.members[].memorySearch.providers.*.apiKeyRef");
     expect(materializePathTokens(refTokens, ["1", "anthropic"])).toEqual([
       "agents",
-      "list",
+      "members",
       "1",
       "memorySearch",
       "providers",
@@ -53,7 +53,7 @@ describe("target registry pattern helpers", () => {
   it("expands wildcard and array patterns over config objects", () => {
     const root = {
       agents: {
-        list: [
+        members: [
           { memorySearch: { remote: { apiKey: "a" } } },
           { memorySearch: { remote: { apiKey: "b" } } },
         ],
@@ -68,7 +68,7 @@ describe("target registry pattern helpers", () => {
 
     const arrayMatches = expandPathTokens(
       root,
-      parsePathPattern("agents.list[].memorySearch.remote.apiKey"),
+      parsePathPattern("agents.members[].memorySearch.remote.apiKey"),
     );
     expect(
       arrayMatches.map((entry) => ({
@@ -78,12 +78,12 @@ describe("target registry pattern helpers", () => {
       })),
     ).toEqual([
       {
-        segments: "agents.list.0.memorySearch.remote.apiKey",
+        segments: "agents.members.0.memorySearch.remote.apiKey",
         captures: ["0"],
         value: "a",
       },
       {
-        segments: "agents.list.1.memorySearch.remote.apiKey",
+        segments: "agents.members.1.memorySearch.remote.apiKey",
         captures: ["1"],
         value: "b",
       },

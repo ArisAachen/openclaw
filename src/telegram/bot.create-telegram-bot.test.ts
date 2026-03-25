@@ -989,7 +989,10 @@ describe("createTelegramBot", () => {
             },
           },
           agents: {
-            list: [{ id: "topic-agent" }, { id: "group-agent" }],
+            members: [
+              { id: "topic-agent", workspace: "/tmp/topic-agent" },
+              { id: "group-agent", workspace: "/tmp/group-agent" },
+            ],
           },
           bindings: [
             {

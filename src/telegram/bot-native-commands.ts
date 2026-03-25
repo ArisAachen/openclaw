@@ -366,7 +366,12 @@ export const registerTelegramNativeCommands = ({
   let boundRoute = null;
   if (nativeEnabled && nativeSkillsEnabled) {
     try {
-      boundRoute = resolveAgentRoute({ cfg, channel: "telegram", accountId });
+      boundRoute = resolveAgentRoute({
+        cfg,
+        channel: "telegram",
+        accountId,
+        entrypoint: "telegram",
+      });
     } catch {
       boundRoute = null;
     }

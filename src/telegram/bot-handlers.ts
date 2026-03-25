@@ -855,6 +855,7 @@ export const registerTelegramHandlers = ({
         cfg: loadConfig(),
         channel: "telegram",
         accountId,
+        entrypoint: "telegram",
         peer: { kind: isGroup ? "group" : "direct", id: peerId },
         parentPeer,
       });

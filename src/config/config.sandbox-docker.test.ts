@@ -37,9 +37,10 @@ describe("sandbox docker config", () => {
             },
           },
         },
-        list: [
+        members: [
           {
             id: "main",
+            workspace: "/tmp/openclaw",
             sandbox: {
               docker: {
                 image: "custom-sandbox:latest",
@@ -56,7 +57,7 @@ describe("sandbox docker config", () => {
         "/home/user/source:/source:rw",
         "/var/data/myapp:/data:ro",
       ]);
-      expect(res.config.agents?.list?.[0]?.sandbox?.docker?.binds).toEqual([
+      expect(res.config.agents?.members?.[0]?.sandbox?.docker?.binds).toEqual([
         "/home/user/projects:/projects:ro",
       ]);
     }

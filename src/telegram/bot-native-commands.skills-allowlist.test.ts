@@ -62,7 +62,7 @@ describe("registerTelegramNativeCommands skill allowlist integration", () => {
     const setMyCommands = vi.fn().mockResolvedValue(undefined);
     const cfg: OpenClawConfig = {
       agents: {
-        list: [
+        members: [
           { id: "alpha", workspace: workspaceDir, skills: ["alpha-skill"] },
           { id: "beta", workspace: workspaceDir, skills: ["beta-skill"] },
         ],

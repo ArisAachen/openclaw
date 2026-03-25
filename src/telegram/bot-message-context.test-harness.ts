@@ -26,26 +26,16 @@ function withTelegramRouteDefaults(cfg: Record<string, unknown>) {
     agents?: {
       defaults?: Record<string, unknown>;
       members?: Array<Record<string, unknown>>;
-      list?: Array<Record<string, unknown>>;
     };
     entrypoints?: Record<string, unknown>;
   };
-  const legacyList = Array.isArray(typed.agents?.list) ? typed.agents.list : [];
-  const members =
-    Array.isArray(typed.agents?.members) && typed.agents.members.length > 0
-      ? typed.agents.members
-      : legacyList;
+  const members = Array.isArray(typed.agents?.members) ? typed.agents.members : [];
   const entrypoints = typed.entrypoints ?? {};
-  const legacyDefaultAgentId =
-    legacyList.find((entry) => entry.default === true)?.id ?? legacyList[0]?.id ?? members[0]?.id;
   const explicitAgentId =
     typeof (entrypoints.telegram as { agentId?: unknown } | undefined)?.agentId === "string"
       ? (entrypoints.telegram as { agentId: string }).agentId.trim() || undefined
       : undefined;
-  const fallbackAgentId =
-    explicitAgentId ||
-    (typeof legacyDefaultAgentId === "string" ? legacyDefaultAgentId.trim() : "") ||
-    "main";
+  const fallbackAgentId = explicitAgentId || members[0]?.id?.trim() || "main";
   const normalizedMembers =
     members.length > 0
       ? members.map((member) => ({

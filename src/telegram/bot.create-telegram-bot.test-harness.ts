@@ -37,16 +37,9 @@ export function getLoadConfigMock(): AnyMock {
 }
 
 function withTelegramRouteDefaults(cfg: OpenClawConfig): OpenClawConfig {
-  const legacyList = Array.isArray(cfg.agents?.list) ? cfg.agents.list : [];
-  const members =
-    Array.isArray(cfg.agents?.members) && cfg.agents.members.length > 0
-      ? cfg.agents.members
-      : legacyList;
-  const legacyDefaultAgentId =
-    legacyList.find((entry) => entry.default === true)?.id?.trim() || legacyList[0]?.id?.trim();
+  const members = Array.isArray(cfg.agents?.members) ? cfg.agents.members : [];
   const explicitEntrypointAgentId = cfg.entrypoints?.telegram?.agentId?.trim();
-  const fallbackAgentId =
-    explicitEntrypointAgentId || legacyDefaultAgentId || members[0]?.id?.trim() || "main";
+  const fallbackAgentId = explicitEntrypointAgentId || members[0]?.id?.trim() || "main";
   const normalizedMembers =
     members.length > 0
       ? members.map((member) => ({

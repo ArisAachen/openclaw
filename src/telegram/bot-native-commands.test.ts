@@ -102,7 +102,10 @@ describe("registerTelegramNativeCommands", () => {
   it("scopes skill commands when account binding exists", () => {
     const cfg: OpenClawConfig = {
       agents: {
-        list: [{ id: "main", default: true }, { id: "butler" }],
+        members: [
+          { id: "main", workspace: path.join(STATE_DIR, "workspace-main") },
+          { id: "butler", workspace: path.join(STATE_DIR, "workspace-butler") },
+        ],
       },
       bindings: [
         {
@@ -122,8 +125,14 @@ describe("registerTelegramNativeCommands", () => {
 
   it("scopes skill commands to default agent without a matching binding (#15599)", () => {
     const cfg: OpenClawConfig = {
+      entrypoints: {
+        telegram: { agentId: "main" },
+      },
       agents: {
-        list: [{ id: "main", default: true }, { id: "butler" }],
+        members: [
+          { id: "main", workspace: path.join(STATE_DIR, "workspace-main") },
+          { id: "butler", workspace: path.join(STATE_DIR, "workspace-butler") },
+        ],
       },
     };
 
@@ -238,7 +247,10 @@ describe("registerTelegramNativeCommands", () => {
     const sendMessage = vi.fn().mockResolvedValue(undefined);
     const cfg: OpenClawConfig = {
       agents: {
-        list: [{ id: "main", default: true }, { id: "work" }],
+        members: [
+          { id: "main", workspace: path.join(STATE_DIR, "workspace-main") },
+          { id: "work", workspace: path.join(STATE_DIR, "workspace-work") },
+        ],
       },
       bindings: [{ agentId: "work", match: { channel: "telegram", accountId: "default" } }],
     };

@@ -236,9 +236,9 @@ function collectExplicitLegacyFieldIssues(raw: unknown): ConfigValidationIssue[]
       });
     }
 
-    const list = (agents as Record<string, unknown>).list;
-    if (Array.isArray(list)) {
-      for (const [index, entry] of list.entries()) {
+    const members = (agents as Record<string, unknown>).members;
+    if (Array.isArray(members)) {
+      for (const [index, entry] of members.entries()) {
         if (!entry || typeof entry !== "object") {
           continue;
         }
@@ -258,8 +258,6 @@ function collectExplicitLegacyFieldIssues(raw: unknown): ConfigValidationIssue[]
         }
       }
     }
-
-    const members = (agents as Record<string, unknown>).members;
     if (Array.isArray(members)) {
       for (const [index, entry] of members.entries()) {
         if (!isRecord(entry)) {

@@ -2,17 +2,19 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { resolveAgentDir } from "../agents/agent-scope.js";
 import { loadAuthProfileStoreForSecretsRuntime } from "../agents/auth-profiles.js";
 import { AUTH_STORE_VERSION } from "../agents/auth-profiles/constants.js";
 import { resolveAuthStorePath } from "../agents/auth-profiles/paths.js";
 import { normalizeProviderId } from "../agents/model-selection.js";
-import { resolveStateDir, type OpenClawConfig } from "../config/config.js";
+import { clearConfigCache, resolveStateDir, type OpenClawConfig } from "../config/config.js";
 import type { ConfigWriteOptions } from "../config/io.js";
 import type { SecretProviderConfig } from "../config/types.secrets.js";
-import { normalizeAgentId } from "../routing/session-key.js";
 import { resolveConfigDir, resolveUserPath } from "../utils.js";
 import { iterateAuthProfileCredentials } from "./auth-profiles-scan.js";
+import {
+  listAuthProfileStorePaths,
+  resolveAuthProfileStorePathForConfigAgent,
+} from "./auth-store-paths.js";
 import { createSecretsConfigIO } from "./config-io.js";
 import { deletePathStrict, getPath, setPathCreateStrict } from "./path-utils.js";
 import {
@@ -27,7 +29,6 @@ import { prepareSecretsRuntimeSnapshot } from "./runtime.js";
 import { assertExpectedResolvedSecretValue } from "./secret-value.js";
 import { isNonEmptyString, isRecord, writeTextFileAtomic } from "./shared.js";
 import {
-  listAuthProfileStorePaths,
   listLegacyAuthJsonPaths,
   parseEnvAssignmentValue,
   readJsonObjectIfExists,
@@ -180,6 +181,7 @@ async function projectPlanState(params: {
   plan: SecretsApplyPlan;
   env: NodeJS.ProcessEnv;
 }): Promise<ProjectedState> {
+  clearConfigCache();
   const io = createSecretsConfigIO({ env: params.env });
   const { snapshot, writeOptions } = await io.readConfigFileSnapshotForWrite();
   if (!snapshot.valid) {
@@ -440,11 +442,11 @@ function resolveAuthStorePathForAgent(params: {
   stateDir: string;
   agentId: string;
 }): string {
-  const normalizedAgentId = normalizeAgentId(params.agentId);
-  void params.stateDir;
-  return resolveUserPath(
-    resolveAuthStorePath(resolveAgentDir(params.nextConfig, normalizedAgentId)),
-  );
+  return resolveAuthProfileStorePathForConfigAgent({
+    config: params.nextConfig,
+    stateDir: params.stateDir,
+    agentId: params.agentId,
+  });
 }
 
 function ensureAuthProfileContainer(params: {
@@ -652,7 +654,7 @@ async function validateProjectedSecretsState(params: {
           typeof loadAuthProfileStoreForSecretsRuntime
         >;
       }
-      return loadAuthProfileStoreForSecretsRuntime(agentDir);
+      return loadAuthProfileStoreForSecretsRuntime(agentDir, { env: params.env });
     },
   });
 }

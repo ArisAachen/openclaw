@@ -18,13 +18,14 @@ installWebAutoReplyTestHomeHooks();
 describe("broadcast groups", () => {
   installWebAutoReplyUnitTestHooks();
 
-  it("skips unknown broadcast agent ids when agents.list is present", async () => {
+  it("skips unknown broadcast agent ids when agents.members is present", async () => {
     setLoadConfigMock({
       channels: { whatsapp: { allowFrom: ["*"] } },
       agents: {
         defaults: { maxConcurrent: 10 },
-        list: [{ id: "alfred" }],
+        members: [{ id: "alfred", workspace: "/tmp/alfred" }],
       },
+      bindings: [{ agentId: "alfred", match: { channel: "whatsapp", accountId: "default" } }],
       broadcast: {
         "+1000": ["alfred", "missing"],
       },
@@ -42,8 +43,12 @@ describe("broadcast groups", () => {
       channels: { whatsapp: { allowFrom: ["*"] } },
       agents: {
         defaults: { maxConcurrent: 10 },
-        list: [{ id: "alfred" }, { id: "baerbel" }],
+        members: [
+          { id: "alfred", workspace: "/tmp/alfred" },
+          { id: "baerbel", workspace: "/tmp/baerbel" },
+        ],
       },
+      bindings: [{ agentId: "alfred", match: { channel: "whatsapp", accountId: "default" } }],
       broadcast: {
         strategy: "sequential",
         "+1000": ["alfred", "baerbel"],
@@ -63,8 +68,12 @@ describe("broadcast groups", () => {
       channels: { whatsapp: { allowFrom: ["*"] } },
       agents: {
         defaults: { maxConcurrent: 10 },
-        list: [{ id: "alfred" }, { id: "baerbel" }],
+        members: [
+          { id: "alfred", workspace: "/tmp/alfred" },
+          { id: "baerbel", workspace: "/tmp/baerbel" },
+        ],
       },
+      bindings: [{ agentId: "alfred", match: { channel: "whatsapp", accountId: "default" } }],
       broadcast: {
         strategy: "sequential",
         "123@g.us": ["alfred", "baerbel"],
@@ -143,8 +152,12 @@ describe("broadcast groups", () => {
       channels: { whatsapp: { allowFrom: ["*"] } },
       agents: {
         defaults: { maxConcurrent: 10 },
-        list: [{ id: "alfred" }, { id: "baerbel" }],
+        members: [
+          { id: "alfred", workspace: "/tmp/alfred" },
+          { id: "baerbel", workspace: "/tmp/baerbel" },
+        ],
       },
+      bindings: [{ agentId: "alfred", match: { channel: "whatsapp", accountId: "default" } }],
       broadcast: {
         strategy: "parallel",
         "+1000": ["alfred", "baerbel"],

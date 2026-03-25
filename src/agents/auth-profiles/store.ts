@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import type { OAuthCredentials } from "@mariozechner/pi-ai";
+import { clearConfigCache } from "../../config/config.js";
 import { resolveOAuthPath } from "../../config/paths.js";
 import { withFileLock } from "../../infra/file-lock.js";
 import { loadJsonFile, saveJsonFile } from "../../infra/json-file.js";
@@ -26,6 +27,36 @@ function resolveRuntimeStoreKey(agentDir?: string): string {
 
 function cloneAuthProfileStore(store: AuthProfileStore): AuthProfileStore {
   return structuredClone(store);
+}
+
+function withProcessEnvOverrides<T>(env: NodeJS.ProcessEnv | undefined, fn: () => T): T {
+  if (!env) {
+    return fn();
+  }
+
+  const previous = new Map<string, string | undefined>();
+  for (const [key, value] of Object.entries(env)) {
+    previous.set(key, process.env[key]);
+    if (value === undefined) {
+      delete process.env[key];
+    } else {
+      process.env[key] = value;
+    }
+  }
+
+  clearConfigCache();
+  try {
+    return fn();
+  } finally {
+    for (const [key, value] of previous.entries()) {
+      if (value === undefined) {
+        delete process.env[key];
+      } else {
+        process.env[key] = value;
+      }
+    }
+    clearConfigCache();
+  }
 }
 
 function resolveRuntimeAuthProfileStore(agentDir?: string): AuthProfileStore | null {
@@ -455,8 +486,13 @@ export function loadAuthProfileStoreForRuntime(
   return mergeAuthProfileStores(mainStore, store);
 }
 
-export function loadAuthProfileStoreForSecretsRuntime(agentDir?: string): AuthProfileStore {
-  return loadAuthProfileStoreForRuntime(agentDir, { readOnly: true, allowKeychainPrompt: false });
+export function loadAuthProfileStoreForSecretsRuntime(
+  agentDir?: string,
+  options?: { env?: NodeJS.ProcessEnv },
+): AuthProfileStore {
+  return withProcessEnvOverrides(options?.env, () =>
+    loadAuthProfileStoreForRuntime(agentDir, { readOnly: true, allowKeychainPrompt: false }),
+  );
 }
 
 export function ensureAuthProfileStore(
