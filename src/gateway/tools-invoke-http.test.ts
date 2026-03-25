@@ -31,7 +31,7 @@ vi.mock("../config/sessions.js", () => ({
   resolveEntrypointMainSessionKey: (params: {
     cfg?: {
       session?: { scope?: string; mainKey?: string };
-      agents?: { list?: Array<{ id?: string; default?: boolean }> };
+      agents?: { members?: Array<{ id?: string }> };
       entrypoints?: Record<string, { agentId?: string }>;
     };
     entrypoint: string;
@@ -40,12 +40,8 @@ vi.mock("../config/sessions.js", () => ({
     if (cfg?.session?.scope === "global") {
       return "global";
     }
-    const agents = cfg?.agents?.list ?? [];
-    const rawDefault =
-      cfg?.entrypoints?.[params.entrypoint]?.agentId ??
-      agents.find((agent) => agent?.default)?.id ??
-      agents[0]?.id ??
-      "main";
+    const agents = cfg?.agents?.members ?? [];
+    const rawDefault = cfg?.entrypoints?.[params.entrypoint]?.agentId ?? agents[0]?.id ?? "main";
     const agentId =
       String(rawDefault ?? "main")
         .trim()
@@ -238,7 +234,7 @@ beforeEach(() => {
   pluginHttpHandlers = [];
   cfg = {
     agents: {
-      list: [{ id: "main" }],
+      members: [{ id: "main" }],
     },
     entrypoints: {
       gateway_ui: { agentId: "main" },
@@ -263,10 +259,9 @@ const allowAgentsListForMain = () => {
   cfg = {
     ...cfg,
     agents: {
-      list: [
+      members: [
         {
           id: "main",
-          default: true,
           tools: {
             allow: ["agents_list"],
           },
@@ -359,7 +354,7 @@ const setMainAllowedTools = (params: {
   cfg = {
     ...cfg,
     agents: {
-      list: [{ id: "main", default: true, tools: { allow: params.allow } }],
+      members: [{ id: "main", tools: { allow: params.allow } }],
     },
     ...(params.gatewayAllow || params.gatewayDeny
       ? {
@@ -439,7 +434,7 @@ describe("POST /tools/invoke", () => {
   it("supports tools.alsoAllow in profile and implicit modes", async () => {
     cfg = {
       ...cfg,
-      agents: { list: [{ id: "main", default: true }] },
+      agents: { members: [{ id: "main" }] },
       tools: { profile: "minimal", alsoAllow: ["agents_list"] },
     };
 
@@ -479,10 +474,9 @@ describe("POST /tools/invoke", () => {
     cfg = {
       ...cfg,
       agents: {
-        list: [
+        members: [
           {
             id: "main",
-            default: true,
             tools: {
               deny: ["agents_list"],
             },
@@ -507,10 +501,9 @@ describe("POST /tools/invoke", () => {
     cfg = {
       ...cfg,
       agents: {
-        list: [
+        members: [
           {
             id: "main",
-            default: true,
             tools: { allow: ["sessions_spawn"] },
           },
         ],
@@ -533,7 +526,7 @@ describe("POST /tools/invoke", () => {
     cfg = {
       ...cfg,
       agents: {
-        list: [{ id: "main", default: true, tools: { allow: ["sessions_spawn"] } }],
+        members: [{ id: "main", tools: { allow: ["sessions_spawn"] } }],
       },
       gateway: { tools: { allow: ["sessions_spawn"] } },
     };
@@ -612,7 +605,7 @@ describe("POST /tools/invoke", () => {
     cfg = {
       ...cfg,
       agents: {
-        list: [
+        members: [
           {
             id: "main",
             tools: {
@@ -645,7 +638,7 @@ describe("POST /tools/invoke", () => {
     cfg = {
       ...cfg,
       agents: {
-        list: [{ id: "main", default: true, tools: { allow: ["tools_invoke_test"] } }],
+        members: [{ id: "main", tools: { allow: ["tools_invoke_test"] } }],
       },
     };
 

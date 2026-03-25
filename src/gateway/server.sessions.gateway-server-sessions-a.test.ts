@@ -140,23 +140,61 @@ let harness: GatewayServerHarness;
 let sharedSessionStoreDir: string;
 let sessionStoreCaseSeq = 0;
 
+async function writeGatewayBaseConfig() {
+  const { createConfigIO } = await import("../config/config.js");
+  const configPath = createConfigIO().configPath;
+  await fs.mkdir(path.dirname(configPath), { recursive: true });
+  await fs.writeFile(
+    configPath,
+    `${JSON.stringify(
+      {
+        agents: {
+          defaults: {
+            workspace: path.join(os.tmpdir(), "openclaw-gateway-test"),
+          },
+          members: [{ id: "main" }],
+        },
+        entrypoints: {
+          cli: { agentId: "main" },
+        },
+      },
+      null,
+      2,
+    )}\n`,
+    "utf-8",
+  );
+}
+
 beforeAll(async () => {
+  await writeGatewayBaseConfig();
   harness = await startGatewayServerHarness();
   sharedSessionStoreDir = await fs.mkdtemp(path.join(os.tmpdir(), "openclaw-sessions-"));
 });
 
 afterAll(async () => {
-  await harness.close();
-  await fs.rm(sharedSessionStoreDir, { recursive: true, force: true });
+  if (harness) {
+    await harness.close();
+  }
+  if (sharedSessionStoreDir) {
+    await fs.rm(sharedSessionStoreDir, { recursive: true, force: true });
+  }
 });
 
 const openClient = async (opts?: Parameters<typeof connectOk>[1]) => await harness.openClient(opts);
 
-async function createSessionStoreDir() {
-  const dir = path.join(sharedSessionStoreDir, `case-${sessionStoreCaseSeq++}`);
+async function createSessionStoreDir(agentId = "main") {
+  const rootDir = path.join(sharedSessionStoreDir, `case-${sessionStoreCaseSeq++}`);
+  const agentStateDir = path.join(rootDir, "agents", "state", agentId);
+  const dir = path.join(agentStateDir, "sessions");
   await fs.mkdir(dir, { recursive: true });
   const storePath = path.join(dir, "sessions.json");
   testState.sessionStorePath = storePath;
+  testState.agentsConfig = {
+    members: [{ id: agentId, state: agentStateDir }],
+  };
+  testState.entrypointsConfig = {
+    cli: { agentId },
+  };
   return { dir, storePath };
 }
 
@@ -213,7 +251,14 @@ async function getMainPreviewEntry(ws: import("ws").WebSocket) {
 }
 
 describe("gateway server sessions", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await writeGatewayBaseConfig();
+    testState.agentsConfig = {
+      members: [{ id: "main" }],
+    };
+    testState.entrypointsConfig = {
+      cli: { agentId: "main" },
+    };
     sessionCleanupMocks.clearSessionQueues.mockClear();
     sessionCleanupMocks.stopSubagentsForRequester.mockClear();
     bootstrapCacheMocks.clearBootstrapSnapshot.mockReset();
@@ -645,8 +690,7 @@ describe("gateway server sessions", () => {
   });
 
   test("sessions.preview resolves legacy mixed-case main alias with custom mainKey", async () => {
-    const { dir, storePath } = await createSessionStoreDir();
-    testState.agentsConfig = { list: [{ id: "ops", default: true }] };
+    const { dir, storePath } = await createSessionStoreDir("ops");
     testState.sessionConfig = { mainKey: "work" };
     const sessionId = "sess-legacy-main";
     const transcriptPath = path.join(dir, `${sessionId}.jsonl`);
@@ -678,8 +722,7 @@ describe("gateway server sessions", () => {
   });
 
   test("sessions.resolve and mutators clean legacy main-alias ghost keys", async () => {
-    const { dir, storePath } = await createSessionStoreDir();
-    testState.agentsConfig = { list: [{ id: "ops", default: true }] };
+    const { dir, storePath } = await createSessionStoreDir("ops");
     testState.sessionConfig = { mainKey: "work" };
     const sessionId = "sess-alias-cleanup";
     const transcriptPath = path.join(dir, `${sessionId}.jsonl`);
@@ -1373,9 +1416,20 @@ describe("gateway server sessions", () => {
   });
 
   test("control-ui client can delete sessions even in webchat mode", async () => {
-    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "openclaw-sessions-control-ui-delete-"));
+    const rootDir = await fs.mkdtemp(
+      path.join(os.tmpdir(), "openclaw-sessions-control-ui-delete-"),
+    );
+    const mainStateDir = path.join(rootDir, "agents", "state", "main");
+    const dir = path.join(mainStateDir, "sessions");
     const storePath = path.join(dir, "sessions.json");
+    await fs.mkdir(dir, { recursive: true });
     testState.sessionStorePath = storePath;
+    testState.agentsConfig = {
+      members: [{ id: "main", state: mainStateDir }],
+    };
+    testState.entrypointsConfig = {
+      cli: { agentId: "main" },
+    };
 
     await writeSessionStore({
       entries: {

@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   connectOk,
   installGatewayTestHooks,
@@ -16,6 +16,31 @@ installGatewayTestHooks({ scope: "suite" });
 let startedServer: Awaited<ReturnType<typeof startServerWithClient>> | null = null;
 let sharedTempRoot: string;
 
+async function writeGatewayBaseConfig() {
+  const { createConfigIO } = await import("../config/config.js");
+  const configPath = createConfigIO().configPath;
+  await fs.mkdir(path.dirname(configPath), { recursive: true });
+  await fs.writeFile(
+    configPath,
+    `${JSON.stringify(
+      {
+        agents: {
+          defaults: {
+            workspace: path.join(os.tmpdir(), "openclaw-gateway-test"),
+          },
+          members: [{ id: "main" }],
+        },
+        entrypoints: {
+          cli: { agentId: "main" },
+        },
+      },
+      null,
+      2,
+    )}\n`,
+    "utf-8",
+  );
+}
+
 function requireWs(): Awaited<ReturnType<typeof startServerWithClient>>["ws"] {
   if (!startedServer) {
     throw new Error("gateway test server not started");
@@ -24,9 +49,20 @@ function requireWs(): Awaited<ReturnType<typeof startServerWithClient>>["ws"] {
 }
 
 beforeAll(async () => {
+  await writeGatewayBaseConfig();
   sharedTempRoot = await fs.mkdtemp(path.join(os.tmpdir(), "openclaw-sessions-config-"));
   startedServer = await startServerWithClient(undefined, { controlUiEnabled: true });
   await connectOk(requireWs());
+});
+
+beforeEach(async () => {
+  await writeGatewayBaseConfig();
+  testState.agentsConfig = {
+    members: [{ id: "main" }],
+  };
+  testState.entrypointsConfig = {
+    cli: { agentId: "main" },
+  };
 });
 
 afterAll(async () => {
@@ -184,18 +220,23 @@ describe("gateway config methods", () => {
 describe("gateway server sessions", () => {
   it("filters sessions by agentId", async () => {
     const dir = await resetTempDir("agents");
-    testState.sessionConfig = {
-      store: path.join(dir, "{agentId}", "sessions.json"),
-    };
+    const homeStateDir = path.join(dir, "agents", "state", "home");
+    const workStateDir = path.join(dir, "agents", "state", "work");
+    const homeSessionsDir = path.join(homeStateDir, "sessions");
+    const workSessionsDir = path.join(workStateDir, "sessions");
     testState.agentsConfig = {
-      list: [{ id: "home", default: true }, { id: "work" }],
+      members: [
+        { id: "home", state: homeStateDir },
+        { id: "work", state: workStateDir },
+      ],
     };
-    const homeDir = path.join(dir, "home");
-    const workDir = path.join(dir, "work");
-    await fs.mkdir(homeDir, { recursive: true });
-    await fs.mkdir(workDir, { recursive: true });
+    testState.entrypointsConfig = {
+      cli: { agentId: "home" },
+    };
+    await fs.mkdir(homeSessionsDir, { recursive: true });
+    await fs.mkdir(workSessionsDir, { recursive: true });
     await writeSessionStore({
-      storePath: path.join(homeDir, "sessions.json"),
+      storePath: path.join(homeSessionsDir, "sessions.json"),
       agentId: "home",
       entries: {
         main: {
@@ -209,7 +250,7 @@ describe("gateway server sessions", () => {
       },
     });
     await writeSessionStore({
-      storePath: path.join(workDir, "sessions.json"),
+      storePath: path.join(workSessionsDir, "sessions.json"),
       agentId: "work",
       entries: {
         main: {
@@ -245,9 +286,13 @@ describe("gateway server sessions", () => {
 
   it("resolves and patches main alias to default agent main key", async () => {
     const dir = await resetTempDir("main-alias");
-    const storePath = path.join(dir, "sessions.json");
+    const opsStateDir = path.join(dir, "agents", "state", "ops");
+    const sessionsDir = path.join(opsStateDir, "sessions");
+    const storePath = path.join(sessionsDir, "sessions.json");
+    await fs.mkdir(sessionsDir, { recursive: true });
     testState.sessionStorePath = storePath;
-    testState.agentsConfig = { list: [{ id: "ops", default: true }] };
+    testState.agentsConfig = { members: [{ id: "ops", state: opsStateDir }] };
+    testState.entrypointsConfig = { cli: { agentId: "ops" } };
     testState.sessionConfig = { mainKey: "work" };
 
     await writeSessionStore({
